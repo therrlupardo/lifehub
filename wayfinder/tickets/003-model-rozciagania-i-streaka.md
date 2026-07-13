@@ -3,7 +3,7 @@ id: 003
 title: Model rozciągania — ćwiczenie, plan treningowy, sesja i reguły streaka
 type: grilling
 status: open
-assignee:
+assignee: mateusz
 blocked_by: []
 ---
 

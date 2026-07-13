@@ -46,7 +46,19 @@ kręgosłup celów, a nie pięcioma osobnymi apkami.
 
 <!-- jedna linijka na zamknięty ticket: gist + link do ticketu, który trzyma szczegóły -->
 
-_(pusto — mapa dopiero wytyczona)_
+- [Kręgosłup celów — jak roczny cel mierzy postęp z dowolnego modułu](tickets/001-kregoslup-celow.md) —
+  wirtualny strumień wkładów (strategie czytają tabele modułów, bez fizycznego logu zdarzeń); dwa
+  kształty celu (CUMULATIVE/THRESHOLD); rok kalendarzowy, narastająco, zamrożenie na koniec roku;
+  cele ręczne jako pseudo-moduł `manual_entries`; jeden cel = jedno źródło; wszystko liczone na żywo.
+- [Model planera książek](tickets/007-model-ksiazek.md) — tylko stany (bez stron); daty na
+  `Reading`, nie na książce (re-read = nowy wiersz, DISTINCT bookId w roku); `Book` z językiem
+  egzemplarza, tagami i serią; planowanie = przestawialna kolejka priorytetów; strategia
+  `books.finished` z paramsami `{language?, tags?, seriesId?}` — kręgosłup przeszedł test bez zmian.
+- [Model sesji wspinaczkowej — histogram czy pojedyncze przejścia](tickets/002-model-sesji-wspinaczkowej.md) —
+  czysty histogram, droga NIE jest bytem (bez stylów i projektów); „Specjalne" = przejścia z
+  `grade: NULL`; skala = goły int 1–9; boulder/lina jednym bytem z polem `discipline`; czas/kcal
+  z Garmina jako druga encja z opcjonalnym linkiem; histogram jako wiersze `SessionEntry(grade?,
+  count)`, nie kolumny — kręgosłup przeszedł test bez zmian.
 
 ## Jeszcze niedoprecyzowane (mgła wojny)
 
@@ -58,8 +70,8 @@ W zakresie, ale zbyt niewyraźne, by to zatykietować. Doprecyzuje się, gdy fro
 - **Treningi nie-wspinaczkowe.** Garmin zbiera też piłkę nożną, bieganie, rower i sporty
   okazjonalne. Jak głęboko je modelować i czy wystarczy je przyjąć „jak leci" ze Stravy — do
   rozstrzygnięcia po researchu Stravy.
-- **Kształt UI.** Dashboard i — krytyczne — ekran szybkiego wprowadzania przejść *na ściance, jedną
-  ręką, spoconym palcem*. Kandydat na ticket typu prototype, gdy modele domeny będą stać.
+- **Kształt UI — dashboard.** Główny panel spinający moduły i cele. Ekran szybkiego wprowadzania
+  sesji wygraduował do własnego ticketu prototypowego po rozstrzygnięciu modelu sesji.
 - **Import danych historycznych.** Ile historii ze Stravy/Garmina i z Notion ma trafić do systemu.
 - **Sprzęt.** Czy Raspberry Pi/serwerek już jest, czy trzeba go kupić i przygotować.
 
