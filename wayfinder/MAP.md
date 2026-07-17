@@ -9,6 +9,15 @@ zostało nic do zdecydowania i można siadać do kodu.
 Produktem tej mapy są **dokumenty**, nie kod. Scaffolding, implementacja i postawienie hostingu to
 osobny wysiłek, po zamknięciu mapy.
 
+> **Status: mapa domknięta (2026-07-17).** Cel osiągnięty — model domeny wszystkich modułów, wybór
+> stacku i roadmapa z zakresem MVP są kompletne; frontier jest pusty. Kolejny krok to wysiłek
+> implementacyjny, startujący od etapu 0 (szkielet chodzący) z [roadmapy](../docs/roadmap.md).
+>
+> **Wysiłek implementacyjny żyje na GitHub Issues** (2026-07-17): roadmapa rozpisana na
+> [milestone'y i issues](https://github.com/therrlupardo/lifehub/issues) — Etap 0–2 (MVP) rozbite na
+> zadania, Etap 3–6 jako epiki. To osobny wysiłek; ta mapa (plan analityczny) pozostaje domknięta.
+> Skrypt odtwarzający backlog: `scripts/create-github-backlog.sh`.
+
 ## Notatki
 
 **Czym jest lifehub.** Osobista aplikacja dla jednego użytkownika (Mateusz), spinająca w jednym
@@ -135,10 +144,33 @@ kręgosłup celów, a nie pięcioma osobnymi apkami.
   przypięty do jednej skali (bez mapowań między skalami); zawody = osobny format sesji
   konfigurowalny per sesja (zony 1–2, flashe, liczba dróg; `CompetitionEntry` z checkboxami,
   bez „Specjalne"), topy liczą się do `ascents` bez stopnia; UI zawodów → ticket 019.
+- [Mini-log wagi ciała — model pomiaru i cel wagowy w kręgosłupie](tickets/018-mini-log-wagi.md) —
+  zwrot w grillingu: **bez celu wagowego i bez strategii kręgosłupa** — czysto narzędziowy log
+  pomiarów ciała (waga + opcjonalny skład: nawodnienie/mięśnie/tłuszcz w % i kg) od dietetyka
+  lub z wagi domowej; jeden szeroki wiersz `BodyMeasurement` z timestampem (wiele pomiarów
+  dziennie), bez pola `source` (starczy `note`); przypomnienie o ważeniu przez uogólnienie
+  `ReminderRule` o `kind: ROUTINE | WEIGH_IN`; kręgosłup nietknięty.
+- [Prototyp ekranu sesji zawodów — krok 2 generowany z konfiguracji formatu](tickets/019-prototyp-ekranu-zawodow.md) —
+  wygrał „pasek poziomu": zawody to osobny tryb sesji (segment Trening/Zawody, nie pozycja
+  w dropdownie skal) z panelem konfiguracji; wynik drogi = jeden poziom na drabince
+  nic < zona [< zona 2] < top [< flash], tap wypełnia „do tego szczebla" — kaskada egzekwowana
+  w UI, stan niespójny niewyrażalny; liczniki na żywo u góry kroku 2; krok 3 = mapa dróg +
+  kafle + metadane, bez histogramu; pager „jedna droga na raz" odrzucony (dowolna kolejność
+  boulderów). `CompetitionEntry` z 017 bez zmian.
+- [Roadmapa i zakres MVP](tickets/009-roadmapa-i-mvp.md) — **domyka cel mapy**; sekwencja
+  pionowych plastrów, każdy z twardym kryterium „skończone" ([docs/roadmap.md](../docs/roadmap.md)):
+  etap 0 szkielet chodzący (auth+PWA+pipeline na Pi) → **etap 1 cele+wspinaczka z migracją 272 sesji
+  z Notion** (pierwszy moment przewagi, Notion porzucony) → **etap 2 rozciąganie (streak+odtwarzacz+push)
+  domyka MVP**, bo dopiero to zastępuje Bend codziennie; po MVP: książki → kalorie+waga → aktywności
+  nie-wspinaczkowe → Strava (warunkowo). MVP = oba codzienne nawyki, nie sam log. Modele wszystkich
+  modułów były już rozstrzygnięte, więc to sekwencja implementacji, nie otwarte decyzje.
 
 ## Jeszcze niedoprecyzowane (mgła wojny)
 
-W zakresie, ale zbyt niewyraźne, by to zatykietować. Doprecyzuje się, gdy fronta dojdzie bliżej.
+Mapa domknięta — poniższe punkty nie wygraduowały w tickety, bo destynacja (plan analityczny)
+została osiągnięta wcześniej. Wszystkie są **UI/decyzjami czasu implementacji**, więc przechodzą do
+wysiłku wykonawczego wraz z etapem, do którego należą w [roadmapie](../docs/roadmap.md) — nie są
+już otwartą częścią *tej* mapy.
 
 - **Kształt UI — dashboard.** Główny panel spinający moduły i cele. Ekran szybkiego wprowadzania
   sesji wygraduował do własnego ticketu prototypowego po rozstrzygnięciu modelu sesji; odtwarzacz
@@ -173,3 +205,7 @@ W zakresie, ale zbyt niewyraźne, by to zatykietować. Doprecyzuje się, gdy fro
 - **Propozycje posiłków** („ugotuj X, zmieścisz się w budżecie"). Pierwotny pomysł z wejścia,
   odcięty przy [modelu kaloryczno-przepisowym](tickets/016-model-kaloryczny.md): planer to baza
   przepisów z kcal, planowanie dzieje się w głowie. Wróci najwyżej jako osobny wysiłek po MVP.
+- **Integracja ze Strava API** ([ticket 015](tickets/015-integracja-strava-api.md), zamknięty).
+  Roadmapa umieściła ją jako warunkowy etap 6 uruchamiany dopiero „gdy ręczne wpisywanie zdąży
+  zabolieć" — czyli za destynacją mapy (plan gotowy do kodu). Plan jej nie potrzebuje: model ma
+  gotowe miejsce na źródło „import", a research czeka. Wróciłaby jako osobny wysiłek po MVP.

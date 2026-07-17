@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Enable corepack (pnpm)
+        run: corepack enable
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Derive base/head SHAs for Nx affected
+        uses: nrwl/nx-set-shas@v4
+
+      - name: Lint, test, build, typecheck (affected)
+        run: pnpm nx affected -t lint test build typecheck
+
+      - name: Format check (affected base)
+        run: pnpm nx format:check --base=$NX_BASE
+
+      # web-e2e / api-e2e (Playwright) need a browser + a served app; they get
+      # their own CI job later, not part of this code-quality gate.

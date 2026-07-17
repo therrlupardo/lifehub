@@ -1,0 +1,17 @@
+# Add files here to ignore them from prettier formatting
+/dist
+/coverage
+/.nx/cache
+/.nx/workspace-data
+.angular
+
+.nx/self-healing
+
+# Lockfile is machine-managed by pnpm; not meant to be prettier-formatted
+/pnpm-lock.yaml
+
+# Hand-authored prose (planning docs, wayfinder tracker, throwaway prototypes):
+# kept in its original wrapping — the format gate polices code, not prose.
+/docs
+/wayfinder
+/prototypes
