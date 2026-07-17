@@ -7,6 +7,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { provideRouter } from '@angular/router';
 import Aura from '@primeuix/themes/aura';
 import { providePrimeNG } from 'primeng/config';
+import { environment } from '../environments/environment';
 import { appRoutes } from './app.routes';
 import { credentialsInterceptor } from './auth/credentials.interceptor';
 
@@ -20,6 +21,9 @@ export const appConfig: ApplicationConfig = {
       theme: {
         preset: Aura,
       },
+      // PrimeNG v22 (PrimeUI) licence key, injected from the root .env at build
+      // time (see scripts/gen-web-env.mjs). Empty in unlicensed builds.
+      license: environment.primengLicense || undefined,
     }),
   ],
 };
