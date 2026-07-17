@@ -30,8 +30,6 @@
     "zone.js": "0.16.2"
   },
   "devDependencies": {
-    "@analogjs/vite-plugin-angular": "2.6.3",
-    "@analogjs/vitest-angular": "2.6.3",
     "@angular-devkit/core": "22.0.6",
     "@angular-devkit/schematics": "22.0.6",
     "@angular/build": "22.0.6",
