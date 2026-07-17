@@ -6,9 +6,18 @@
   "sourceRoot": "apps/web/src",
   "tags": [],
   "targets": {
+    "generate-env": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "node scripts/gen-web-env.mjs"
+      }
+    },
     "build": {
       "executor": "@angular/build:application",
       "outputs": ["{options.outputPath}"],
+      "dependsOn": ["generate-env"],
       "defaultConfiguration": "production",
       "options": {
         "outputPath": "dist/apps/web",
@@ -49,6 +58,7 @@
     "serve": {
       "continuous": true,
       "executor": "@angular/build:dev-server",
+      "dependsOn": ["generate-env"],
       "defaultConfiguration": "development",
       "options": {
         "proxyConfig": "apps/web/proxy.conf.json"
@@ -67,12 +77,14 @@
     },
     "test": {
       "executor": "@angular/build:unit-test",
+      "dependsOn": ["generate-env"],
       "options": {
         "watch": false
       }
     },
     "typecheck": {
       "cache": true,
+      "dependsOn": ["generate-env"],
       "inputs": [
         "production",
         "^production",

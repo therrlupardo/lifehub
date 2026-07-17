@@ -61,3 +61,6 @@ Thumbs.db
 .nx/polygraph
 .nx/self-healing
 .nx/migrate-runs
+
+# generated web env (PrimeNG licence injected from .env)
+apps/web/src/environments/environment.ts
