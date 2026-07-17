@@ -135,6 +135,12 @@ kręgosłup celów, a nie pięcioma osobnymi apkami.
   przypięty do jednej skali (bez mapowań między skalami); zawody = osobny format sesji
   konfigurowalny per sesja (zony 1–2, flashe, liczba dróg; `CompetitionEntry` z checkboxami,
   bez „Specjalne"), topy liczą się do `ascents` bez stopnia; UI zawodów → ticket 019.
+- [Mini-log wagi ciała — model pomiaru i cel wagowy w kręgosłupie](tickets/018-mini-log-wagi.md) —
+  zwrot w grillingu: **bez celu wagowego i bez strategii kręgosłupa** — czysto narzędziowy log
+  pomiarów ciała (waga + opcjonalny skład: nawodnienie/mięśnie/tłuszcz w % i kg) od dietetyka
+  lub z wagi domowej; jeden szeroki wiersz `BodyMeasurement` z timestampem (wiele pomiarów
+  dziennie), bez pola `source` (starczy `note`); przypomnienie o ważeniu przez uogólnienie
+  `ReminderRule` o `kind: ROUTINE | WEIGH_IN`; kręgosłup nietknięty.
 
 ## Jeszcze niedoprecyzowane (mgła wojny)
 
