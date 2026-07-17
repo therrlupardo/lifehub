@@ -13,7 +13,9 @@ describe('StackCheck', () => {
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const button = compiled.querySelector('[data-testid="reset-button"] button');
+    const button = compiled.querySelector(
+      '[data-testid="reset-button"] button',
+    );
 
     expect(compiled.querySelector('.p-card')).toBeTruthy();
     expect(button).toBeTruthy();
