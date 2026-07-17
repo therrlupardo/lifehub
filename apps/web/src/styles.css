@@ -1,20 +1,55 @@
-/* You can add global styles to this file, and also import other style files */
+/* Global styles. Pure PrimeNG (Aura theme) — no Tailwind. */
+@import 'primeicons/primeicons.css';
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--p-content-background);
+  color: var(--p-text-color);
+}
 
 /*
- * Explicit cascade-layer order for Tailwind v4 + PrimeNG v22 coexistence.
- * PrimeNG injects its component styles into a runtime <style> tag using the
- * `primeng` layer name configured via `cssLayer` in app.config.ts
- * (order: 'theme, base, primeng'). Per the official guidance at
- * https://primeng.dev/tailwind ("CSS Layer" section, Tailwind v4):
- * "Ensure primeng layer is after theme and base, but before the other
- * Tailwind layers such as utilities." Declaring the full order up front here
- * (rather than relying on the relative timing of PrimeNG's runtime style
- * injection vs. this stylesheet) pins that invariant deterministically, so
- * Tailwind utility classes (w-full, max-w-sm, etc.) always win over PrimeNG
- * component styles.
+ * Minimal layout utilities — the handful of classes the templates need,
+ * replacing the equivalent Tailwind utilities. Values reference PrimeNG's
+ * Aura design tokens (--p-*) so they stay in sync with the theme.
  */
-@layer theme, base, primeng, utilities;
+.lh-card-narrow {
+  max-width: 24rem;
+  margin: 4rem auto 0;
+}
 
-@import 'tailwindcss';
-@import 'tailwindcss-primeui';
-@import 'primeicons/primeicons.css';
+.lh-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lh-toolbar-end {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.75rem;
+}
+
+.lh-w-full {
+  width: 100%;
+}
+
+.lh-muted {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  color: var(--p-text-muted-color);
+}
+
+.lh-error {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--p-red-500, #ef4444);
+}
+
+.lh-strong {
+  font-weight: 500;
+}
