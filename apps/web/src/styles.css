@@ -1,4 +1,20 @@
 /* You can add global styles to this file, and also import other style files */
+
+/*
+ * Explicit cascade-layer order for Tailwind v4 + PrimeNG v22 coexistence.
+ * PrimeNG injects its component styles into a runtime <style> tag using the
+ * `primeng` layer name configured via `cssLayer` in app.config.ts
+ * (order: 'theme, base, primeng'). Per the official guidance at
+ * https://primeng.dev/tailwind ("CSS Layer" section, Tailwind v4):
+ * "Ensure primeng layer is after theme and base, but before the other
+ * Tailwind layers such as utilities." Declaring the full order up front here
+ * (rather than relying on the relative timing of PrimeNG's runtime style
+ * injection vs. this stylesheet) pins that invariant deterministically, so
+ * Tailwind utility classes (w-full, max-w-sm, etc.) always win over PrimeNG
+ * component styles.
+ */
+@layer theme, base, primeng, utilities;
+
 @import 'tailwindcss';
 @import 'tailwindcss-primeui';
 @import 'primeicons/primeicons.css';
