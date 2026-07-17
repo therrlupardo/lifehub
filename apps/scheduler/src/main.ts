@@ -3,6 +3,9 @@
  * This is only a minimal backend to get started.
  */
 
+// Dev: load DATABASE_URL etc. from the root .env. In prod the container's
+// environment already provides these, so a missing file is harmless.
+import 'dotenv/config';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module';
