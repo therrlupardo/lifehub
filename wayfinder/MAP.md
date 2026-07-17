@@ -12,6 +12,11 @@ osobny wysiłek, po zamknięciu mapy.
 > **Status: mapa domknięta (2026-07-17).** Cel osiągnięty — model domeny wszystkich modułów, wybór
 > stacku i roadmapa z zakresem MVP są kompletne; frontier jest pusty. Kolejny krok to wysiłek
 > implementacyjny, startujący od etapu 0 (szkielet chodzący) z [roadmapy](../docs/roadmap.md).
+>
+> **Wysiłek implementacyjny żyje na GitHub Issues** (2026-07-17): roadmapa rozpisana na
+> [milestone'y i issues](https://github.com/therrlupardo/lifehub/issues) — Etap 0–2 (MVP) rozbite na
+> zadania, Etap 3–6 jako epiki. To osobny wysiłek; ta mapa (plan analityczny) pozostaje domknięta.
+> Skrypt odtwarzający backlog: `scripts/create-github-backlog.sh`.
 
 ## Notatki
 
