@@ -1,9 +1,9 @@
 import { Component } from '@angular/core';
 import { RouterModule } from '@angular/router';
-import { NxWelcome } from './nx-welcome';
+import { StackCheck } from './stack-check/stack-check';
 
 @Component({
-  imports: [NxWelcome, RouterModule],
+  imports: [StackCheck, RouterModule],
   selector: 'lh-root',
   templateUrl: './app.html',
   styleUrl: './app.scss',
