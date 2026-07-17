@@ -1,0 +1,8 @@
+# Dev overrides — merged automatically by `docker compose up`.
+# Publishes Postgres to the host so host tooling (nx serve api, prisma migrate)
+# can reach it at localhost:${POSTGRES_PORT}. NOT applied in prod runs that pass
+# only -f docker-compose.yml.
+services:
+  postgres:
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
