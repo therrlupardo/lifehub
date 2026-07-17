@@ -1,13 +1,13 @@
-<p-card header="lifehub" styleClass="max-w-sm mx-auto mt-16">
-  <p class="text-sm text-surface-500 dark:text-surface-400 mb-4">
+<p-card header="lifehub" styleClass="lh-card-narrow">
+  <p class="lh-muted">
     Podaj hasło, aby odblokować aplikację.
   </p>
 
-  <form class="flex flex-col gap-3" (submit)="$event.preventDefault(); submit()">
+  <form class="lh-stack" (submit)="$event.preventDefault(); submit()">
     <input
       type="password"
       pInputText
-      class="w-full"
+      class="lh-w-full"
       placeholder="Hasło"
       autocomplete="current-password"
       data-testid="password-input"
@@ -15,7 +15,7 @@
     />
 
     @if (error()) {
-      <p class="text-sm text-red-500" data-testid="login-error">
+      <p class="lh-error" data-testid="login-error">
         Nieprawidłowe hasło.
       </p>
     }
