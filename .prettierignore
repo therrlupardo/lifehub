@@ -6,3 +6,6 @@
 .angular
 
 .nx/self-healing
+
+# Lockfile is machine-managed by pnpm; not meant to be prettier-formatted
+/pnpm-lock.yaml

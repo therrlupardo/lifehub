@@ -7,19 +7,19 @@ bogatsza biblioteka komponentów niż Angular Material.
 
 ## Wybory
 
-| Warstwa | Wybór | Uzasadnienie / status (mid-2026) |
-|---|---|---|
-| Framework | **Angular 22** (signals, zoneless) | Najnowszy; zawodowy stack Mateusza, skille agentowe. |
-| Formularze | **Signal Forms** (`@angular/forms/signals`) | **Stabilne od v22** (czerwiec 2026). Type-safe, signal-backed. |
-| Stan aplikacji | **Natywne signals + serwisy** — **żadnego NgRx** | Świadoma decyzja; minimum machinerii stanu. |
-| Dane z API | **`resource()` / `httpResource()`** | Stabilne od v22. Zero dodatkowych zależności, idiomatyczne. Bez `@tanstack/query`. |
-| Biblioteka komponentów | **PrimeNG** | Najbogatsza (80+ komponentów), darmowa, najlepsza dokumentacja → agenci mają masę przykładów. Theming tokenami + most `tailwindcss-primeui` pozwoli dopasować autorski, ciemny wygląd. |
-| Style | **Tailwind CSS** + tokeny PrimeNG | Utility-first pod autorskie layouty (prototypy są w pełni autorskie); most `tailwindcss-primeui`. |
-| Testy jednostkowe | **Vitest** via `@angular/build:unit-test` (jsdom) | **Domyślny runner Angulara od v22**. Bez Karmy, bez `@analogjs` — natywne. |
-| Testy E2E | **Playwright** | Domyślny E2E w Nx. |
-| Monorepo | **Nx** (najnowszy), **pnpm** | Per [stack.md](stack.md): `apps/` (Angular, NestJS, scheduler) + wspólne biblioteki typów. |
-| Lint / format | **ESLint** (`angular-eslint`) + **Prettier** | Bramka jakości w CI. |
-| CI | **GitHub Actions** — `nx affected` → lint + test + build | Bramka na każdy push/PR. Osobno od pipeline'u obrazów GHCR (issue #6). |
+| Warstwa                | Wybór                                                    | Uzasadnienie / status (mid-2026)                                                                                                                                                       |
+| ---------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework              | **Angular 22** (signals, zoneless)                       | Najnowszy; zawodowy stack Mateusza, skille agentowe.                                                                                                                                   |
+| Formularze             | **Signal Forms** (`@angular/forms/signals`)              | **Stabilne od v22** (czerwiec 2026). Type-safe, signal-backed.                                                                                                                         |
+| Stan aplikacji         | **Natywne signals + serwisy** — **żadnego NgRx**         | Świadoma decyzja; minimum machinerii stanu.                                                                                                                                            |
+| Dane z API             | **`resource()` / `httpResource()`**                      | Stabilne od v22. Zero dodatkowych zależności, idiomatyczne. Bez `@tanstack/query`.                                                                                                     |
+| Biblioteka komponentów | **PrimeNG**                                              | Najbogatsza (80+ komponentów), darmowa, najlepsza dokumentacja → agenci mają masę przykładów. Theming tokenami + most `tailwindcss-primeui` pozwoli dopasować autorski, ciemny wygląd. |
+| Style                  | **Tailwind CSS** + tokeny PrimeNG                        | Utility-first pod autorskie layouty (prototypy są w pełni autorskie); most `tailwindcss-primeui`.                                                                                      |
+| Testy jednostkowe      | **Vitest** via `@angular/build:unit-test` (jsdom)        | **Domyślny runner Angulara od v22**. Bez Karmy, bez `@analogjs` — natywne.                                                                                                             |
+| Testy E2E              | **Playwright**                                           | Domyślny E2E w Nx.                                                                                                                                                                     |
+| Monorepo               | **Nx** (najnowszy), **pnpm**                             | Per [stack.md](stack.md): `apps/` (Angular, NestJS, scheduler) + wspólne biblioteki typów.                                                                                             |
+| Lint / format          | **ESLint** (`angular-eslint`) + **Prettier**             | Bramka jakości w CI.                                                                                                                                                                   |
+| CI                     | **GitHub Actions** — `nx affected` → lint + test + build | Bramka na każdy push/PR. Osobno od pipeline'u obrazów GHCR (issue #6).                                                                                                                 |
 
 ## Odrzucone alternatywy (biblioteka komponentów)
 
