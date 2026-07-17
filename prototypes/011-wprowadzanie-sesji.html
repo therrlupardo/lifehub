@@ -1,0 +1,504 @@
+<!-- PROTOTYP — do wyrzucenia. Ticket 011: ekran szybkiego wprowadzania sesji wspinaczkowej.
+     Trzy warianty przełączane ?variant=A|B|C oraz strzałkami ←/→ lub paskiem na dole. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lifehub — prototyp: wprowadzanie sesji</title>
+<style>
+  :root {
+    --bg: #131519;
+    --surface: #1b1e24;
+    --surface-2: #22262e;
+    --line: #2c313b;
+    --text: #e9ebf1;
+    --muted: #8d95a5;
+    --accent: #f0a63a;
+    --accent-ink: #201503;
+    --danger: #e05656;
+    --spec: hsl(265, 45%, 62%);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* — rama telefonu (na desktopie); na wąskim ekranie pełny bleed — */
+  .stage { width: 100%; display: flex; justify-content: center; padding: 24px 0 96px; }
+  .phone {
+    width: 400px;
+    min-height: 720px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  @media (max-width: 480px) {
+    .stage { padding: 0 0 84px; }
+    .phone { width: 100%; min-height: 100vh; border: none; border-radius: 0; }
+  }
+
+  .screen { flex: 1; display: flex; flex-direction: column; padding: 18px 16px 84px; gap: 14px; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 13px; }
+
+  .seg { display: flex; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button {
+    border: none; background: transparent; color: var(--muted);
+    font: inherit; font-size: 13px; font-weight: 600;
+    padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  }
+  .seg button.on { background: var(--surface-2); color: var(--text); }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--line); background: var(--surface);
+    color: var(--muted); border-radius: 999px;
+    font-size: 12px; font-weight: 600; padding: 5px 10px; cursor: pointer;
+  }
+  .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: #4caf7d; }
+  .chip.off .dot { background: var(--danger); }
+  .chip.off { color: var(--text); border-color: #5a3535; }
+
+  .btn {
+    border: none; border-radius: var(--radius); cursor: pointer;
+    font: inherit; font-weight: 700; color: var(--text);
+    background: var(--surface-2); border: 1px solid var(--line);
+    padding: 13px 16px; font-size: 15px;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.ghost { background: transparent; }
+
+  .toast {
+    position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%) translateY(8px);
+    background: #0c0d10; border: 1px solid var(--line); color: var(--text);
+    padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s;
+    white-space: nowrap; z-index: 30;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ————— WARIANT A: siatka kafelków ————— */
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; flex: 1; }
+  .tile {
+    position: relative; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--line);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; cursor: pointer; user-select: none; -webkit-user-select: none;
+    touch-action: manipulation; min-height: 86px;
+    border-left: 4px solid var(--g, var(--line));
+  }
+  .tile .g { font-size: 30px; font-weight: 800; color: var(--g, var(--text)); line-height: 1; }
+  .tile .c { font-size: 15px; font-weight: 700; color: var(--muted); }
+  .tile .c.has { color: var(--text); }
+  .tile.flash { animation: flash .22s; }
+  @keyframes flash { 0% { background: var(--surface-2); border-color: var(--g); } 100% { background: var(--surface); } }
+  @media (prefers-reduced-motion: reduce) { .tile.flash { animation: none; } }
+
+  .sessionbar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 10px 14px; font-size: 13px;
+  }
+  .hint { color: var(--muted); font-size: 12px; text-align: center; }
+
+  .sheet-back {
+    position: absolute; inset: 0; background: rgba(0,0,0,.55);
+    display: flex; align-items: flex-end; z-index: 20;
+  }
+  .sheet {
+    background: var(--surface); border-top: 1px solid var(--line);
+    border-radius: 20px 20px 0 0; padding: 18px 16px 22px;
+    width: 100%; display: flex; flex-direction: column; gap: 12px;
+  }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .field input, .field textarea {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+    color: var(--text); font: inherit; padding: 10px 12px; font-size: 15px;
+  }
+  .field textarea { resize: none; min-height: 64px; }
+
+  /* ————— WARIANT B: steppery ————— */
+  .startcard { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 0 6px; }
+  .startcard h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+  .choice { display: flex; flex-direction: column; gap: 8px; }
+  .choice .label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .seg.wide { width: 100%; }
+  .seg.wide button { flex: 1; padding: 10px; font-size: 14px; }
+
+  .rows { display: flex; flex-direction: column; gap: 7px; }
+  .row {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; padding: 8px 10px 8px 14px;
+  }
+  .row .gdot { width: 10px; height: 10px; border-radius: 3px; background: var(--g); }
+  .row .gname { flex: 1; font-weight: 700; font-size: 15px; }
+  .row .cnt { min-width: 34px; text-align: center; font-weight: 800; font-size: 17px; }
+  .row .cnt.zero { color: var(--muted); font-weight: 600; }
+  .stepbtn {
+    width: 42px; height: 40px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface-2); color: var(--text); font-size: 20px; font-weight: 700;
+    cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  .stepbtn:disabled { opacity: .35; cursor: default; }
+  .meta2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* ————— WARIANT C: jeden wielki przycisk ————— */
+  .histo { display: flex; align-items: flex-end; gap: 4px; height: 64px; padding: 0 2px; }
+  .histo .bar { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .histo .fill { width: 100%; border-radius: 4px 4px 2px 2px; background: var(--g); min-height: 2px; opacity: .9; transition: height .15s; }
+  .histo .lbl { font-size: 10px; font-weight: 700; color: var(--muted); }
+  .histo .n { font-size: 11px; font-weight: 700; }
+
+  .log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 90px; }
+  .log .entry {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 12px; font-size: 14px;
+  }
+  .log .entry .gtag { font-weight: 800; color: var(--g); min-width: 40px; }
+  .log .empty { color: var(--muted); font-size: 13px; text-align: center; margin-top: 24px; }
+
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .gchip {
+    min-width: 46px; height: 44px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--surface);
+    color: var(--g); font-size: 17px; font-weight: 800; cursor: pointer;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none; flex: 0 0 auto;
+  }
+  .gchip.on { background: var(--g); color: #101213; border-color: var(--g); }
+
+  .bigrow { display: flex; gap: 10px; }
+  .bigbtn {
+    flex: 1; height: 108px; border-radius: 20px; border: none; cursor: pointer;
+    background: var(--accent); color: var(--accent-ink);
+    font: inherit; font-weight: 800; font-size: 21px; letter-spacing: -0.01em;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  .bigbtn:active { filter: brightness(.92); }
+  .undobtn {
+    width: 88px; border-radius: 20px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--text); font: inherit; font-weight: 700; font-size: 13px;
+    cursor: pointer; touch-action: manipulation;
+  }
+  .undobtn:disabled { opacity: .35; }
+
+  /* ————— przełącznik wariantów ————— */
+  .switcher {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 4px;
+    background: #f2f3f6; color: #16181d;
+    border-radius: 999px; padding: 6px; z-index: 50;
+    box-shadow: 0 6px 24px rgba(0,0,0,.5);
+    font-size: 13px; font-weight: 700;
+  }
+  .switcher button {
+    border: none; background: transparent; font-size: 16px; cursor: pointer;
+    width: 34px; height: 34px; border-radius: 50%; color: inherit;
+  }
+  .switcher button:hover { background: rgba(0,0,0,.08); }
+  .switcher .lbl { padding: 0 8px; white-space: nowrap; }
+</style>
+
+<div class="stage"><div class="phone" id="app"></div></div>
+<div class="switcher">
+  <button id="prev" aria-label="Poprzedni wariant">←</button>
+  <span class="lbl num" id="vlabel"></span>
+  <button id="next" aria-label="Następny wariant">→</button>
+</div>
+
+<script>
+/* PROTOTYP — stan w pamięci, zero persystencji. */
+const GRADES = [1,2,3,4,5,6,7,8,9,'S'];
+const hue = g => g === 'S' ? null : 160 - (g - 1) * 20;
+const gcolor = g => g === 'S' ? 'var(--spec)' : `hsl(${hue(g)}, 55%, 58%)`;
+const gname = g => g === 'S' ? 'Spec' : String(g);
+const zeroCounts = () => Object.fromEntries(GRADES.map(g => [g, 0]));
+const todayLabel = () => new Date().toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
+const nowHM = () => new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+const total = c => GRADES.reduce((s, g) => s + c[g], 0);
+
+const app = document.getElementById('app');
+let toastTimer;
+function toast(msg) {
+  let t = app.querySelector('.toast');
+  if (!t) { t = document.createElement('div'); t.className = 'toast'; app.appendChild(t); }
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+const el = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
+
+/* ————————— WARIANT A — siatka kafelków ————————— */
+const A = {
+  name: 'Siatka kafelków',
+  state: { started: null, discipline: 'BOULDER', counts: zeroCounts(), offline: false, queued: 0, sheet: false, meta: { dur: '', kcal: '', notes: '' }, saved: false },
+  render() {
+    const s = this.state;
+    const scr = el(`<div class="screen"></div>`);
+
+    scr.appendChild(el(`
+      <div class="topbar">
+        <div>
+          <div class="title">Wspinanie</div>
+          <div class="sub">${todayLabel()}</div>
+        </div>
+        <button class="chip ${s.offline ? 'off' : ''}" id="net">
+          <span class="dot"></span>${s.offline ? (s.queued ? `offline · ${s.queued} w kolejce` : 'offline') : 'online'}
+        </button>
+      </div>`));
+
+    const seg = el(`<div class="seg wide">
+      <button data-d="BOULDER" class="${s.discipline === 'BOULDER' ? 'on' : ''}">Boulder</button>
+      <button data-d="ROPE" class="${s.discipline === 'ROPE' ? 'on' : ''}">Lina</button>
+    </div>`);
+    seg.querySelectorAll('button').forEach(b => b.onclick = () => { s.discipline = b.dataset.d; this.mount(); });
+    scr.appendChild(seg);
+
+    scr.appendChild(el(s.started
+      ? `<div class="sessionbar"><span>Sesja aktywna od <b class="num">${s.started}</b></span><span class="num"><b>${total(s.counts)}</b> przejść</span></div>`
+      : `<div class="sessionbar"><span class="sub">Brak sesji — pierwszy tap ją utworzy</span></div>`));
+
+    const grid = el(`<div class="grid"></div>`);
+    GRADES.forEach(g => {
+      const t = el(`<div class="tile" style="--g:${gcolor(g)}">
+        <span class="g">${gname(g)}</span>
+        <span class="c ${s.counts[g] ? 'has' : ''} num">${s.counts[g] || '—'}</span>
+      </div>`);
+      let timer, longed;
+      const down = () => { longed = false; timer = setTimeout(() => {
+        longed = true;
+        if (s.counts[g] > 0) { s.counts[g]--; toast(`−1 na ${gname(g)}`); this.mount(); }
+      }, 500); };
+      const up = () => { clearTimeout(timer); if (!longed) this.tap(g, t); };
+      t.addEventListener('pointerdown', down);
+      t.addEventListener('pointerup', up);
+      t.addEventListener('pointerleave', () => clearTimeout(timer));
+      t.addEventListener('contextmenu', e => e.preventDefault());
+      grid.appendChild(t);
+    });
+    scr.appendChild(grid);
+
+    scr.appendChild(el(`<div class="hint">tap = +1 · przytrzymaj = −1</div>`));
+    const close = el(`<button class="btn ${total(s.counts) ? 'primary' : ''}" ${total(s.counts) ? '' : 'disabled'}>Domknij sesję…</button>`);
+    close.onclick = () => { s.sheet = true; this.mount(); };
+    scr.appendChild(close);
+
+    scr.querySelector('#net').onclick = () => {
+      s.offline = !s.offline;
+      if (!s.offline && s.queued) { toast(`Zsynchronizowano ${s.queued} przejść`); s.queued = 0; }
+      this.mount();
+    };
+
+    if (s.sheet) {
+      const back = el(`<div class="sheet-back"><div class="sheet">
+        <div class="title">Domknij sesję</div>
+        <div class="sub num">${s.discipline === 'BOULDER' ? 'Boulder' : 'Lina'} · ${total(s.counts)} przejść · od ${s.started ?? '—'}</div>
+        <div class="meta2">
+          <div class="field"><label>Czas (min)</label><input id="dur" type="number" inputmode="numeric" value="${s.meta.dur}"></div>
+          <div class="field"><label>Kcal</label><input id="kcal" type="number" inputmode="numeric" value="${s.meta.kcal}"></div>
+        </div>
+        <div class="field"><label>Notatki</label><textarea id="notes">${s.meta.notes}</textarea></div>
+        <button class="btn primary" id="save">Zapisz sesję</button>
+        <button class="btn ghost" id="later">Później — domknę w domu</button>
+      </div></div>`);
+      back.addEventListener('click', e => { if (e.target === back) { s.sheet = false; this.mount(); } });
+      back.querySelector('#save').onclick = () => {
+        s.meta = { dur: back.querySelector('#dur').value, kcal: back.querySelector('#kcal').value, notes: back.querySelector('#notes').value };
+        Object.assign(s, { sheet: false, started: null, counts: zeroCounts(), meta: { dur: '', kcal: '', notes: '' } });
+        toast('Sesja zapisana'); this.mount();
+      };
+      back.querySelector('#later').onclick = () => { s.sheet = false; toast('Sesja zostaje otwarta'); this.mount(); };
+      scr.appendChild(back);
+    }
+    return scr;
+  },
+  tap(g, tile) {
+    const s = this.state;
+    if (!s.started) { s.started = nowHM(); toast('Sesja utworzona'); }
+    s.counts[g]++;
+    if (s.offline) s.queued++;
+    tile.classList.remove('flash'); void tile.offsetWidth; tile.classList.add('flash');
+    this.mount();
+  },
+  mount() { app.replaceChildren(this.render()); }
+};
+
+/* ————————— WARIANT B — formularz ze stepperami ————————— */
+const B = {
+  name: 'Formularz ze stepperami',
+  state: { phase: 'start', date: 'today', discipline: 'BOULDER', counts: zeroCounts(), dur: '', kcal: '', notes: '' },
+  render() {
+    const s = this.state;
+    const scr = el(`<div class="screen"></div>`);
+
+    if (s.phase === 'start') {
+      const card = el(`<div class="startcard">
+        <h2>Nowa sesja</h2>
+        <div class="choice"><span class="label">Kiedy</span>
+          <div class="seg wide" id="date">
+            <button data-v="today" class="${s.date === 'today' ? 'on' : ''}">Dziś</button>
+            <button data-v="yesterday" class="${s.date === 'yesterday' ? 'on' : ''}">Wczoraj</button>
+          </div>
+        </div>
+        <div class="choice"><span class="label">Dyscyplina</span>
+          <div class="seg wide" id="disc">
+            <button data-v="BOULDER" class="${s.discipline === 'BOULDER' ? 'on' : ''}">Boulder</button>
+            <button data-v="ROPE" class="${s.discipline === 'ROPE' ? 'on' : ''}">Lina</button>
+          </div>
+        </div>
+        <button class="btn primary" id="go">Rozpocznij sesję</button>
+      </div>`);
+      card.querySelectorAll('#date button').forEach(b => b.onclick = () => { s.date = b.dataset.v; this.mount(); });
+      card.querySelectorAll('#disc button').forEach(b => b.onclick = () => { s.discipline = b.dataset.v; this.mount(); });
+      card.querySelector('#go').onclick = () => { s.phase = 'form'; this.mount(); };
+      scr.appendChild(card);
+      return scr;
+    }
+
+    scr.appendChild(el(`<div class="topbar">
+      <div><div class="title">${s.discipline === 'BOULDER' ? 'Boulder' : 'Lina'} · ${s.date === 'today' ? 'dziś' : 'wczoraj'}</div>
+      <div class="sub num">${total(s.counts)} przejść</div></div>
+      <button class="chip" id="abort">Porzuć</button>
+    </div>`));
+    scr.querySelector('#abort').onclick = () => { Object.assign(s, { phase: 'start', counts: zeroCounts(), dur: '', kcal: '', notes: '' }); this.mount(); };
+
+    const rows = el(`<div class="rows"></div>`);
+    GRADES.forEach(g => {
+      const r = el(`<div class="row" style="--g:${gcolor(g)}">
+        <span class="gdot"></span>
+        <span class="gname">${g === 'S' ? 'Specjalne' : 'Trudność ' + g}</span>
+        <button class="stepbtn" data-a="-1" ${s.counts[g] ? '' : 'disabled'}>−</button>
+        <span class="cnt num ${s.counts[g] ? '' : 'zero'}">${s.counts[g]}</span>
+        <button class="stepbtn" data-a="1">+</button>
+      </div>`);
+      r.querySelectorAll('.stepbtn').forEach(b => b.onclick = () => {
+        s.counts[g] = Math.max(0, s.counts[g] + Number(b.dataset.a)); this.mount();
+      });
+      rows.appendChild(r);
+    });
+    scr.appendChild(rows);
+
+    const meta = el(`<div style="display:flex;flex-direction:column;gap:10px">
+      <div class="meta2">
+        <div class="field"><label>Czas (min)</label><input id="dur" type="number" inputmode="numeric" value="${s.dur}"></div>
+        <div class="field"><label>Kcal</label><input id="kcal" type="number" inputmode="numeric" value="${s.kcal}"></div>
+      </div>
+      <div class="field"><label>Notatki</label><textarea id="notes">${s.notes}</textarea></div>
+      <button class="btn primary" id="save" ${total(s.counts) ? '' : 'disabled'}>Zapisz sesję</button>
+    </div>`);
+    meta.querySelector('#save').onclick = () => {
+      toast(`Zapisano: ${total(s.counts)} przejść`);
+      Object.assign(s, { phase: 'start', counts: zeroCounts(), dur: '', kcal: '', notes: '' });
+      this.mount();
+    };
+    scr.appendChild(meta);
+    return scr;
+  },
+  mount() { app.replaceChildren(this.render()); }
+};
+
+/* ————————— WARIANT C — jeden wielki przycisk ————————— */
+const C = {
+  name: 'Jeden wielki przycisk',
+  state: { selected: 5, date: 'today', log: [] },
+  counts() {
+    const c = zeroCounts();
+    this.state.log.forEach(e => c[e.g]++);
+    return c;
+  },
+  render() {
+    const s = this.state;
+    const counts = this.counts();
+    const max = Math.max(1, ...GRADES.map(g => counts[g]));
+    const scr = el(`<div class="screen"></div>`);
+
+    const top = el(`<div class="topbar">
+      <div><div class="title">Wspinanie</div><div class="sub num">${total(counts)} przejść</div></div>
+      <div class="seg" id="date">
+        <button data-v="today" class="${s.date === 'today' ? 'on' : ''}">Dziś</button>
+        <button data-v="yesterday" class="${s.date === 'yesterday' ? 'on' : ''}">Wczoraj</button>
+      </div>
+    </div>`);
+    top.querySelectorAll('#date button').forEach(b => b.onclick = () => { s.date = b.dataset.v; this.mount(); });
+    scr.appendChild(top);
+
+    const histo = el(`<div class="histo"></div>`);
+    GRADES.forEach(g => {
+      histo.appendChild(el(`<div class="bar" style="--g:${gcolor(g)}">
+        <span class="n num">${counts[g] || ''}</span>
+        <span class="fill" style="height:${counts[g] / max * 34}px"></span>
+        <span class="lbl">${gname(g)}</span>
+      </div>`));
+    });
+    scr.appendChild(histo);
+
+    const log = el(`<div class="log"></div>`);
+    if (!s.log.length) log.appendChild(el(`<div class="empty">Pierwsze przejście utworzy sesję (${s.date === 'today' ? 'dziś' : 'wczoraj'})</div>`));
+    [...s.log].reverse().forEach(e2 => {
+      log.appendChild(el(`<div class="entry" style="--g:${gcolor(e2.g)}">
+        <span class="gtag">${gname(e2.g)}</span><span class="sub num">${e2.t}</span>
+      </div>`));
+    });
+    scr.appendChild(log);
+
+    const chips = el(`<div class="chips"></div>`);
+    GRADES.forEach(g => {
+      const c = el(`<button class="gchip num ${s.selected === g ? 'on' : ''}" style="--g:${gcolor(g)}">${gname(g)}</button>`);
+      c.onclick = () => { s.selected = g; this.mount(); };
+      chips.appendChild(c);
+    });
+    scr.appendChild(chips);
+
+    const bigrow = el(`<div class="bigrow">
+      <button class="undobtn" id="undo" ${s.log.length ? '' : 'disabled'}>Cofnij</button>
+      <button class="bigbtn" id="add">+ przejście · ${gname(s.selected)}</button>
+    </div>`);
+    bigrow.querySelector('#add').onclick = () => { s.log.push({ g: s.selected, t: nowHM() }); this.mount(); };
+    bigrow.querySelector('#undo').onclick = () => { const e2 = s.log.pop(); toast(`Cofnięto: ${gname(e2.g)}`); this.mount(); };
+    scr.appendChild(bigrow);
+    return scr;
+  },
+  mount() { app.replaceChildren(this.render()); }
+};
+
+/* ————————— przełącznik ————————— */
+const VARIANTS = { A, B, C };
+const KEYS = Object.keys(VARIANTS);
+let current = new URLSearchParams(location.search).get('variant');
+if (!KEYS.includes(current)) current = 'A';
+
+function show(key) {
+  current = key;
+  const url = new URL(location);
+  url.searchParams.set('variant', key);
+  history.replaceState(null, '', url);
+  document.getElementById('vlabel').textContent = `${key} — ${VARIANTS[key].name}`;
+  VARIANTS[key].mount();
+}
+const step = d => show(KEYS[(KEYS.indexOf(current) + d + KEYS.length) % KEYS.length]);
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+document.addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+show(current);
+</script>

@@ -1,0 +1,258 @@
+<!--
+  PROTOTYP 012 v2 — odtwarzacz treningu (lifehub). Kod jednorazowy, do wyrzucenia.
+  Wersja po werdykcie (2026-07-15): wygrał wariant A (wielki zegar) z poprawkami:
+  - 3 przyciski ikonowe na dole (wstecz / start-pauza / dalej), bez „Zakończ",
+  - z wariantu B: licznik czasu do końca treningu w nagłówku + progress bar bieżącej serii,
+  - ekran startowy: czas ~pełne minuty, bez komunikatów technicznych (wake lock działa po cichu).
+  Świadomie jeden motyw (ciemny): odtwarzacz używany wieczorem, czytany z 2 metrów.
+-->
+<title>Prototyp 012 — odtwarzacz treningu</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root{
+    --bg:#0D1112; --frame:#1B2324; --panel:#161C1D; --panel-hi:#1E2627;
+    --text:#EAF0EC; --muted:#89958E; --line:#25302C;
+    --work-bg:#0C2E1C; --work-hi:#5BE49B; --work-dim:#1A4A2E;
+    --rest-bg:#141E3C; --rest-hi:#8FA7F5;
+    --reps-bg:#33230C; --reps-hi:#F0BE62;
+    --ok:#5BE49B;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; background:#070A0A; color:var(--text);
+    font-family:-apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;
+    display:flex; justify-content:center;
+  }
+  #app{
+    width:100%; max-width:480px; min-height:100dvh; background:var(--bg);
+    display:flex; flex-direction:column; position:relative; overflow:hidden;
+  }
+  @media (min-width:520px){ #app{border-left:1px solid var(--frame); border-right:1px solid var(--frame)} }
+  button{
+    font:inherit; color:inherit; background:var(--panel-hi); border:1px solid var(--line);
+    border-radius:14px; padding:12px 16px; cursor:pointer;
+  }
+  button:focus-visible{outline:2px solid var(--work-hi); outline-offset:2px}
+  .num{font-variant-numeric:tabular-nums}
+  .timer-huge{
+    font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;
+    font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.02em;
+    font-size:min(31vw,150px); line-height:1;
+  }
+  .eyebrow{font-size:13px; font-weight:700; letter-spacing:.14em; text-transform:uppercase}
+  .muted{color:var(--muted)}
+  .screen{flex:1; display:flex; flex-direction:column; transition:background .35s}
+  /* nagłówek: nazwa + licznik do końca treningu (z wariantu B) */
+  .head{display:flex; align-items:baseline; gap:10px; padding:16px 18px 0; font-size:13px; color:var(--muted)}
+  .head .remain{margin-left:auto; font-size:15px; font-weight:700; color:var(--text)}
+  .segbar{display:flex; gap:3px; padding:10px 18px 0}
+  .segbar i{flex:1; height:4px; border-radius:2px; background:rgba(255,255,255,.14)}
+  .segbar i.done{background:var(--seg,#fff)}
+  .segbar i.cur{background:var(--seg,#fff); opacity:.45}
+  /* scena */
+  .main{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:0 20px; cursor:pointer; user-select:none}
+  .name{font-size:clamp(24px,7vw,34px); font-weight:750; text-wrap:balance; margin:10px 0 2px}
+  .next{font-size:14px; margin-top:14px}
+  .stepbar{width:min(320px,78%); height:6px; border-radius:3px; background:rgba(255,255,255,.15); margin-top:22px; overflow:hidden}
+  .stepbar i{display:block; height:100%; background:var(--hi,#fff); transition:width .25s linear}
+  /* kontrolki: 3 ikonowe przyciski */
+  .controls{display:flex; align-items:center; justify-content:center; gap:26px; padding:6px 16px calc(22px + env(safe-area-inset-bottom))}
+  .cbtn{
+    width:58px; height:58px; border-radius:50%; padding:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.16);
+  }
+  .cbtn svg{width:26px; height:26px; fill:var(--text)}
+  .cbtn.primary{width:76px; height:76px; background:var(--phi-bg,#1A4A2E); border-color:var(--phi,#5BE49B)}
+  .cbtn.primary svg{width:34px; height:34px; fill:var(--phi,#5BE49B)}
+  .pauseveil{
+    position:absolute; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+    background:rgba(7,10,10,.82); backdrop-filter:blur(3px); cursor:pointer;
+  }
+  /* ekran startowy / końcowy */
+  .final{flex:1; display:flex; flex-direction:column; justify-content:center; padding:24px; gap:6px}
+  .final h2{margin:0; font-size:26px}
+  .final .sub{color:var(--muted); font-size:14px; margin:6px 0 0}
+  .final ul{list-style:none; margin:14px 0; padding:0; font-size:15px}
+  .final li{padding:7px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:10px}
+  .final .ok{color:var(--ok)} .final .no{color:var(--muted)}
+  @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style>
+
+<div id="app"></div>
+
+<script>
+/* ============ dane demo (model z ticketu 003: Routine → RoutineItem) ============ */
+const ROUTINE = {
+  name: 'Wieczorne rozciąganie', type: 'stretching',
+  items: [
+    { name:'Kot-krowa',            sets:2, duration_s:45, rest_s:15 },
+    { name:'Deska',                sets:3, duration_s:45, rest_s:30 },
+    { name:'Przysiad kozacki',     sets:3, reps:8,        rest_s:30 },
+    { name:'Skłon do przodu',      sets:2, duration_s:60, rest_s:20 },
+    { name:'Gołąb — lewa noga',    sets:1, duration_s:60, rest_s:15 },
+    { name:'Gołąb — prawa noga',   sets:1, duration_s:60, rest_s:20 },
+    { name:'Wznosy ramion z gumą', sets:2, reps:12,       rest_s:15 },
+  ]
+};
+const SEC_PER_REP = 3; // tylko do szacunku łącznego czasu
+
+/* ============ silnik sesji ============ */
+function buildSteps(){
+  const steps=[];
+  ROUTINE.items.forEach((it,ii)=>{
+    for(let s=1;s<=it.sets;s++){
+      steps.push({kind:'work', item:it, ii, set:s});
+      steps.push({kind:'rest', item:it, ii, set:s, duration_s:it.rest_s});
+    }
+  });
+  steps.pop(); // bez przerwy po ostatniej serii
+  return steps;
+}
+const E = { steps:buildSteps(), idx:0, remainMs:null, running:false,
+            started:false, finished:false, lastTick:null, cued:{} };
+function fullStepMs(st){
+  return st.kind==='rest' ? st.duration_s*1000
+       : st.item.duration_s ? st.item.duration_s*1000 : st.item.reps*SEC_PER_REP*1000;
+}
+function enterStep(){
+  const st=E.steps[E.idx];
+  if(!st){ E.finished=true; E.running=false; releaseWake(); cue('finish'); return; }
+  E.remainMs = (st.kind==='work' && !st.item.duration_s) ? null : fullStepMs(st); // reps: ręcznie
+  E.cued={};
+  cue(st.kind==='rest'?'rest':(st.item.duration_s?'work':'reps'));
+}
+function start(){ E.started=true; E.running=true; E.lastTick=null; audioInit(); requestWake(); enterStep(); }
+function next(){ if(E.steps[E.idx]?.kind==='work') E.steps[E.idx].done=true; E.idx++; enterStep(); } // „dalej” zalicza serię
+function back(){
+  if(E.idx===0){ enterStep(); return; }
+  E.idx--; const st=E.steps[E.idx];
+  if(st.kind==='rest' && E.idx>0){ E.idx--; } // cofnij do ćwiczenia, nie do przerwy
+  E.steps[E.idx].done=false; enterStep();
+}
+function togglePause(){ if(E.finished||!E.started) return; E.running=!E.running; E.lastTick=null; if(E.running) audioInit(); }
+function tick(now){
+  if(E.running && E.remainMs!=null){
+    if(E.lastTick!=null){
+      E.remainMs -= (now-E.lastTick);
+      const s=Math.ceil(E.remainMs/1000);
+      if(s<=3 && s>=1 && !E.cued['t'+s]){ E.cued['t'+s]=1; beep(880,.09,.15); }
+      if(E.remainMs<=0){ next(); }
+    }
+    E.lastTick=now;
+  } else E.lastTick=now;
+  render();
+  requestAnimationFrame(tick);
+}
+function fmt(ms){ const s=Math.max(0,Math.ceil(ms/1000)); const m=Math.floor(s/60); return m+':'+String(s%60).padStart(2,'0'); }
+function remainingTotalMs(){
+  const cur=E.steps[E.idx];
+  let t=E.remainMs??(cur?fullStepMs(cur):0);
+  for(let i=E.idx+1;i<E.steps.length;i++) t+=fullStepMs(E.steps[i]);
+  return t;
+}
+
+/* ============ dźwięk + wibracje + wake lock (po cichu) ============ */
+let AC=null;
+function audioInit(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(AC&&AC.state==='suspended') AC.resume(); }
+function beep(freq,dur,gain){ if(!AC) return; const o=AC.createOscillator(),g=AC.createGain();
+  o.frequency.value=freq; o.type='sine'; g.gain.value=gain??.2; o.connect(g); g.connect(AC.destination);
+  o.start(); g.gain.setTargetAtTime(0,AC.currentTime+dur,.02); o.stop(AC.currentTime+dur+.15); }
+function beepAt(delay,freq,dur,gain){ if(!AC) return; setTimeout(()=>beep(freq,dur,gain),delay*1000); }
+function cue(ph){
+  const vib=(p)=>{ try{navigator.vibrate&&navigator.vibrate(p);}catch(e){} };
+  if(ph==='finish'){ beep(660,.12); beepAt(.15,880,.12); beepAt(.3,1100,.2); vib([80,60,80,60,200]); return; }
+  if(ph==='rest'){ beep(440,.16); vib(60); }
+  else { beep(760,.1); beepAt(.12,980,.14); vib([40,40,80]); }
+}
+let wakeLock=null;
+async function requestWake(){ try{ wakeLock=await navigator.wakeLock?.request('screen'); }catch(e){ wakeLock=null; } }
+function releaseWake(){ try{ wakeLock?.release(); }catch(e){} wakeLock=null; }
+
+/* ============ render ============ */
+const app=document.getElementById('app');
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+const IC={
+  prev:'<svg viewBox="0 0 24 24"><path d="M7 6h2v12H7zM19 6l-8.5 6L19 18z"/></svg>',
+  next:'<svg viewBox="0 0 24 24"><path d="M15 6h2v12h-2zM5 6l8.5 6L5 18z"/></svg>',
+  play:'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+  pause:'<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>',
+  check:'<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
+};
+function phaseVars(st){
+  if(st.kind==='rest') return ['var(--rest-bg)','var(--rest-hi)'];
+  return st.item.duration_s ? ['var(--work-bg)','var(--work-hi)'] : ['var(--reps-bg)','var(--reps-hi)'];
+}
+function segbarHTML(hi){
+  const works=E.steps.map((s,i)=>({s,i})).filter(x=>x.s.kind==='work');
+  return `<div class="segbar" style="--seg:${hi}">`+works.map(x=>
+    `<i class="${x.s.done?'done':(x.i===E.idx?'cur':'')}"></i>`).join('')+`</div>`;
+}
+function startHTML(){
+  const totalSets=ROUTINE.items.reduce((a,it)=>a+it.sets,0);
+  const mins=Math.max(1,Math.round(remainingTotalMs()/60000));
+  return `<div class="screen"><div class="final">
+    <div class="eyebrow muted">Odtwarzacz treningu</div>
+    <h2>${esc(ROUTINE.name)}</h2>
+    <div class="sub num">${ROUTINE.items.length} ćwiczeń · ${totalSets} serii · ~${mins} min</div>
+    <ul>${ROUTINE.items.map(it=>`<li><span>${esc(it.name)}</span>
+      <span class="muted num">${it.sets} × ${it.duration_s?it.duration_s+' s':it.reps+' powt.'}</span></li>`).join('')}</ul>
+    <button style="background:var(--work-dim);border-color:var(--work-hi);font-size:17px;font-weight:700"
+      onclick="start()">▶ Rozpocznij trening</button>
+  </div></div>`;
+}
+function finalHTML(){
+  const perItem=ROUTINE.items.map(it=>{
+    const d=E.steps.filter(s=>s.kind==='work'&&s.item===it&&s.done).length;
+    return `<li><span>${esc(it.name)}</span><span class="${d===it.sets?'ok':'no'} num">${d}/${it.sets} serii</span></li>`;
+  }).join('');
+  return `<div class="screen"><div class="final">
+    <div class="eyebrow muted">Trening ukończony</div>
+    <h2>Dzień zaliczony ✓</h2>
+    <div class="sub">Wszystkie pozycje odhaczone — sesja liczy się do frekwencji i streaka.</div>
+    <ul>${perItem}</ul>
+    <button onclick="location.reload()">Zacznij od nowa (reset prototypu)</button>
+  </div></div>`;
+}
+function playerHTML(){
+  const st=E.steps[E.idx]; const [bg,hi]=phaseVars(st);
+  const isRest=st.kind==='rest'; const isReps=!isRest&&!st.item.duration_s;
+  const nx=E.steps.slice(E.idx+1).find(s=>s.kind==='work');
+  let mid;
+  if(isReps){
+    mid=`<div class="eyebrow" style="color:${hi}">Seria ${st.set}/${st.item.sets} · na powtórzenia</div>
+      <div class="name">${esc(st.item.name)}</div>
+      <div class="timer-huge" style="color:${hi}">×${st.item.reps}</div>
+      <div class="next" style="color:${hi}">Tapnij, gdy skończysz serię</div>`;
+  } else {
+    const total=fullStepMs(st);
+    const pct=Math.round(100*(1-Math.max(0,E.remainMs)/total)); // pełne %: rzadszy re-render
+    mid=`<div class="eyebrow" style="color:${hi}">${isRest?'Przerwa':'Seria '+st.set+'/'+st.item.sets}</div>
+      <div class="name">${isRest?'Oddychaj':esc(st.item.name)}</div>
+      <div class="timer-huge num" style="color:${hi}">${fmt(E.remainMs)}</div>
+      <div class="stepbar" style="--hi:${hi}"><i style="width:${pct}%"></i></div>
+      ${isRest&&nx?`<div class="next muted">Następne: <b style="color:var(--text)">${esc(nx.item.name)}</b> · seria ${nx.set}/${nx.item.sets}</div>`:''}`;
+  }
+  const primary = isReps
+    ? `<button class="cbtn primary" style="--phi:${hi};--phi-bg:rgba(0,0,0,.3)" onclick="event.stopPropagation();next()" aria-label="seria zrobiona">${IC.check}</button>`
+    : `<button class="cbtn primary" style="--phi:${hi};--phi-bg:rgba(0,0,0,.3)" onclick="event.stopPropagation();togglePause()" aria-label="${E.running?'pauza':'wznów'}">${E.running?IC.pause:IC.play}</button>`;
+  return `<div class="screen" style="background:${bg}">
+    <div class="head"><span>${esc(ROUTINE.name)}</span><span class="remain num">−${fmt(remainingTotalMs())}</span></div>
+    ${segbarHTML(hi)}
+    <div class="main" onclick="${isReps?'next()':'togglePause()'}">${mid}</div>
+    <div class="controls">
+      <button class="cbtn" onclick="back()" aria-label="wstecz">${IC.prev}</button>
+      ${primary}
+      <button class="cbtn" onclick="next()" aria-label="dalej">${IC.next}</button>
+    </div>
+    ${!E.running&&!isReps?`<div class="pauseveil" onclick="togglePause()">
+      <div class="timer-huge" style="font-size:54px">PAUZA</div>
+      <div class="muted">tapnij, by wznowić</div></div>`:''}</div>`;
+}
+function render(){
+  const html = !E.started ? startHTML() : (E.finished ? finalHTML() : playerHTML());
+  if(app.__last!==html){ app.__last=html; app.innerHTML=html; }
+}
+requestAnimationFrame(tick);
+render();
+</script>

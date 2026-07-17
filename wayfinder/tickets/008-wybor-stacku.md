@@ -2,8 +2,8 @@
 id: 008
 title: Wybór stacku technologicznego
 type: grilling
-status: open
-assignee:
+status: closed
+assignee: mateusz
 blocked_by: [001, 004, 006]
 ---
 
@@ -14,6 +14,17 @@ zanim ta decyzja ma sens — kształt kręgosłupa celów (bo to on decyduje, cz
 agregacji czasowych, czy wystarczy proste zliczanie), koszt integracji ze Stravą (bo tokeny OAuth i
 webhooki wymagają backendu, którego inaczej mogłoby nie być) i mechanika powiadomień (bo scheduler
 przesądza, czy w ogóle istnieje długo żyjący proces).
+
+> **Aktualizacja 2026-07-13**: wsad ze Stravy rozstrzygnięty inaczej, niż zakładało pytanie —
+> integracja wypadła z MVP (decyzja w [014](014-weryfikacja-konta-strava.md), odłożona do
+> [015](015-integracja-strava-api.md)). Tokeny OAuth i webhooki **nie wymuszają już backendu**;
+> jedynym kandydatem na wymuszenie długo żyjącego procesu zostają powiadomienia (006).
+
+> **Aktualizacja 2026-07-14**: powiadomienia rozstrzygnięte
+> ([006](006-powiadomienia.md)) — i **wymuszają długo żyjący backend**: scheduler wewnątrz
+> aplikacji (tick co godzinę), Web Push z kluczami VAPID i przechowywaniem subskrypcji.
+> Architektury czysto serverless/static odpadają. Pytanie „czy w ogóle potrzebny jest backend"
+> jest tym samym rozstrzygnięte — zostaje „jaki".
 
 Ograniczenia już ustalone i nie podlegające dyskusji: **PWA, jeden użytkownik, self-host w Dockerze
 na Raspberry Pi / lokalnej maszynie, wystawione tunelem.**
@@ -33,3 +44,27 @@ Do rozstrzygnięcia:
   dane bez wartości — to lata historii treningowej.)
 
 Wynik: dokument z wyborem i **uzasadnieniem odrzuconych alternatyw**.
+
+## Odpowiedź
+
+Rozstrzygnięte grillowaniem 2026-07-14; pełny dokument z uzasadnieniami odrzuconych alternatyw:
+[docs/stack.md](../../docs/stack.md).
+
+- **Frontend: Angular** — znany zawodowo, wsparty skillami agentowymi; destination to konsolidacja,
+  nie nauka. Odrzucone: Svelte/Solid (nauka kosztem tempa), React/Next (trzeci ekosystem, SSR
+  zbędny).
+- **Backend: NestJS jako osobna usługa** — ten sam model mentalny co Angular, `@nestjs/schedule`
+  pokrywa scheduler z 006. Odrzucone: Fastify/Hono (konwencje ręcznie), Analog (młody, SSR zbędny).
+- **Baza: PostgreSQL** — świadomie wbrew „domyślnemu" SQLite; motywy: zawodowy standard + brak
+  ograniczeń na przyszłość. Koszt na RPi zaakceptowany.
+- **ORM: Prisma** — deklaratywny schemat czytelny dla agentów, dojrzałe migracje, ARM64 OK.
+- **Repo: monorepo Nx** — flagowa para Angular+NestJS, wspólna biblioteka typów domenowych.
+- **Build/deploy: GitHub Actions → GHCR** (multi-arch buildx), Pi tylko `pull && up`; nie budujemy
+  na Pi. Konsekwencja: repo trafia na GitHuba. Pytanie o ARM rozstrzygnięte: cały stack ma
+  oficjalne obrazy/binarki ARM64, nic nie wymaga kompilacji ze źródeł.
+- **Ekspozycja: Cloudflare Tunnel**; dostęp chroni **logowanie w aplikacji** (jedno hasło,
+  długo żyjąca sesja, guard w NestJS). Odrzucone: Tailscale (stały VPN na telefonie),
+  Cloudflare Access (ryzyko blokowania push/manifestu PWA).
+- **Backupy: nocny `pg_dump` na dysk USB podpięty do Pi** (planowany też jako domowy dysk
+  sieciowy); karta SD przestaje być pojedynczym punktem utraty danych. Furtka: rclone do chmury
+  jako off-site później.

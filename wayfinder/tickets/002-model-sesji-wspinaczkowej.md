@@ -85,3 +85,21 @@ SessionEntry
 Test kręgosłupa: `climbing.sessions` = COUNT(sesji); `climbing.ascents {minGrade?}` = SUM(count)
 z filtrem po grade; `climbing.maxGrade` = MAX(grade) — wszystkie strategie czytają te dwie tabele
 wprost. Kręgosłup przeszedł bez zmian.
+
+**Aktualizacja 2026-07-13** (decyzja w [014](014-weryfikacja-konta-strava.md)): integracja Strava
+wypadła z MVP — czas/kcal są od pierwszego dnia **wyłącznie ręczne** (`durationMin?`, `kcal?`),
+dokładnie jak przewidziała ścieżka „życie bez Stravy". `stravaActivityRef?` zostaje w modelu jako
+przygotowane miejsce, ale mechanika parowania i importu przenosi się do odłożonego ticketu
+[015](015-integracja-strava-api.md).
+
+**Aktualizacja 2026-07-14** (reakcja na [prototyp 011](011-prototyp-wprowadzania-sesji.md)):
+decyzja **„skala = goły int 1–9, bez bytu GradeScale" jest w rewizji** — Mateusz chce wybierać
+skalę per sesja (oficjalne linowe/boulderowe, customowe 1–9/1–10, formaty zawodów z zone/top).
+Rozstrzyga ticket [017 — Model skal trudności](017-model-skal-trudnosci.md); histogram,
+„Specjalne" jako `grade: NULL` i `discipline` pozostają w mocy.
+
+**Aktualizacja 2026-07-17** (rozstrzygnięcie [017](017-model-skal-trudnosci.md)): rewizja
+domknięta — `grade: int` zastąpione przez `gradeId: FK` do bytu `Grade` w ramach `GradeScale`;
+sesja dostaje `scaleId`, `format` (HISTOGRAM | COMPETITION) i `compConfig?`; zawody dostają
+osobną encję `CompetitionEntry`. Histogram, „Specjalne" jako NULL (teraz `gradeId: NULL`),
+`discipline`, ręczne czas/kcal i `stravaActivityRef?` — bez zmian. Pełny bilans w odpowiedzi 017.

@@ -2,8 +2,8 @@
 id: 004
 title: Research — co realnie da się wyciągnąć ze Stravy (i czy Garmin jest potrzebny)
 type: research
-status: open
-assignee:
+status: closed
+assignee: mateusz.buchajewicz
 blocked_by: []
 ---
 
@@ -31,3 +31,30 @@ Do zbadania (AFK, wynik jako dokument w `docs/`):
   użytkownika.
 
 Wniosek ma odpowiadać na jedno pytanie: **czy Strava wystarczy, i jakim kosztem.**
+
+## Odpowiedź
+
+Pełny raport: [docs/research-strava-garmin.md](../../docs/research-strava-garmin.md). Gist:
+
+**Strava wystarczy — dla aktywności.** Założenie mapy potwierdzone: czas, kalorie i tętno z Garmina
+przechodzą do Stravy i są dostępne przez API (`sport_type` zawiera `RockClimbing` i `Soccer`;
+kalorie tylko z `GET /activities/{id}`, nie z listy). Wellness (sen, HRV, Body Battery) do Stravy
+**nie trafia wcale** — ale żaden moduł go dziś nie potrzebuje.
+
+Koszt:
+
+- **Subskrypcja Strava jest wymagana do utworzenia aplikacji API** — do zweryfikowania na koncie
+  Mateusza (wygraduowane do ticketu 014). Jeśli subskrypcji nie ma, to koszt większy niż Bend.
+- **Backend z trwałym stanem jest wymuszony**: refresh tokeny rotują przy każdym odświeżeniu
+  (access token żyje 6 h) i muszą być zapisywane. Wsad do ticketu 008 (stack).
+- OAuth działa bez publicznego HTTPS (`localhost` whitelisted); limity (100 read/15 min,
+  1000/dzień) pomijalne poza jednorazowym backfillem detali (~3–4 dni przy tysiącach aktywności);
+  single-player mode w ToS obejmuje aplikację osobistą z definicji.
+- **Webhooki istnieją** (wymagają publicznego callbacku <2 s; Cloudflare Tunnel powinien działać,
+  bywa że WAF blokuje walidacyjny GET), ale **polling cronem to pełnoprawny plan B** przy jednym
+  użytkowniku.
+- **Historia**: cała do zaciągnięcia paginacją; alternatywnie ręczny bulk export ZIP.
+
+**Garmin bezpośrednio: oficjalnie nieosiągalny** (program tylko B2B). Nieoficjalne
+python-garminconnect działa, ale łamie ToS i Garmin okresowo je psuje — tylko jako ewentualny
+opcjonalny dodatek na wellness, nigdy jako fundament.
