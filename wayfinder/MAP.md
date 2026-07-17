@@ -141,6 +141,13 @@ kręgosłup celów, a nie pięcioma osobnymi apkami.
   lub z wagi domowej; jeden szeroki wiersz `BodyMeasurement` z timestampem (wiele pomiarów
   dziennie), bez pola `source` (starczy `note`); przypomnienie o ważeniu przez uogólnienie
   `ReminderRule` o `kind: ROUTINE | WEIGH_IN`; kręgosłup nietknięty.
+- [Prototyp ekranu sesji zawodów — krok 2 generowany z konfiguracji formatu](tickets/019-prototyp-ekranu-zawodow.md) —
+  wygrał „pasek poziomu": zawody to osobny tryb sesji (segment Trening/Zawody, nie pozycja
+  w dropdownie skal) z panelem konfiguracji; wynik drogi = jeden poziom na drabince
+  nic < zona [< zona 2] < top [< flash], tap wypełnia „do tego szczebla" — kaskada egzekwowana
+  w UI, stan niespójny niewyrażalny; liczniki na żywo u góry kroku 2; krok 3 = mapa dróg +
+  kafle + metadane, bez histogramu; pager „jedna droga na raz" odrzucony (dowolna kolejność
+  boulderów). `CompetitionEntry` z 017 bez zmian.
 
 ## Jeszcze niedoprecyzowane (mgła wojny)
 

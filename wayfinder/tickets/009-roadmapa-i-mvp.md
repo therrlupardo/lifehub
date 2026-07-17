@@ -4,7 +4,7 @@ title: Roadmapa i zakres MVP
 type: grilling
 status: open
 assignee:
-blocked_by: [001, 002, 003, 004, 006, 007, 008, 013, 014, 016, 017, 018]
+blocked_by: [001, 002, 003, 004, 006, 007, 008, 013, 014, 016, 017, 018, 019]
 ---
 
 ## Pytanie

@@ -1,0 +1,526 @@
+<!-- PROTOTYP — do wyrzucenia. Ticket 019: ekran sesji zawodów, runda 2.
+     Szkielet wspólny (werdykt rundy 1): krok 1 = segment Trening/Zawody + konfiguracja panelem,
+     kaskada egzekwowana (wynik = poziom: nic < zona < zona 2 < top < flash), podsumowanie u góry
+     kroku 2, krok 3 = kafle + mapa dróg + metadane. Warianty różnią się kontrolką wyniku per droga:
+     A pasek poziomu (fill-to-here), B zbita macierz poziomów, C przycisk cykliczny.
+     Przełączanie: ?variant=A|B|C, strzałki ←/→ lub pasek na dole. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lifehub — prototyp: sesja zawodów (runda 2)</title>
+<style>
+  :root {
+    --bg: #131519;
+    --surface: #1b1e24;
+    --surface-2: #22262e;
+    --line: #2c313b;
+    --text: #e9ebf1;
+    --muted: #8d95a5;
+    --accent: #f0a63a;
+    --accent-ink: #201503;
+    --zone: #f0a63a;
+    --zone-ink: #201503;
+    --top: #4caf7d;
+    --top-ink: #06210f;
+    --flash: hsl(265, 45%, 62%);
+    --flash-ink: #17082b;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .stage { width: 100%; display: flex; justify-content: center; padding: 24px 0 96px; }
+  .phone {
+    width: 400px;
+    height: 720px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  @media (max-width: 480px) {
+    .stage { padding: 0 0 84px; }
+    .phone { width: 100%; height: 100dvh; border: none; border-radius: 0; }
+  }
+
+  .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 18px 16px 84px; gap: 14px; overflow-y: auto; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 13px; }
+
+  .seg { display: flex; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button {
+    border: none; background: transparent; color: var(--muted);
+    font: inherit; font-size: 13px; font-weight: 600;
+    padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  }
+  .seg button.on { background: var(--surface-2); color: var(--text); }
+  .seg.wide { width: 100%; }
+  .seg.wide button { flex: 1; padding: 10px; font-size: 14px; }
+
+  .btn {
+    border: none; border-radius: var(--radius); cursor: pointer;
+    font: inherit; font-weight: 700; color: var(--text);
+    background: var(--surface-2); border: 1px solid var(--line);
+    padding: 13px 16px; font-size: 15px;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.ghost { background: transparent; }
+  .btn:disabled { opacity: .4; cursor: default; }
+
+  .choice { display: flex; flex-direction: column; gap: 8px; }
+  .choice .label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+
+  .startcard { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding: 0 6px; }
+  .startcard h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+
+  select.dd {
+    width: 100%; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; color: var(--text); font: inherit; font-size: 15px;
+    font-weight: 600; padding: 12px;
+    appearance: none; -webkit-appearance: none;
+    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="8"><path d="M1 1l5 5 5-5" stroke="%238d95a5" stroke-width="2" fill="none"/></svg>');
+    background-repeat: no-repeat; background-position: right 14px center;
+  }
+
+  .confpanel {
+    background: var(--surface); border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .confrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .confrow .label { font-size: 13px; font-weight: 600; }
+  .stepbtn {
+    width: 38px; height: 36px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--surface-2); color: var(--text); font-size: 18px; font-weight: 700;
+    cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  .stepbtn:disabled { opacity: .35; cursor: default; }
+  .nstep { display: flex; align-items: center; gap: 10px; }
+  .nstep .n { min-width: 30px; text-align: center; font-weight: 800; font-size: 16px; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .field input, .field textarea {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+    color: var(--text); font: inherit; padding: 10px 12px; font-size: 15px;
+    min-width: 0; width: 100%;
+  }
+  .field textarea { resize: none; min-height: 56px; }
+  .meta2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .toast {
+    position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%) translateY(8px);
+    background: #0c0d10; border: 1px solid var(--line); color: var(--text);
+    padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s;
+    white-space: nowrap; z-index: 30;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* — podsumowanie u góry kroku 2 (z rundy 1 / wariant B) — */
+  .counterbar { display: flex; gap: 8px; }
+  .counterbar .pill {
+    flex: 1; text-align: center; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 7px 4px; font-size: 12px; font-weight: 700; color: var(--muted);
+  }
+  .counterbar .pill b { color: var(--text); font-size: 14px; }
+  .counterbar .pill.t b { color: var(--top); }
+  .counterbar .pill.z b { color: var(--zone); }
+  .counterbar .pill.f b { color: var(--flash); }
+
+  /* ————— WARIANT A: pasek poziomu (fill-to-here) ————— */
+  .poslist { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
+  .posrow {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; padding: 8px 10px 8px 14px;
+  }
+  .posrow .pnum { min-width: 24px; font-weight: 800; font-size: 15px; color: var(--muted); }
+  .posrow.topped .pnum { color: var(--top); }
+  .lvlbar { display: flex; flex: 1; gap: 4px; }
+  .lvlseg {
+    flex: 1; height: 42px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--surface-2);
+    color: var(--muted); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none; padding: 0;
+  }
+  .lvlseg.z.fill { background: var(--zone); border-color: var(--zone); color: var(--zone-ink); }
+  .lvlseg.t.fill { background: var(--top); border-color: var(--top); color: var(--top-ink); }
+  .lvlseg.f.fill { background: var(--flash); border-color: var(--flash); color: var(--flash-ink); }
+
+  /* ————— WARIANT B: zbita macierz poziomów ————— */
+  .matrix { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+  .mhead, .mrow { display: grid; align-items: center; }
+  .mhead {
+    position: sticky; top: 0; z-index: 5;
+    background: var(--surface-2); border-bottom: 1px solid var(--line);
+    font-size: 11px; font-weight: 800; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .05em;
+  }
+  .mhead > div { padding: 9px 4px; text-align: center; }
+  .mhead > div:first-child { text-align: left; padding-left: 12px; }
+  .mrow { border-bottom: 1px solid var(--line); background: var(--surface); }
+  .mrow:nth-child(odd) { background: color-mix(in srgb, var(--surface) 60%, var(--bg)); }
+  .mrow:last-child { border-bottom: none; }
+  .mrow .pn { padding: 0 4px 0 12px; font-weight: 700; font-size: 13px; color: var(--muted); }
+  .mrow.topped .pn { color: var(--top); }
+  .cell { display: flex; align-items: center; justify-content: center; padding: 5px 2px; }
+  .box {
+    width: 30px; height: 30px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--bg);
+    cursor: pointer; touch-action: manipulation; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: transparent; font-size: 14px; font-weight: 800;
+  }
+  .box.z.fill { background: var(--zone); border-color: var(--zone); color: var(--zone-ink); }
+  .box.t.fill { background: var(--top); border-color: var(--top); color: var(--top-ink); }
+  .box.f.fill { background: var(--flash); border-color: var(--flash); color: var(--flash-ink); }
+
+  /* ————— WARIANT C: przycisk cykliczny ————— */
+  .cycrow {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; padding: 8px 10px 8px 14px;
+  }
+  .cycrow .pnum { min-width: 24px; font-weight: 800; font-size: 15px; color: var(--muted); }
+  .cycrow.topped .pnum { color: var(--top); }
+  .cyc {
+    flex: 1; height: 44px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--surface-2);
+    color: var(--muted); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .cyc .dots { display: flex; gap: 3px; }
+  .cyc .dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(0,0,0,.25); }
+  .cyc:not(.z):not(.t):not(.f) .dot { background: var(--line); }
+  .cyc .dot.hit { background: currentColor; }
+  .cyc.z { background: var(--zone); border-color: var(--zone); color: var(--zone-ink); }
+  .cyc.t { background: var(--top); border-color: var(--top); color: var(--top-ink); }
+  .cyc.f { background: var(--flash); border-color: var(--flash); color: var(--flash-ink); }
+
+  /* — krok 3: mapa dróg + kafle — */
+  .stripwrap { display: flex; flex-wrap: wrap; gap: 5px; }
+  .sq {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--surface-2); border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; color: var(--muted); cursor: pointer;
+  }
+  .sq.z { background: var(--zone); border-color: var(--zone); color: var(--zone-ink); }
+  .sq.t { background: var(--top); border-color: var(--top); color: var(--top-ink); }
+  .sq.f { background: var(--flash); border-color: var(--flash); color: var(--flash-ink); }
+  .legend { display: flex; gap: 12px; justify-content: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+  .legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
+  .legend .lz::before { background: var(--zone); }
+  .legend .lt::before { background: var(--top); }
+  .legend .lf::before { background: var(--flash); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 12px; text-align: center;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .stat .v { font-size: 26px; font-weight: 800; line-height: 1.1; }
+  .stat .k { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .stat.z .v { color: var(--zone); }
+  .stat.t .v { color: var(--top); }
+  .stat.f .v { color: var(--flash); }
+
+  /* ————— przełącznik wariantów ————— */
+  .switcher {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 4px;
+    background: #f2f3f6; color: #16181d;
+    border-radius: 999px; padding: 6px; z-index: 50;
+    box-shadow: 0 6px 24px rgba(0,0,0,.5);
+    font-size: 13px; font-weight: 700;
+  }
+  .switcher button {
+    border: none; background: transparent; font-size: 16px; cursor: pointer;
+    width: 34px; height: 34px; border-radius: 50%; color: inherit;
+  }
+  .switcher button:hover { background: rgba(0,0,0,.08); }
+  .switcher .lbl { padding: 0 8px; white-space: nowrap; }
+</style>
+
+<div class="stage"><div class="phone" id="app"></div></div>
+<div class="switcher">
+  <button id="prev" aria-label="Poprzedni wariant">←</button>
+  <span class="lbl num" id="vlabel"></span>
+  <button id="next" aria-label="Następny wariant">→</button>
+</div>
+
+<script>
+/* PROTOTYP — stan w pamięci, zero persystencji.
+   Wynik pozycji = poziom: 0 nic, potem kolejne szczeble drabinki zależnej od konfiguracji. */
+const SCALES = ['Murall (1–9)', 'Problem (1–10)', 'Francuska', 'Font'];
+const app = document.getElementById('app');
+let toastTimer;
+function toast(msg) {
+  let t = app.querySelector('.toast');
+  if (!t) { t = document.createElement('div'); t.className = 'toast'; app.appendChild(t); }
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1600);
+}
+const el = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
+const todayLabel = () => new Date().toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
+
+/* drabinka szczebli (bez „nic") wynikająca z konfiguracji */
+function ladder(conf) {
+  const l = [{ k: 'z1', cls: 'z', short: conf.zones === 2 ? 'Z1' : 'Zona', name: conf.zones === 2 ? 'Zona 1' : 'Zona' }];
+  if (conf.zones === 2) l.push({ k: 'z2', cls: 'z', short: 'Z2', name: 'Zona 2' });
+  l.push({ k: 'top', cls: 't', short: 'Top', name: 'Top' });
+  if (conf.flash) l.push({ k: 'flash', cls: 'f', short: 'Flash', name: 'Flash' });
+  return l;
+}
+const topLevel = conf => (conf.zones === 2 ? 3 : 2);
+function sums(levels, conf) {
+  const tl = topLevel(conf);
+  return {
+    top: levels.filter(L => L >= tl).length,
+    flash: conf.flash ? levels.filter(L => L === tl + 1).length : 0,
+    zones: levels.reduce((s, L) => s + Math.min(L, conf.zones === 2 ? 2 : 1), 0),
+  };
+}
+const posCls = (L, conf) => L === 0 ? '' : L >= topLevel(conf) + 1 ? 'f' : L >= topLevel(conf) ? 't' : 'z';
+
+/* — wspólny krok 1: segment Trening/Zawody + konfiguracja panelem — */
+function renderStep1(v) {
+  const s = v.state;
+  const card = el(`<div class="startcard">
+    <h2>Nowa sesja</h2>
+    <div class="sub">${todayLabel()} · boulder</div>
+    <div class="choice"><span class="label">Tryb sesji</span>
+      <div class="seg wide" id="mode">
+        <button data-v="SCALE" class="${s.mode === 'SCALE' ? 'on' : ''}">Trening</button>
+        <button data-v="COMP" class="${s.mode === 'COMP' ? 'on' : ''}">🏆 Zawody</button>
+      </div>
+    </div>
+    <div id="slot"></div>
+    <button class="btn primary" id="go">${s.mode === 'COMP' ? `Generuj listę ${s.conf.n} dróg` : 'Dalej'}</button>
+  </div>`);
+  card.querySelectorAll('#mode button').forEach(b => b.onclick = () => { s.mode = b.dataset.v; v.mount(); });
+  const slot = card.querySelector('#slot');
+  if (s.mode === 'SCALE') {
+    const dd = el(`<div class="choice"><span class="label">Skala trudności</span>
+      <select class="dd">${SCALES.map(x => `<option ${s.scale === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+    </div>`);
+    dd.querySelector('select').onchange = e => { s.scale = e.target.value; };
+    slot.appendChild(dd);
+  } else {
+    const c = el(`<div class="confpanel">
+      <div class="confrow"><span class="label">Zony na drodze</span>
+        <div class="seg" id="zn">
+          <button data-v="1" class="${s.conf.zones === 1 ? 'on' : ''}">1</button>
+          <button data-v="2" class="${s.conf.zones === 2 ? 'on' : ''}">2</button>
+        </div>
+      </div>
+      <div class="confrow"><span class="label">Liczymy flashe</span>
+        <div class="seg" id="fl">
+          <button data-v="1" class="${s.conf.flash ? 'on' : ''}">Tak</button>
+          <button data-v="0" class="${s.conf.flash ? '' : 'on'}">Nie</button>
+        </div>
+      </div>
+      <div class="confrow"><span class="label">Liczba dróg</span>
+        <div class="nstep">
+          <button class="stepbtn" id="ndec" ${s.conf.n > 1 ? '' : 'disabled'}>−</button>
+          <span class="n num">${s.conf.n}</span>
+          <button class="stepbtn" id="ninc">+</button>
+        </div>
+      </div>
+    </div>`);
+    c.querySelectorAll('#zn button').forEach(b => b.onclick = () => { s.conf.zones = Number(b.dataset.v); v.mount(); });
+    c.querySelectorAll('#fl button').forEach(b => b.onclick = () => { s.conf.flash = b.dataset.v === '1'; v.mount(); });
+    c.querySelector('#ndec').onclick = () => { s.conf.n = Math.max(1, s.conf.n - 1); v.mount(); };
+    c.querySelector('#ninc').onclick = () => { s.conf.n++; v.mount(); };
+    slot.appendChild(c);
+  }
+  card.querySelector('#go').onclick = () => {
+    if (s.mode !== 'COMP') { toast('Zwykła sesja → prototyp 011'); return; }
+    s.levels = Array(s.conf.n).fill(0); s.step = 2; v.mount();
+  };
+  return card;
+}
+
+/* — wspólne podsumowanie u góry kroku 2 — */
+function counterbar(v) {
+  const s = v.state, t = sums(s.levels, s.conf);
+  return el(`<div class="counterbar">
+    <div class="pill t num"><b>${t.top}</b>/${s.conf.n} top</div>
+    <div class="pill z num"><b>${t.zones}</b> zon</div>
+    ${s.conf.flash ? `<div class="pill f num"><b>${t.flash}</b> flash</div>` : ''}
+  </div>`);
+}
+function step2Frame(v, subtitle) {
+  const scr = el(`<div class="screen"></div>`);
+  scr.appendChild(el(`<div class="topbar">
+    <div><div class="title">Zawody · ${v.state.conf.n} dróg</div><div class="sub">${subtitle}</div></div>
+    <button class="chip btn ghost" id="back" style="padding:8px 12px;font-size:13px">Wstecz</button>
+  </div>`));
+  scr.querySelector('#back').onclick = () => { v.state.step = 1; v.mount(); };
+  scr.appendChild(counterbar(v));
+  const next = el(`<button class="btn primary" style="order:99">Podsumowanie</button>`);
+  next.onclick = () => { v.state.step = 3; v.mount(); };
+  scr.appendChild(next);
+  return scr;
+}
+
+/* — wspólny krok 3: mapa dróg (z C rundy 1) + kafle (z A) + metadane — */
+function renderStep3(v) {
+  const s = v.state, t = sums(s.levels, s.conf);
+  const scr = el(`<div class="screen"></div>`);
+  scr.appendChild(el(`<div class="topbar">
+    <div><div class="title">Podsumowanie zawodów</div><div class="sub">${todayLabel()}</div></div>
+    <button class="chip btn ghost" id="back" style="padding:8px 12px;font-size:13px">Wstecz</button>
+  </div>`));
+  scr.querySelector('#back').onclick = () => { s.step = 2; v.mount(); };
+
+  const strip = el(`<div class="stripwrap"></div>`);
+  s.levels.forEach((L, i) => {
+    const sq = el(`<div class="sq ${posCls(L, s.conf)} num">${i + 1}</div>`);
+    sq.onclick = () => { s.step = 2; v.mount(); };
+    strip.appendChild(sq);
+  });
+  scr.appendChild(strip);
+  scr.appendChild(el(`<div class="legend"><span class="lz">zona</span><span class="lt">top</span>${s.conf.flash ? '<span class="lf">flash</span>' : ''}</div>`));
+
+  scr.appendChild(el(`<div class="stats">
+    <div class="stat t"><span class="v num">${t.top}<small style="font-size:14px;color:var(--muted)">/${s.conf.n}</small></span><span class="k">Topy</span></div>
+    <div class="stat z"><span class="v num">${t.zones}</span><span class="k">Zony</span></div>
+    ${s.conf.flash ? `<div class="stat f"><span class="v num">${t.flash}</span><span class="k">Flashe</span></div>` : `<div class="stat"><span class="v num">—</span><span class="k">Flashe</span></div>`}
+  </div>`));
+
+  const meta = el(`<div style="display:flex;flex-direction:column;gap:10px;margin-top:auto">
+    <div class="meta2">
+      <div class="field"><label>Czas (HH:MM:SS)</label><input id="dur" placeholder="02:30:00" value="${s.meta.dur}"></div>
+      <div class="field"><label>Kcal</label><input id="kcal" type="number" inputmode="numeric" value="${s.meta.kcal}"></div>
+    </div>
+    <div class="field"><label>Notatki</label><textarea id="notes" placeholder="np. eliminacje PP, hala Kraków">${s.meta.notes}</textarea></div>
+    <button class="btn primary" id="save">Zapisz sesję zawodów</button>
+  </div>`);
+  meta.querySelector('#save').onclick = () => { toast(`Zapisano: ${t.top} topów / ${s.conf.n}`); v.reset(); v.mount(); };
+  scr.appendChild(meta);
+  return scr;
+}
+
+const baseState = () => ({
+  step: 1, mode: 'COMP', scale: 'Murall (1–9)',
+  conf: { zones: 2, flash: true, n: 20 },
+  levels: [], meta: { dur: '', kcal: '', notes: '' },
+});
+function makeVariant(name, renderStep2) {
+  return {
+    name, state: null,
+    reset() { this.state = baseState(); },
+    render() {
+      const s = this.state;
+      if (s.step === 1) { const scr = el(`<div class="screen"></div>`); scr.appendChild(renderStep1(this)); return scr; }
+      if (s.step === 2) return renderStep2(this);
+      return renderStep3(this);
+    },
+    mount() { if (!this.state) this.reset(); app.replaceChildren(this.render()); },
+  };
+}
+
+/* ————————— WARIANT A — pasek poziomu (fill-to-here) ————————— */
+const A = makeVariant('Pasek poziomu', v => {
+  const s = v.state, lad = ladder(s.conf);
+  const scr = step2Frame(v, 'tap = wynik do tego szczebla · tap na aktywnym cofa');
+  const list = el(`<div class="poslist"></div>`);
+  s.levels.forEach((L, i) => {
+    const row = el(`<div class="posrow ${L >= topLevel(s.conf) ? 'topped' : ''}"><span class="pnum num">${i + 1}</span><div class="lvlbar"></div></div>`);
+    const bar = row.querySelector('.lvlbar');
+    lad.forEach((r, li) => {
+      const lvl = li + 1;
+      const b = el(`<button class="lvlseg ${r.cls} ${L >= lvl ? 'fill' : ''}">${r.short}</button>`);
+      b.onclick = () => { s.levels[i] = (s.levels[i] === lvl) ? lvl - 1 : lvl; v.mount(); };
+      bar.appendChild(b);
+    });
+    list.appendChild(row);
+  });
+  scr.insertBefore(list, scr.lastChild);
+  return scr;
+});
+
+/* ————————— WARIANT B — zbita macierz poziomów ————————— */
+const B = makeVariant('Zbita macierz', v => {
+  const s = v.state, lad = ladder(s.conf);
+  const scr = step2Frame(v, 'kaskada: komórka wypełnia wszystko po drodze');
+  const tmpl = `44px repeat(${lad.length}, 1fr)`;
+  const m = el(`<div class="matrix"></div>`);
+  m.appendChild(el(`<div class="mhead" style="grid-template-columns:${tmpl}"><div>#</div>${lad.map(r => `<div>${r.name}</div>`).join('')}</div>`));
+  s.levels.forEach((L, i) => {
+    const row = el(`<div class="mrow ${L >= topLevel(s.conf) ? 'topped' : ''}" style="grid-template-columns:${tmpl}"><div class="pn num">${i + 1}</div></div>`);
+    lad.forEach((r, li) => {
+      const lvl = li + 1;
+      const c = el(`<div class="cell"><button class="box ${r.cls} ${L >= lvl ? 'fill' : ''}">✓</button></div>`);
+      c.querySelector('.box').onclick = () => { s.levels[i] = (s.levels[i] === lvl) ? lvl - 1 : lvl; v.mount(); };
+      row.appendChild(c);
+    });
+    m.appendChild(row);
+  });
+  scr.insertBefore(m, scr.lastChild);
+  return scr;
+});
+
+/* ————————— WARIANT C — przycisk cykliczny ————————— */
+const C = makeVariant('Przycisk cykliczny', v => {
+  const s = v.state, lad = ladder(s.conf);
+  const scr = step2Frame(v, 'tap podbija wynik: nic → zona → … → flash → nic');
+  const list = el(`<div class="poslist"></div>`);
+  s.levels.forEach((L, i) => {
+    const label = L === 0 ? 'nic' : lad[L - 1].name;
+    const cls = L === 0 ? '' : lad[L - 1].cls;
+    const dots = lad.map((_, li) => `<span class="dot ${L >= li + 1 ? 'hit' : ''}"></span>`).join('');
+    const row = el(`<div class="cycrow ${L >= topLevel(s.conf) ? 'topped' : ''}">
+      <span class="pnum num">${i + 1}</span>
+      <button class="cyc ${cls}"><span>${label}</span><span class="dots">${dots}</span></button>
+    </div>`);
+    row.querySelector('.cyc').onclick = () => { s.levels[i] = (L + 1) % (lad.length + 1); v.mount(); };
+    list.appendChild(row);
+  });
+  scr.insertBefore(list, scr.lastChild);
+  return scr;
+});
+
+/* ————————— przełącznik ————————— */
+const VARIANTS = { A, B, C };
+const KEYS = Object.keys(VARIANTS);
+let current = new URLSearchParams(location.search).get('variant');
+if (!KEYS.includes(current)) current = 'A';
+
+function show(key) {
+  current = key;
+  const url = new URL(location);
+  url.searchParams.set('variant', key);
+  history.replaceState(null, '', url);
+  document.getElementById('vlabel').textContent = `${key} — ${VARIANTS[key].name}`;
+  VARIANTS[key].mount();
+}
+const step = d => show(KEYS[(KEYS.indexOf(current) + d + KEYS.length) % KEYS.length]);
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+document.addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+show(current);
+</script>
