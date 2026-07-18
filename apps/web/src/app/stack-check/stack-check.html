@@ -1,19 +1,19 @@
-<p-card header="Stack check" styleClass="max-w-sm mx-auto mt-8">
-  <p class="text-sm text-surface-500 dark:text-surface-400 mb-4">
-    PrimeNG + Tailwind + Angular Signal Forms, wired together.
+<p-card header="Stack check" styleClass="lh-card-narrow">
+  <p class="lh-muted">
+    PrimeNG + Angular Signal Forms, wired together.
   </p>
 
-  <div class="flex flex-col gap-3">
+  <div class="lh-stack">
     <input
       type="text"
       pInputText
-      class="w-full"
+      class="lh-w-full"
       placeholder="Your name"
       data-testid="name-input"
       [formField]="nameForm.name"
     />
 
-    <p class="font-medium" data-testid="greeting">{{ greeting() }}</p>
+    <p class="lh-strong" data-testid="greeting">{{ greeting() }}</p>
 
     <p-button
       label="Reset"

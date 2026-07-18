@@ -1,0 +1,13 @@
+# Dev overrides — merged automatically by `docker compose up`.
+# Publishes ports to the host so you can reach the app and run host tooling
+# (nx serve, prisma migrate). NOT applied in prod runs that pass only
+# -f docker-compose.yml (there the stack sits behind cloudflared — see #7).
+services:
+  postgres:
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+
+  # The PWA on http://localhost:8080 (nginx also proxies /api → api container).
+  web:
+    ports:
+      - '${WEB_PORT:-8080}:80'
