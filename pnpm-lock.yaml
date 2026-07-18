@@ -71,6 +71,9 @@ importers:
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
+      dotenv:
+        specifier: ^17.4.2
+        version: 17.4.2
       express:
         specifier: ^4.21.2
         version: 4.22.2
@@ -216,9 +219,6 @@ importers:
       angular-eslint:
         specifier: 22.1.0
         version: 22.1.0(@angular/cli@22.0.6(@types/node@24.13.3)(chokidar@5.0.0))(chokidar@5.0.0)(eslint@9.39.5(jiti@2.4.2))(typescript-eslint@8.64.0(eslint@9.39.5(jiti@2.4.2))(typescript@6.0.3))(typescript@6.0.3)
-      dotenv:
-        specifier: ^17.4.2
-        version: 17.4.2
       esbuild:
         specifier: ^0.27.0
         version: 0.27.7
