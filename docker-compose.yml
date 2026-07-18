@@ -1,0 +1,92 @@
+# Base compose (prod-shaped). Brings up the whole stack with one command:
+#   docker compose up -d            # dev: also applies the override (published ports)
+#   docker compose -f docker-compose.yml up -d   # prod-only (no host ports; #7 adds cloudflared)
+#
+# Startup order is enforced with healthchecks + conditions:
+#   postgres (healthy) → migrate (runs once, completes) → api / scheduler → web.
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lifehub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lifehub}
+      POSTGRES_DB: ${POSTGRES_DB:-lifehub}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -U ${POSTGRES_USER:-lifehub} -d ${POSTGRES_DB:-lifehub}',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # One-shot: applies Prisma migrations, then exits 0. api/scheduler wait for it.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrator
+    restart: 'no'
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lifehub}:${POSTGRES_PASSWORD:-lifehub}@postgres:5432/${POSTGRES_DB:-lifehub}?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runner
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lifehub}:${POSTGRES_PASSWORD:-lifehub}@postgres:5432/${POSTGRES_DB:-lifehub}?schema=public
+      APP_PASSWORD: ${APP_PASSWORD:-change-me}
+      AUTH_SECRET: ${AUTH_SECRET:-dev-insecure-secret-change-me}
+      PORT: 3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'wget -qO /dev/null http://127.0.0.1:3000/api || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: apps/scheduler/Dockerfile
+      target: runner
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lifehub}:${POSTGRES_PASSWORD:-lifehub}@postgres:5432/${POSTGRES_DB:-lifehub}?schema=public
+      PORT: 3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Forwarded from the root .env; empty = unlicensed PrimeNG banner.
+        PRIMENG_LICENSE: ${PRIMENG_LICENSE:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
