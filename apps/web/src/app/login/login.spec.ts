@@ -56,9 +56,7 @@ describe('Login', () => {
       );
     await fixture.whenStable();
 
-    expect(
-      compiled.querySelector('[data-testid="login-error"]'),
-    ).toBeTruthy();
+    expect(compiled.querySelector('[data-testid="login-error"]')).toBeTruthy();
   });
 
   it('posts the entered password on submit', async () => {
