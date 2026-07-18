@@ -17,6 +17,11 @@ lifehub — nie wcześniej.
 - **Jedno źródło prawdy od dnia przełączenia.** Moduł uznajemy za wdrożony dopiero, gdy
   odpowiadający mu byt znika ze starego narzędzia (Notion, Bend) — nie tolerujemy życia
   równoległego dłużej niż trwa sam etap.
+- **Fundament własności wcześnie, moduł kont po MVP.** Multi-user (krąg zaufany) rozpada się na
+  tani, przekrojowy *fundament* (`userId` na bytach per-user, model `User` z ownerem) wpięty od
+  Etapu 0/1, oraz *moduł kont* (zaproszenia, login per user) świadomie przesunięty za MVP. Robimy
+  fundament, póki schemat pusty i retrofit kosztuje zero — patrz
+  [ADR 0001](adr/0001-multi-user-krag-zaufany.md).
 
 ## Etapy
 
@@ -30,6 +35,10 @@ Zakres:
 - Monorepo Nx (Angular front + NestJS API + osobna usługa schedulera), zgodnie z
   [wyborem stacku](stack.md).
 - Logowanie hasłem z długą sesją, PostgreSQL + Prisma, pusty schemat.
+- **Fundament własności** ([ADR 0001](adr/0001-multi-user-krag-zaufany.md)): model `User` z
+  zaseedowanym `owner`, guard dołączający `userId` zalogowanego do żądania, konwencja izolacji
+  w zapytaniach. Hasło z env pozostaje na czas MVP (= hasło ownera), ale `sub` tokenu niesie
+  realne `owner.id`. To otwiera drogę do modułu kont po MVP bez retrofitu.
 - Powłoka PWA instalowalna z ekranu głównego (manifest, service worker, ikona).
 - Pipeline: build w GitHub Actions → obraz do GHCR → na Pi tylko `pull && up`; Cloudflare
   Tunnel; nocny `pg_dump` na dysk USB.
@@ -51,7 +60,10 @@ najbogatsze dane, zero pracy nad treścią, prototypy UI już rozstrzygnięte.
 Zakres:
 - Model sesji wspinaczkowej ([002](../wayfinder/tickets/002-model-sesji-wspinaczkowej.md)) i skal
   trudności ([017](../wayfinder/tickets/017-model-skal-trudnosci.md)): `GradeScale`, histogram
-  `SessionEntry(gradeId?, count)`, format zawodów `CompetitionEntry`.
+  `SessionEntry(gradeId?, count)`, format zawodów `CompetitionEntry`. Byty per-user
+  (`ClimbingSession`, `SessionEntry`, `CompetitionEntry`, `Goal`) niosą `userId` od pierwszego
+  wiersza; `GradeScale` jest w katalogu globalnym (bez `userId`) — patrz
+  [ADR 0001](adr/0001-multi-user-krag-zaufany.md).
 - Ekran szybkiego wprowadzania sesji — trzyetapowy stepper z
   [prototypu 011](../wayfinder/tickets/011-prototyp-wprowadzania-sesji.md); tryb zawodów z
   [prototypu 019](../wayfinder/tickets/019-prototyp-ekranu-zawodow.md).
@@ -132,14 +144,34 @@ realnie na końcu kolejki: wymaga backendu z rotacją tokenów i **subskrypcji S
 świadomie nie kupuje**. Do rozważenia dopiero, gdy koszt/wartość się zmieni; do tego czasu
 metadane treningów wchodzą ręcznie (jak dziś w Notion).
 
+### Etap 7 — Moduł kont (warunkowo, wyzwalany chęcią udostępnienia)
+
+Druga połowa multi-user ([ADR 0001](adr/0001-multi-user-krag-zaufany.md), epik
+[#28](https://github.com/therrlupardo/lifehub/issues/28)) — uruchamiana **nie kolejnością, lecz
+decyzją**, gdy Mateusz realnie chce kogoś zaprosić. Fundament (`userId`, `User`/owner, guard) jest
+już z Etapu 0/1, więc to nadbudowa, nie retrofit.
+
+Zakres (doprecyzowany przy budowie — świadoma mgła):
+- Poświadczenia per user (argon2) i sesja per user zamiast hasła z env.
+- Zaproszenia: owner generuje token/link, zapraszany ustawia własne hasło. Bez otwartej
+  rejestracji, bez resetu (owner regeneruje zaproszenie), role płasko owner/user.
+- Kręgosłup i wszystkie zapytania już filtrują po `userId` — bez zmian modelu.
+- „Migracja do konta owner" jest trywialna: owner istnieje od Etapu 0, dane mają `userId=owner`.
+- **Poza zakresem** (krąg zaufany): RODO/GDPR, onboarding, role ponad owner/user. Wracają dopiero
+  przy przerysowaniu celu na produkt publiczny — osobny wysiłek.
+
+**Skończone, gdy:** druga osoba loguje się własnym hasłem z zaproszenia i widzi wyłącznie swoje
+dane, a katalog globalny (skale, ćwiczenia, rutyny, przepisy) jest współdzielony.
+
 ## Podsumowanie sekwencji
 
 | Etap | Zakres | Domyka |
 |------|--------|--------|
-| 0 | Szkielet chodzący (infra, auth, PWA, pipeline) | Logowanie z ekranu domowego do pustej apki na Pi |
+| 0 | Szkielet chodzący (infra, auth, **fundament własności `userId`**, PWA, pipeline) | Logowanie z ekranu domowego do pustej apki na Pi |
 | 1 | Cele + wspinaczka + migracja 272 sesji | Notion porzucony, cel wspinaczkowy liczy się na żywo |
 | 2 | Rozciąganie (streak, odtwarzacz, push) | **Bend porzucony → MVP** |
 | 3 | Książki | Triada celów rocznych kompletna |
 | 4 | Kalorie + waga | MyFitnessPal porzucony |
 | 5 | Aktywności nie-wspinaczkowe | Statystyki mecze/bieg |
 | 6 | Strava (odłożona) | Warunkowo, po zmianie koszt/wartość |
+| 7 | Moduł kont (multi-user) | Warunkowo, gdy chcesz kogoś zaprosić — druga osoba loguje się i widzi swoje dane |
