@@ -1,0 +1,35 @@
+# Keep the Docker build context lean and free of secrets. The builder stages
+# reinstall dependencies and rebuild from source, so anything derived or local
+# is excluded and regenerated inside the image.
+
+# Dependencies & build output (reinstalled / rebuilt in the image)
+**/node_modules
+dist
+tmp
+out-tsc
+
+# Nx / tooling caches
+.nx/cache
+.nx/workspace-data
+.angular
+
+# VCS & editor
+.git
+.gitignore
+.vscode
+.idea
+
+# Secrets & generated env — MUST never enter an image layer
+.env
+.env.*
+!.env.example
+apps/web/src/environments/environment.ts
+
+# Docker & CI meta (not needed inside the build)
+**/Dockerfile
+.dockerignore
+docker-compose*.yml
+
+# Logs & misc
+*.log
+.DS_Store
