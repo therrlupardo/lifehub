@@ -1,7 +1,5 @@
 <p-card header="lifehub" styleClass="lh-card-narrow">
-  <p class="lh-muted">
-    Podaj hasło, aby odblokować aplikację.
-  </p>
+  <p class="lh-muted">Podaj hasło, aby odblokować aplikację.</p>
 
   <form class="lh-stack" (submit)="$event.preventDefault(); submit()">
     <input
@@ -15,9 +13,7 @@
     />
 
     @if (error()) {
-      <p class="lh-error" data-testid="login-error">
-        Nieprawidłowe hasło.
-      </p>
+    <p class="lh-error" data-testid="login-error">Nieprawidłowe hasło.</p>
     }
 
     <p-button

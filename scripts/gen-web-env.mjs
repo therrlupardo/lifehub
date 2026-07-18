@@ -29,7 +29,8 @@ function readEnvValue(key) {
 }
 
 // An explicit env var (CI secret) wins over the local .env file.
-const primengLicense = process.env.PRIMENG_LICENSE ?? readEnvValue('PRIMENG_LICENSE');
+const primengLicense =
+  process.env.PRIMENG_LICENSE ?? readEnvValue('PRIMENG_LICENSE');
 
 const outDir = join(root, 'apps/web/src/environments');
 const outFile = join(outDir, 'environment.ts');
