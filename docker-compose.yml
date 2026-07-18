@@ -15,7 +15,10 @@ services:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
       test:
-        ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-lifehub} -d ${POSTGRES_DB:-lifehub}']
+        [
+          'CMD-SHELL',
+          'pg_isready -U ${POSTGRES_USER:-lifehub} -d ${POSTGRES_DB:-lifehub}',
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
