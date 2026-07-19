@@ -1,0 +1,15 @@
+# Local-dev extras — opt-in, NOT auto-merged (renamed from the magic
+# docker-compose.override.yml so the base file stays the clean deploy on the Pi).
+#
+# Publishes the Postgres port to the host so host tooling (nx serve, prisma
+# migrate, a DB client) can reach the containerised database while you run the
+# app services locally. Use it only on your dev machine:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
+#
+# On the Pi you just run `docker compose up -d` (base only) — Postgres stays
+# internal to the compose network, not exposed on the LAN.
+services:
+  postgres:
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'

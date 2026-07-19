@@ -1,6 +1,14 @@
-# Base compose (prod-shaped). Brings up the whole stack with one command:
-#   docker compose up -d            # dev: also applies the override (published ports)
-#   docker compose -f docker-compose.yml up -d   # prod-only (no host ports; #7 adds cloudflared)
+# Single compose file — pulls prebuilt arm64 images from GHCR and runs the
+# whole stack. No local building: the CI `images` job
+# (.github/workflows/ci.yml) builds + publishes these on push to main.
+#
+# Deploy (Raspberry Pi or any arm64 host):
+#   docker login ghcr.io          # once, with a PAT that has read:packages
+#   docker compose pull           # fetch latest images
+#   docker compose up -d          # start everything
+#
+# The web UI is published on the host (WEB_PORT, default 8080) for local/LAN
+# access. #7 puts it behind cloudflared for public exposure.
 #
 # Startup order is enforced with healthchecks + conditions:
 #   postgres (healthy) → migrate (runs once, completes) → api / scheduler → web.
@@ -26,10 +34,7 @@ services:
 
   # One-shot: applies Prisma migrations, then exits 0. api/scheduler wait for it.
   migrate:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-      target: migrator
+    image: ghcr.io/therrlupardo/lifehub-migrate:latest
     restart: 'no'
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-lifehub}:${POSTGRES_PASSWORD:-lifehub}@postgres:5432/${POSTGRES_DB:-lifehub}?schema=public
@@ -38,10 +43,7 @@ services:
         condition: service_healthy
 
   api:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-      target: runner
+    image: ghcr.io/therrlupardo/lifehub-api:latest
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-lifehub}:${POSTGRES_PASSWORD:-lifehub}@postgres:5432/${POSTGRES_DB:-lifehub}?schema=public
@@ -62,10 +64,7 @@ services:
       start_period: 20s
 
   scheduler:
-    build:
-      context: .
-      dockerfile: apps/scheduler/Dockerfile
-      target: runner
+    image: ghcr.io/therrlupardo/lifehub-scheduler:latest
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-lifehub}:${POSTGRES_PASSWORD:-lifehub}@postgres:5432/${POSTGRES_DB:-lifehub}?schema=public
@@ -77,13 +76,11 @@ services:
         condition: service_completed_successfully
 
   web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-      args:
-        # Forwarded from the root .env; empty = unlicensed PrimeNG banner.
-        PRIMENG_LICENSE: ${PRIMENG_LICENSE:-}
+    image: ghcr.io/therrlupardo/lifehub-web:latest
     restart: unless-stopped
+    ports:
+      # The PWA on http://<host>:8080 (nginx also proxies /api → api container).
+      - '${WEB_PORT:-8080}:80'
     depends_on:
       api:
         condition: service_healthy
