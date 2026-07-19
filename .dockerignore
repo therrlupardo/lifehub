@@ -1,10 +1,10 @@
-# Keep the Docker build context lean and free of secrets. The builder stages
-# reinstall dependencies and rebuild from source, so anything derived or local
-# is excluded and regenerated inside the image.
+# Keep the Docker build context lean and free of secrets. The images no longer
+# build from source — they COPY a dist/ produced beforehand by `nx build` (see
+# docs/stack.md § "Cross-build obrazów arm64") — so dist/ must stay in context
+# while everything else derived or local is excluded.
 
-# Dependencies & build output (reinstalled / rebuilt in the image)
+# Dependencies & intermediate output (never needed inside an image)
 **/node_modules
-dist
 tmp
 out-tsc
 
