@@ -57,6 +57,6 @@ export class AuthController {
   @Get('session')
   session(@Req() req: Request): { authenticated: boolean } {
     const token = req.cookies?.[SESSION_COOKIE] as string | undefined;
-    return { authenticated: this.auth.verifyToken(token) };
+    return { authenticated: this.auth.verifyToken(token) !== null };
   }
 }

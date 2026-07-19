@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { timingSafeEqual } from 'node:crypto';
+import { OwnerService } from '../user/owner.service';
 
 /** Name of the httpOnly cookie that carries the session token. */
 export const SESSION_COOKIE = 'lh_session';
@@ -12,7 +13,10 @@ export const SESSION_COOKIE = 'lh_session';
  */
 @Injectable()
 export class AuthService {
-  constructor(private readonly jwt: JwtService) {}
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly owner: OwnerService,
+  ) {}
 
   /** Constant-time comparison of the supplied password against `APP_PASSWORD`. */
   validatePassword(password: string | undefined): boolean {
@@ -31,19 +35,19 @@ export class AuthService {
 
   /** Issue a signed session token for the sole user. */
   issueToken(): string {
-    return this.jwt.sign({ sub: 'owner' });
+    return this.jwt.sign({ sub: this.owner.getOwnerId() });
   }
 
-  /** True when the token is present and its signature/expiry are valid. */
-  verifyToken(token: string | undefined): boolean {
+  /** Decoded payload when the token is present and its signature/expiry are valid, else `null`. */
+  verifyToken(token: string | undefined): { sub: string } | null {
     if (!token) {
-      return false;
+      return null;
     }
     try {
-      this.jwt.verify(token);
-      return true;
+      const payload = this.jwt.verify(token) as { sub: string };
+      return { sub: payload.sub };
     } catch {
-      return false;
+      return null;
     }
   }
 }
