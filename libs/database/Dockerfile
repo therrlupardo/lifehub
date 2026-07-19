@@ -28,8 +28,12 @@
 FROM node:24-alpine AS runner
 WORKDIR /app
 
-# Keep pinned in step with the root package.json.
-RUN npm install --no-package-lock prisma@7.8.0 dotenv@17.4.2
+# Keep pinned in step with the root package.json. --omit=optional drops the
+# @prisma/client peer chain (Prisma Studio, TypeScript, pglite, React) that the
+# CLI does not need to apply migrations; the cache clean reclaims npm's download
+# cache from the same layer.
+RUN npm install --no-package-lock --omit=optional prisma@7.8.0 dotenv@17.4.2 \
+    && npm cache clean --force
 
 # cwd is /app, so the config's relative paths (prisma/schema.prisma,
 # prisma/migrations) resolve against this layout.
