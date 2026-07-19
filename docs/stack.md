@@ -141,6 +141,27 @@ Szacowany efekt: **~69 → ~12–15 min** na merge, czyli limit starcza na ~140 
   dynamicznego `matrix` przez `fromJSON` i poprawnej propagacji zmian z `libs/database` na trzy
   obrazy. Optymalizuje kilka minut, wprowadzając najbardziej kruchy element pipeline'u. Do rozważenia
   dopiero, gdyby liczba obrazów urosła.
+**Odchudzanie obrazów — dopisane 2026-07-19,** po skardze na czas `pull` i startu na Pi. Dwie
+przyczyny, obie zmierzone: pnpm zostawiał swój magazyn w warstwie obok `node_modules` (~218 MB
+odpadu), a `prisma` (CLI) i `typescript` są *opcjonalnymi* peer-deps `@prisma/client`, które pnpm
+instaluje domyślnie — wciągając Prisma Studio, pglite i Reacta do obrazu produkcyjnego. Efekt
+`--no-optional` + sprzątnięcia magazynu: **pull 201 → 86 MB** dla api/scheduler. Osobno skrócone
+interwały healthchecków w compose (pierwszy check dopiero po `interval`): **18–19 s → 13 s** do pełnej
+gotowości, mierzone trzykrotnie.
+
+- **Odrzucone — wycinanie kompilatorów zapytań innych baz** z `@prisma/client/runtime` (pakiet wozi
+  postgresql, mysql, sqlite, sqlserver, cockroachdb; używamy jednej). Dałoby pull 86 → 66 MB, ale to
+  kasowanie plików wewnątrz cudzego pakietu po wzorcu nazwy. Nie ma wspieranej opcji Prismy, która by
+  to załatwiła — `compilerBuild = "fast" | "small"` wybiera wariant, nie providera, i dotyczy
+  generowania, a nie pakowania.
+- **Odrzucone — przycięcie obrazu `migrate`** (121 MB, najgrubszy z czwórki). `prisma migrate deploy`
+  potrzebuje tylko `@prisma/engines`; Studio, `@prisma/dev`, pglite i chart.js to **zwykłe**
+  zależności pakietu `prisma`, więc `--omit=optional` ich nie rusza. Wycięcie dałoby ~45%, ale to
+  jedyny obraz, którego awaria jest cicha: brak pliku potrzebnego w rzadkiej ścieżce (`migrate
+  resolve` po nieudanej migracji) ujawni się, gdy baza na Pi jest w połowie zmigrowana.
+- **Odrzucone — migracje czystym SQL-em przez `psql`** zamiast Prisma CLI (obraz zszedłby do ~30 MB).
+  Wymaga własnej implementacji księgowania w `_prisma_migrations` — przenosi ryzyko z „brakujący
+  plik" na „własna kontrola wersji schematu". Nie przy jednej bazie i jednym użytkowniku.
 - **Odrzucone (na teraz) — Nx Cloud:** plan Hobby byłby darmowy przy obecnym wolumenie (50 000
   kredytów/mies., 500 kredytów za CI Pipeline Execution → 100 runów; robimy ~25–30). Ale remote cache
   przyspiesza `quality-gate`, który trwa minutę, przy 69 minutach leżących obok. To wygoda, nie lek

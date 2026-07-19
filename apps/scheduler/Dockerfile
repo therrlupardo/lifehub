@@ -17,8 +17,13 @@ ENV HOST=0.0.0.0
 RUN corepack enable
 WORKDIR /app
 
+# --no-optional keeps the Prisma CLI, TypeScript, pglite and React out (they are
+# optional peer deps of @prisma/client, which pnpm would otherwise install); the
+# rm reclaims pnpm's store, left behind in the layer next to node_modules. See
+# apps/api/Dockerfile for the measured numbers.
 COPY dist/apps/scheduler/package.json dist/apps/scheduler/pnpm-lock.yaml ./
-RUN pnpm install --prod --frozen-lockfile --ignore-scripts
+RUN pnpm install --prod --frozen-lockfile --ignore-scripts --no-optional \
+    && rm -rf /root/.cache /pnpm/store
 
 COPY dist/apps/scheduler/main.js ./main.js
 USER node

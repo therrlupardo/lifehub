@@ -28,9 +28,14 @@ services:
           'CMD-SHELL',
           'pg_isready -U ${POSTGRES_USER:-lifehub} -d ${POSTGRES_DB:-lifehub}',
         ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      # Docker runs the first check only after `interval` elapses, so a long
+      # interval is a hard floor on startup no matter how fast the service is
+      # ready. Postgres on alpine is ready in 1-2s, so poll often and let
+      # start_period absorb the early failures instead of counting them.
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 20s
 
   # One-shot: applies Prisma migrations, then exits 0. api/scheduler wait for it.
   migrate:
@@ -58,10 +63,13 @@ services:
     healthcheck:
       test:
         ['CMD-SHELL', 'wget -qO /dev/null http://127.0.0.1:3000/api || exit 1']
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
+      # web waits on api being *healthy*, so this interval gates the whole stack.
+      # A 15s interval meant web could not start before the 15th second even
+      # though Nest boots in ~3s. start_period covers the slower boot on the Pi.
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 40s
 
   scheduler:
     image: ghcr.io/therrlupardo/lifehub-scheduler:latest
