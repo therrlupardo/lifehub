@@ -3,9 +3,10 @@ import { DatabaseModule } from '@lifehub/database';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import { UserModule } from './user/user.module';
 
 @Module({
-  imports: [DatabaseModule, AuthModule],
+  imports: [DatabaseModule, AuthModule, UserModule],
   controllers: [AppController],
   providers: [AppService],
 })
