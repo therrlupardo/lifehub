@@ -16,3 +16,14 @@ model HealthCheck {
   status    String   @default("ok")
   checkedAt DateTime @default(now())
 }
+
+/// Owner of the data — foundation of per-user isolation (ADR 0001).
+/// Single-user for the MVP: exactly one `owner` row is provisioned at boot;
+/// every per-user model will carry a NOT NULL `userId` pointing here.
+/// The MVP keeps authenticating against APP_PASSWORD; `passwordHash` is the
+/// slot for per-user credentials once the accounts module (#28) arrives.
+model User {
+  id           String   @id @default(uuid())
+  passwordHash String?
+  createdAt    DateTime @default(now())
+}
