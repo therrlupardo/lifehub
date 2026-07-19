@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Request } from 'express';
+import { AuthenticatedRequest } from './authenticated-request';
 import { AuthService, SESSION_COOKIE } from './auth.service';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
@@ -23,8 +23,13 @@ export class AuthGuard implements CanActivate {
     if (isPublic) {
       return true;
     }
-    const request = context.switchToHttp().getRequest<Request>();
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = request.cookies?.[SESSION_COOKIE] as string | undefined;
-    return this.auth.verifyToken(token);
+    const payload = this.auth.verifyToken(token);
+    if (!payload) {
+      return false;
+    }
+    request.user = { id: payload.sub };
+    return true;
   }
 }
