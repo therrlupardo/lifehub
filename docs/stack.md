@@ -78,9 +78,12 @@ Skille `nx-*` w środowisku agentowym czynią koszt konfiguracji bliskim zeru.
 
 ### Build i deploy: GitHub Actions → GHCR
 
-Push do repo buduje multi-arch obraz (`docker buildx`, `linux/arm64`) i wypycha do GitHub Container
+Push do repo buduje obraz `linux/arm64` (`docker buildx`) i wypycha do GitHub Container
 Registry; na Pi tylko `docker compose pull && up`. Konsekwencja: **repo ląduje na GitHubie** — co
 przy okazji otwiera przewidzianą w trackerze migrację wayfindera na Issues.
+
+> Jak dokładnie powstaje ten obraz — i dlaczego nie buduje się pod ARM — rozstrzyga sekcja
+> [Cross-build obrazów arm64](#cross-build-obrazów-arm64-dist-z-runnera-amd64-obrazy-tylko-copy).
 
 - **Odrzucone — buildx lokalnie z laptopa:** działa, ale deploy ręczny i przywiązany do jednej
   maszyny.
@@ -90,6 +93,58 @@ przy okazji otwiera przewidzianą w trackerze migrację wayfindera na Issues.
 ARM64 — oficjalne obrazy Node i Postgresa są multi-arch, Prisma ma binarki `linux-arm64`. Na RPi
 4/5 z 64-bitowym OS nic nie wymaga kompilowania ze źródeł; jedyne realne ryzyko (budowanie na Pi)
 eliminuje decyzja o CI.
+
+### Cross-build obrazów arm64: `dist` z runnera amd64, obrazy tylko `COPY`
+
+Rozstrzygnięte 2026-07-19, po pomiarze pierwszej działającej wersji CI.
+
+Pierwotna implementacja brała `platforms: linux/arm64` dosłownie: każdy `RUN` każdego stage'u — w
+tym pełny `pnpm install` monorepo i `nx build` (webpack, Angular AOT) — wykonywał się pod emulacją
+QEMU na runnerze amd64. Pomiar jednego mergu do main: `quality-gate` **1 min**, cztery joby `images`
+**14–23 min każdy**, razem **~69 min minut runnera**. Przy 2000 darmowych minut/mies. na repo
+prywatnym to ~29 mergów miesięcznie. Dodatkowo `api` i `migrate` budowały ten sam stage `builder`
+dwa razy, bo rozdzielały je scope'y cache GHA.
+
+Rozstrzygnięcie wychodzi wprost z akapitu wyżej: skoro **nic nie wymaga kompilowania ze źródeł**, to
+nic nie musi być *wykonywane* pod ARM podczas builda. QEMU jest potrzebne do `RUN`, nie do `COPY`.
+
+Docelowy układ:
+
+- `dist/` powstaje **raz**, natywnie na amd64, w jobie `quality-gate`, i jedzie do jobu `images` jako
+  artifact. Obrazy nie zawierają stage'u `builder` — są niemal wyłącznie `COPY`.
+- Pod emulacją zostaje jedynie `pnpm install --prod` w obrazach `api`/`scheduler`/`migrate` (~12
+  paczek czysto JS-owych). `web` nie ma ani jednego `RUN`, więc powstaje bez emulacji.
+- `migrate` przenosi się z `apps/api/Dockerfile` (stage `migrator` dziedziczący po `builder`, czyli
+  całe monorepo) do `libs/database/Dockerfile` — do właściciela schematu, z samym Prisma CLI.
+- Na main `nx run-many --all` zamiast `affected`: `images` publikuje wszystkie cztery obrazy
+  bezwarunkowo, więc `dist/` musi być kompletny niezależnie od tego, co ruszył merge. Na PR-ach
+  `affected` zostaje.
+
+Szacowany efekt: **~69 → ~12–15 min** na merge, czyli limit starcza na ~140 mergów zamiast ~29.
+
+- **Cena, świadomie zapłacona:** Dockerfile'e przestają być samowystarczalne — `docker build .`
+  wymaga wcześniejszego `nx build`. Akceptowalne, bo `docker-compose.yml` i tak nigdy nie buduje
+  lokalnie („pulls prebuilt arm64 images from GHCR, no local building"), ani na Pi, ani na laptopie.
+- **Odrzucone — `--platform=$BUILDPLATFORM` na stage'u `builder`:** wystarczyłoby, żeby zabić
+  emulację ciężkiej pracy przy zmianie trzech linijek i zachowaniu samowystarczalnych Dockerfile'ów,
+  ale zostawia 5 instalacji i 5 buildów monorepo na merge. Sensowne jako krok pośredni, nie jako cel.
+- **Odrzucone — hostowane runnery arm64 (`ubuntu-24.04-arm`):** buildowałyby natywnie, ale dla repo
+  prywatnego wymagają planu Team/Enterprise.
+- **Odrzucone — self-hosted runner na Pi:** minuty za darmo i natywny arm64, ale Cortex-A72 przy
+  buildzie Angulara jest prawdopodobnie wolniejszy niż QEMU na runnerze GitHuba, a build lądowałby
+  na hoście produkcyjnym. To ta sama decyzja co „odrzucone — budowanie na Pi" wyżej.
+- **Odrzucone — instalacja prod-depów na amd64 i `COPY node_modules`:** zabiłoby ostatnią minutę
+  emulacji, ale opiera się na tym, że drzewo `node_modules` jest arch-neutralne. Dziś jest (same
+  paczki JS, `--ignore-scripts` blokuje engine'y Prismy), lecz pierwsza zależność z natywnymi
+  bindingami zepsuje to cicho: obraz zbuduje się zielono i wywali dopiero na Pi.
+- **Odrzucone — `affected` przy wyborze budowanych obrazów:** dałoby kolejne ~50–70%, ale wymaga
+  dynamicznego `matrix` przez `fromJSON` i poprawnej propagacji zmian z `libs/database` na trzy
+  obrazy. Optymalizuje kilka minut, wprowadzając najbardziej kruchy element pipeline'u. Do rozważenia
+  dopiero, gdyby liczba obrazów urosła.
+- **Odrzucone (na teraz) — Nx Cloud:** plan Hobby byłby darmowy przy obecnym wolumenie (50 000
+  kredytów/mies., 500 kredytów za CI Pipeline Execution → 100 runów; robimy ~25–30). Ale remote cache
+  przyspiesza `quality-gate`, który trwa minutę, przy 69 minutach leżących obok. To wygoda, nie lek
+  na koszty — wracamy do tematu, gdy `quality-gate` zacznie realnie boleć.
 
 ### Ekspozycja: Cloudflare Tunnel + logowanie w aplikacji
 

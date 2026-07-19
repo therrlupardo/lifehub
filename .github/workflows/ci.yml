@@ -18,6 +18,8 @@ env:
   CI: true
 
 jobs:
+  # Single place where anything is compiled. Runs natively on amd64, and on main
+  # hands its dist/ to the images job — no image ever builds the app itself.
   quality-gate:
     runs-on: ubuntu-latest
     steps:
@@ -39,20 +41,52 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Derive base/head SHAs for Nx affected
+        if: github.event_name == 'pull_request'
         uses: nrwl/nx-set-shas@v4
 
-      - name: Lint, test, build, typecheck (affected)
+      - name: Lint, test, build, typecheck (PR — affected)
+        if: github.event_name == 'pull_request'
         run: pnpm nx affected -t lint test build typecheck
+        env:
+          PRIMENG_LICENSE: ${{ secrets.PRIMENG_LICENSE }}
 
-      - name: Format check (affected base)
+      # main runs everything, not affected: the images job publishes all four
+      # images unconditionally, so dist/ must be complete regardless of what the
+      # merge touched. Full run is a few minutes — see docs/stack.md.
+      - name: Lint, test, build, typecheck (main — all)
+        if: github.event_name == 'push'
+        run: pnpm nx run-many -t lint test build typecheck --all
+        env:
+          PRIMENG_LICENSE: ${{ secrets.PRIMENG_LICENSE }}
+
+      - name: Format check (PR — affected base)
+        if: github.event_name == 'pull_request'
         run: pnpm nx format:check --base=$NX_BASE
+
+      - name: Format check (main — all)
+        if: github.event_name == 'push'
+        run: pnpm nx format:check --all
+
+      # The build artefact the images job consumes instead of rebuilding.
+      - name: Upload dist for the images job
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 1
+          if-no-files-found: error
 
       # web-e2e / api-e2e (Playwright) need a browser + a served app; they get
       # their own CI job later, not part of this code-quality gate.
 
-  # Build the Docker images and publish them to GHCR. Only on push to main:
-  # PRs run the quality gate but do not publish. On the Pi, deploy is just
-  # `pull && up` (see #7).
+  # Assemble the arm64 images from the prebuilt dist and publish to GHCR. Only on
+  # push to main: PRs run the quality gate but do not publish. On the Pi, deploy
+  # is just `pull && up` (see #7).
+  #
+  # This job installs nothing and compiles nothing — no Node, no pnpm, no nx. The
+  # only emulated work left is the small prod-deps install in the api/scheduler/
+  # migrate images; web is COPY-only and needs no emulation at all.
   images:
     needs: quality-gate
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -66,23 +100,25 @@ jobs:
         include:
           - name: api
             dockerfile: apps/api/Dockerfile
-            target: runner
           - name: scheduler
             dockerfile: apps/scheduler/Dockerfile
-            target: runner
           - name: web
             dockerfile: apps/web/Dockerfile
-            target: runner
-          # One-shot migration runner (api Dockerfile, migrator stage).
+          # One-shot migration runner; owns nothing but the Prisma schema.
           - name: migrate
-            dockerfile: apps/api/Dockerfile
-            target: migrator
+            dockerfile: libs/database/Dockerfile
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      # arm64 target = Raspberry Pi (deploy host) and Apple Silicon dev. Built
-      # via QEMU on the amd64 runner; predictable cost on a private repo.
+      - name: Download dist from the quality gate
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      # arm64 target = Raspberry Pi (deploy host). Still needed for the prod-deps
+      # install in the runtime images; the app build itself no longer runs here.
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
@@ -110,14 +146,9 @@ jobs:
         with:
           context: .
           file: ${{ matrix.dockerfile }}
-          target: ${{ matrix.target }}
           platforms: linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # PRIMENG_LICENSE is an optional repo secret (Community key). Empty =
-          # unlicensed banner; the app still works.
-          build-args: |
-            PRIMENG_LICENSE=${{ secrets.PRIMENG_LICENSE }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}

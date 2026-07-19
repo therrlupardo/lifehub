@@ -1,52 +1,34 @@
 # syntax=docker/dockerfile:1
 #
-# NestJS API image. Build context is the repo root (see docker-compose.yml) so
-# the whole Nx monorepo is available to the builder; .dockerignore trims it.
+# NestJS API runtime image — arm64 (Raspberry Pi).
 #
-# Stages:
-#   builder  — full install + `nx build api`. The build's project graph also runs
-#              database:prisma-generate + database:build, and webpack's
-#              generatePackageJson emits a self-contained dist/apps/api
-#              (main.js with the bundled generated Prisma client + a pruned
-#              package.json + pnpm-lock.yaml).
-#   migrator — one-shot `prisma migrate deploy`; used by the compose `migrate`
-#              service, then exits. Reuses builder (it has the Prisma CLI + schema).
-#   runner   — minimal runtime: prod-only deps from the pruned lockfile + main.js.
+# This image does NOT build the app. `dist/apps/api` is produced natively on the
+# amd64 CI runner by the quality-gate job (`nx run-many -t build`) and handed to
+# this build as an artifact; see docs/stack.md § "Cross-build obrazów arm64".
+# Consequence: `docker build .` requires a prior `pnpm nx build api`.
 #
-# Prisma 7 runs through the pg driver adapter (PrismaService), so there is no
-# native query engine to ship — the runner needs no engine binaries.
+# webpack's generatePackageJson emits a self-contained dist/apps/api — main.js
+# with the bundled generated Prisma client, plus a pruned package.json and
+# pnpm-lock.yaml holding only runtime deps.
+#
+# The single RUN below is the only step that executes under arm64 emulation:
+# ~12 pure-JS packages. Prisma 7 runs through the pg driver adapter, so there is
+# no native query engine to ship and --ignore-scripts skips the engine download.
 
-# ---- base: pinned Node + pnpm via corepack ----
-FROM node:24-alpine AS base
+FROM node:24-alpine AS runner
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
-RUN corepack enable
-WORKDIR /app
-
-# ---- builder: install everything and produce the pruned dist ----
-FROM base AS builder
-COPY . .
-RUN pnpm install --frozen-lockfile
-RUN pnpm exec nx build api
-
-# ---- migrator: apply migrations then exit (compose one-shot) ----
-FROM builder AS migrator
-WORKDIR /app/libs/database
-# DATABASE_URL comes from the container environment (see compose). The dev-only
-# .env that prisma.config.ts tries to load is absent here, which is harmless.
-CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
-
-# ---- runner: minimal runtime image ----
-FROM base AS runner
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOST=0.0.0.0
-# Install only production deps from the self-contained lockfile the build emitted.
-# --ignore-scripts skips the @prisma/engines download: the driver adapter needs
-# no engine binary at runtime.
-COPY --from=builder /app/dist/apps/api/package.json /app/dist/apps/api/pnpm-lock.yaml ./
+RUN corepack enable
+WORKDIR /app
+
+# Prod-only deps from the self-contained lockfile the build emitted.
+COPY dist/apps/api/package.json dist/apps/api/pnpm-lock.yaml ./
 RUN pnpm install --prod --frozen-lockfile --ignore-scripts
-COPY --from=builder /app/dist/apps/api/main.js ./main.js
+
+COPY dist/apps/api/main.js ./main.js
 USER node
 EXPOSE 3000
 CMD ["node", "main.js"]
