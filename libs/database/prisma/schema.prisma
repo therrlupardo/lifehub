@@ -26,4 +26,64 @@ model User {
   id           String   @id @default(uuid())
   passwordHash String?
   createdAt    DateTime @default(now())
+
+  goals         Goal[]
+  manualEntries ManualEntry[]
+}
+
+/// Kształt celu — pokrywa sumy/liczniki (CUMULATIVE) i progi (THRESHOLD).
+enum GoalShape {
+  CUMULATIVE
+  THRESHOLD
+}
+
+/// Kierunek porównania z targetem.
+enum Comparator {
+  GTE
+  LTE
+}
+
+/// Rodzaj targetu: stała liczba albo formuła kalendarzowa (factor × dni kwalifikowane).
+enum TargetKind {
+  FIXED
+  CALENDAR
+}
+
+/// Roczny cel. Dokładnie jedno źródło (`sourceKey` + `params`); postęp liczony
+/// na żywo z wkładów strategii, nie materializowany. Własność per-user (ADR 0001).
+model Goal {
+  id           String     @id @default(uuid())
+  userId       String
+  name         String
+  year         Int
+  sourceKey    String
+  params       Json       @default("{}")
+  shape        GoalShape
+  comparator   Comparator
+  targetKind   TargetKind
+  targetValue  Float? // ustawione dla FIXED
+  targetFactor Float? // ustawione dla CALENDAR
+  createdAt    DateTime   @default(now())
+
+  user    User          @relation(fields: [userId], references: [id])
+  entries ManualEntry[]
+
+  @@index([userId, year])
+}
+
+/// Pseudo-moduł celów ręcznych. Wpis wisi na konkretnym celu (`goalId`),
+/// nie na globalnej nazwie metryki. Czytany przez strategię `manual`.
+model ManualEntry {
+  id        String   @id @default(uuid())
+  userId    String
+  goalId    String
+  eventDate DateTime @db.Date
+  value     Float
+  note      String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  goal Goal @relation(fields: [goalId], references: [id])
+
+  @@index([userId, goalId])
 }
