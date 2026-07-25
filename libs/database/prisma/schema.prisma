@@ -27,8 +27,10 @@ model User {
   passwordHash String?
   createdAt    DateTime @default(now())
 
-  goals         Goal[]
-  manualEntries ManualEntry[]
+  goals            Goal[]
+  manualEntries    ManualEntry[]
+  gradeScales      GradeScale[]
+  climbingSessions ClimbingSession[]
 }
 
 /// Kształt celu — pokrywa sumy/liczniki (CUMULATIVE) i progi (THRESHOLD).
@@ -86,4 +88,105 @@ model ManualEntry {
   goal Goal @relation(fields: [goalId], references: [id])
 
   @@index([userId, goalId])
+}
+
+/// Climbing discipline. A soft filter on scales and a session attribute.
+enum Discipline {
+  BOULDER
+  ROPE
+}
+
+/// Session format — a plain histogram of ascents, or a competition with
+/// per-position zone/top/flash results (ticket 017).
+enum SessionFormat {
+  HISTOGRAM
+  COMPETITION
+}
+
+/// An ordered difficulty scale (ticket 017). Official scales are seeded; the
+/// user may add custom ones. `discipline` is a soft hint that filters the
+/// scale picker, not a hard constraint. Owned per-user (ADR 0001).
+model GradeScale {
+  id         String      @id @default(uuid())
+  userId     String
+  name       String
+  discipline Discipline?
+  createdAt  DateTime    @default(now())
+
+  user     User              @relation(fields: [userId], references: [id])
+  grades   Grade[]
+  sessions ClimbingSession[]
+
+  @@index([userId])
+}
+
+/// A single rung of a scale. `rank` (int) orders and compares; `label` is
+/// purely presentational and freely editable — relabeling a scale (e.g. Murall
+/// swapping colours for 1–9) must not touch history (ticket 017).
+model Grade {
+  id      String @id @default(uuid())
+  scaleId String
+  rank    Int
+  label   String
+
+  scale   GradeScale     @relation(fields: [scaleId], references: [id], onDelete: Cascade)
+  entries SessionEntry[]
+
+  @@unique([scaleId, rank])
+  @@index([scaleId])
+}
+
+/// A climbing session. HISTOGRAM sessions carry a `scaleId` and `SessionEntry`
+/// rows; COMPETITION sessions carry a `compConfig` and `CompetitionEntry` rows
+/// instead. Time/kcal are manual (no Strava in the MVP). Owned per-user.
+model ClimbingSession {
+  id          String        @id @default(uuid())
+  userId      String
+  date        DateTime // full, timezone-aware moment — never zeroed (see dates convention)
+  discipline  Discipline    @default(BOULDER)
+  format      SessionFormat @default(HISTOGRAM)
+  scaleId     String? // required for HISTOGRAM, NULL for COMPETITION
+  compConfig  Json? // { zoneCount: 1|2, flashTracked: bool, positionCount: int }
+  durationMin Int?
+  kcal        Int?
+  notes       String?
+  createdAt   DateTime      @default(now())
+
+  user               User               @relation(fields: [userId], references: [id])
+  scale              GradeScale?        @relation(fields: [scaleId], references: [id])
+  entries            SessionEntry[]
+  competitionEntries CompetitionEntry[]
+
+  @@index([userId, date])
+}
+
+/// One histogram row: `count` ascents at a given grade. `gradeId: NULL` is the
+/// "Specjalne" bucket (unrated routes); every difficulty filter skips it
+/// naturally (ticket 002/017). Ownership flows through the parent session.
+model SessionEntry {
+  id        String  @id @default(uuid())
+  sessionId String
+  gradeId   String? // NULL = "Specjalne"
+  count     Int
+
+  session ClimbingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  grade   Grade?          @relation(fields: [gradeId], references: [id])
+
+  @@index([sessionId])
+}
+
+/// One competition position result (ticket 017/019). Zone/top/flash are the
+/// raw checkboxes; scoring is a presentational function computed elsewhere.
+/// A `top` counts towards `climbing.ascents` without a grade.
+model CompetitionEntry {
+  id           String  @id @default(uuid())
+  sessionId    String
+  position     Int
+  zonesReached Int     @default(0) // 0..zoneCount
+  top          Boolean @default(false)
+  flash        Boolean @default(false)
+
+  session ClimbingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
 }
