@@ -21,7 +21,9 @@ export class ManualSource implements ContributionSource {
     const rows = await this.prisma.manualEntry.findMany({
       where: { userId: ctx.userId, goalId: ctx.goalId },
     });
-    this.logger.log(`Fetched ${rows.length} manual entries for goal ${ctx.goalId}`);
+    this.logger.log(
+      `Fetched ${rows.length} manual entries for goal ${ctx.goalId}`,
+    );
     return rows.map((r) => ({
       eventDate: r.eventDate,
       value: r.value,

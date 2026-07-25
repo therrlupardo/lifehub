@@ -9,9 +9,7 @@ import {
 export class ContributionSourceRegistry {
   private readonly byKey = new Map<string, ContributionSource>();
 
-  constructor(
-    @Inject(CONTRIBUTION_SOURCES) sources: ContributionSource[],
-  ) {
+  constructor(@Inject(CONTRIBUTION_SOURCES) sources: ContributionSource[]) {
     for (const source of sources) {
       this.byKey.set(source.key, source);
     }

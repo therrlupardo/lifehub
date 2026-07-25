@@ -18,19 +18,28 @@ describe('validateCreateGoal', () => {
 
   it('rejects an unknown shape', () => {
     expect(() =>
-      validateCreateGoal({ ...validGoal, shape: 'WEEKLY' as CreateGoalDto['shape'] }),
+      validateCreateGoal({
+        ...validGoal,
+        shape: 'WEEKLY' as CreateGoalDto['shape'],
+      }),
     ).toThrow(BadRequestException);
   });
 
   it('rejects an unknown comparator', () => {
     expect(() =>
-      validateCreateGoal({ ...validGoal, comparator: 'EQ' as CreateGoalDto['comparator'] }),
+      validateCreateGoal({
+        ...validGoal,
+        comparator: 'EQ' as CreateGoalDto['comparator'],
+      }),
     ).toThrow(BadRequestException);
   });
 
   it('rejects an unknown targetKind', () => {
     expect(() =>
-      validateCreateGoal({ ...validGoal, targetKind: 'WEEKLY' as CreateGoalDto['targetKind'] }),
+      validateCreateGoal({
+        ...validGoal,
+        targetKind: 'WEEKLY' as CreateGoalDto['targetKind'],
+      }),
     ).toThrow(BadRequestException);
   });
 });

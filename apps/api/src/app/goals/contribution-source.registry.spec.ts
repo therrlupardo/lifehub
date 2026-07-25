@@ -22,6 +22,8 @@ describe('ContributionSourceRegistry', () => {
 
   it('get() throws for an unknown key', () => {
     const registry = new ContributionSourceRegistry([fakeSource('manual')]);
-    expect(() => registry.get('nope')).toThrow('Unknown contribution source: nope');
+    expect(() => registry.get('nope')).toThrow(
+      'Unknown contribution source: nope',
+    );
   });
 });

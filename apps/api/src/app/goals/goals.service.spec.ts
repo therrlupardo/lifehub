@@ -4,11 +4,15 @@ import { GoalsService } from './goals.service';
 import { ContributionSourceRegistry } from './contribution-source.registry';
 import type { ContributionSource } from './contribution-source';
 
-const source = (over: Partial<ContributionSource> = {}): ContributionSource => ({
+const source = (
+  over: Partial<ContributionSource> = {},
+): ContributionSource => ({
   key: 'manual',
-  emit: jest.fn().mockResolvedValue([
-    { eventDate: new Date('2026-03-01T00:00:00Z'), value: 30, ref: 'm1' },
-  ]),
+  emit: jest
+    .fn()
+    .mockResolvedValue([
+      { eventDate: new Date('2026-03-01T00:00:00Z'), value: 30, ref: 'm1' },
+    ]),
   ...over,
 });
 
@@ -64,7 +68,11 @@ describe('GoalsService.getState', () => {
       qualifyingDays: jest.fn().mockResolvedValue(365),
     });
     const { service } = buildService(
-      goalRow({ targetKind: 'CALENDAR', targetValue: null, targetFactor: 0.95 }),
+      goalRow({
+        targetKind: 'CALENDAR',
+        targetValue: null,
+        targetFactor: 0.95,
+      }),
       src,
     );
     const state = await service.getState('u1', 'g1', asOf);
@@ -73,7 +81,11 @@ describe('GoalsService.getState', () => {
 
   it('throws when a CALENDAR goal has a source without qualifyingDays', async () => {
     const { service } = buildService(
-      goalRow({ targetKind: 'CALENDAR', targetValue: null, targetFactor: 0.95 }),
+      goalRow({
+        targetKind: 'CALENDAR',
+        targetValue: null,
+        targetFactor: 0.95,
+      }),
       source(), // no qualifyingDays
     );
     await expect(service.getState('u1', 'g1', asOf)).rejects.toThrow(
