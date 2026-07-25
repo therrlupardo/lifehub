@@ -13,8 +13,8 @@ import { GoalsController } from './goals.controller';
     ManualEntryService,
     GoalsService,
     ContributionSourceRegistry,
-    // Lista strategii wstrzykiwana do rejestru. Kolejne moduły (wspinaczka,
-    // książki, ...) dopiszą tu swoje źródła.
+    // Strategy list injected into the registry. Future modules (climbing,
+    // books, ...) will append their own sources here.
     {
       provide: CONTRIBUTION_SOURCES,
       useFactory: (manual: ManualSource) => [manual],

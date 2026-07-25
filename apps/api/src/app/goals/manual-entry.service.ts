@@ -1,31 +1,36 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ManualEntry, PrismaService } from '@lifehub/database';
 
-/** Dane wejściowe pojedynczego wpisu ręcznego. */
+/** Input for a single manual entry. `eventDate` is a full ISO datetime. */
 export interface CreateManualEntryInput {
-  eventDate: string; // ISO 'YYYY-MM-DD'
+  eventDate: string;
   value: number;
   note?: string;
 }
 
-/** Zapis celów ręcznych (pseudo-moduł `manual`). Zawsze scoped `userId`. */
+/** Writes manual goal entries (the `manual` pseudo-module). Always scoped by `userId`. */
 @Injectable()
 export class ManualEntryService {
+  private readonly logger = new Logger(ManualEntryService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
-  create(
+  async create(
     userId: string,
     goalId: string,
     input: CreateManualEntryInput,
   ): Promise<ManualEntry> {
-    return this.prisma.manualEntry.create({
+    // Trust the incoming timezone-aware moment as-is — never clear the time.
+    const entry = await this.prisma.manualEntry.create({
       data: {
         userId,
         goalId,
-        eventDate: new Date(`${input.eventDate}T00:00:00.000Z`),
+        eventDate: new Date(input.eventDate),
         value: input.value,
         note: input.note,
       },
     });
+    this.logger.log(`Created manual entry ${entry.id} for goal ${goalId}`);
+    return entry;
   }
 }

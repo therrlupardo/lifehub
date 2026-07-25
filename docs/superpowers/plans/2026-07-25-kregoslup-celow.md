@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- **Język:** komentarze i dokumentacja po polsku; nazwy w kodzie i modelu domeny po angielsku.
+- **Język:** cały kod po angielsku — komentarze (tylko kluczowe), nazwy testów, komunikaty błędów, logi, identyfikatory. Dokumentacja i rozmowa po polsku. (Uwaga: przykłady kodu poniżej w tym planie mają jeszcze polskie komentarze/komunikaty — w implementacji tłumaczone na angielski.)
 - **Własność (ADR 0001 / #34):** `Goal` i `ManualEntry` niosą `userId` **NOT NULL** od pierwszego wiersza. Każdy odczyt/zapis per-user jest scoped `where: { userId }` — `userId` **zawsze** z `@CurrentUser()`, nigdy z body/query.
 - **Jeden cel = dokładnie jedno źródło** (`sourceKey` + `params`). Bez mieszania strategii.
 - **Dokładnie dwa kształty:** `CUMULATIVE` (suma wkładów vs target) i `THRESHOLD` (pojedynczy wkład vs target). Kierunek: `comparator` GTE/LTE.

@@ -4,7 +4,7 @@ import {
   type ContributionSource,
 } from './contribution-source';
 
-/** Rejestr strategii, indeksowany po `key`. Jeden cel = jedno źródło. */
+/** Strategy registry, indexed by `key`. One goal = one source. */
 @Injectable()
 export class ContributionSourceRegistry {
   private readonly byKey = new Map<string, ContributionSource>();
@@ -24,7 +24,7 @@ export class ContributionSourceRegistry {
   get(key: string): ContributionSource {
     const source = this.byKey.get(key);
     if (!source) {
-      throw new Error(`Nieznane źródło wkładów: ${key}`);
+      throw new Error(`Unknown contribution source: ${key}`);
     }
     return source;
   }
