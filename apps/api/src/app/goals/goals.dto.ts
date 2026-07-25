@@ -31,6 +31,8 @@ export function validateCreateGoal(dto: CreateGoalDto): void {
     throw new BadRequestException('shape musi być CUMULATIVE|THRESHOLD');
   if (dto.comparator !== 'GTE' && dto.comparator !== 'LTE')
     throw new BadRequestException('comparator musi być GTE|LTE');
+  if (dto.targetKind !== 'FIXED' && dto.targetKind !== 'CALENDAR')
+    throw new BadRequestException('targetKind musi być FIXED|CALENDAR');
   if (dto.targetKind === 'FIXED' && typeof dto.targetValue !== 'number')
     throw new BadRequestException('FIXED wymaga targetValue');
   if (dto.targetKind === 'CALENDAR' && typeof dto.targetFactor !== 'number')
