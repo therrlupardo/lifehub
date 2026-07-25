@@ -1,11 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Goal, PrismaService } from '@lifehub/database';
+import { Goal, Prisma, PrismaService } from '@lifehub/database';
 import { computeGoalState, type GoalState } from '@lifehub/domain';
 import { ContributionSourceRegistry } from './contribution-source.registry';
 import type {
   ContributionContext,
   ContributionSource,
 } from './contribution-source';
+import type { CreateGoalDto } from './goals.dto';
 
 /** Liczy stan celów na żywo. Zawsze scoped `userId`. */
 @Injectable()
@@ -46,6 +47,36 @@ export class GoalsService {
         state: await this.computeFor(goal, asOf),
       })),
     );
+  }
+
+  /** Tworzy cel dla właściciela. `params` domyślnie `{}`. */
+  createGoal(userId: string, dto: CreateGoalDto): Promise<Goal> {
+    return this.prisma.goal.create({
+      data: {
+        userId,
+        name: dto.name,
+        year: dto.year,
+        sourceKey: dto.sourceKey,
+        params: (dto.params ?? {}) as Prisma.InputJsonValue,
+        shape: dto.shape,
+        comparator: dto.comparator,
+        targetKind: dto.targetKind,
+        targetValue: dto.targetKind === 'FIXED' ? dto.targetValue ?? null : null,
+        targetFactor: dto.targetKind === 'CALENDAR' ? dto.targetFactor ?? null : null,
+      },
+    });
+  }
+
+  /** Zwraca `sourceKey` celu należącego do użytkownika (albo rzuca NotFound). */
+  async findSourceKey(userId: string, goalId: string): Promise<string> {
+    const goal = await this.prisma.goal.findFirst({
+      where: { id: goalId, userId },
+      select: { sourceKey: true },
+    });
+    if (!goal) {
+      throw new NotFoundException(`Cel ${goalId} nie istnieje`);
+    }
+    return goal.sourceKey;
   }
 
   private async computeFor(goal: Goal, asOf: string): Promise<GoalState> {
