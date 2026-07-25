@@ -3,9 +3,11 @@ import { GoalsController } from './goals.controller';
 import type { GoalsService } from './goals.service';
 import type { ManualEntryService } from './manual-entry.service';
 import type { ContributionSourceRegistry } from './contribution-source.registry';
+import type { ContributionSource } from './contribution-source';
 
 const buildController = (over: {
   registryHas?: boolean;
+  registrySource?: Partial<ContributionSource>;
   createGoal?: jest.Mock;
   getState?: jest.Mock;
   list?: jest.Mock;
@@ -25,6 +27,7 @@ const buildController = (over: {
   } as unknown as ManualEntryService;
   const registry = {
     has: jest.fn().mockReturnValue(over.registryHas ?? true),
+    get: jest.fn().mockReturnValue(over.registrySource ?? { key: 'manual' }),
   } as unknown as ContributionSourceRegistry;
   return { controller: new GoalsController(goals, entries, registry), goals, entries, registry };
 };
@@ -36,6 +39,16 @@ describe('GoalsController', () => {
       controller.create('u1', {
         name: 'Bieg', year: 2026, sourceKey: 'xxx',
         shape: 'CUMULATIVE', comparator: 'GTE', targetKind: 'FIXED', targetValue: 500,
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('POST /goals odrzuca CALENDAR gdy źródło nie wspiera qualifyingDays', async () => {
+    const { controller } = buildController({ registrySource: { key: 'manual' } });
+    await expect(
+      controller.create('u1', {
+        name: 'Bieg', year: 2026, sourceKey: 'manual',
+        shape: 'CUMULATIVE', comparator: 'GTE', targetKind: 'CALENDAR', targetFactor: 1,
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });

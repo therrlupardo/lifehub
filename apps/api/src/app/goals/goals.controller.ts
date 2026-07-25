@@ -37,6 +37,12 @@ export class GoalsController {
     if (!this.registry.has(dto.sourceKey)) {
       throw new BadRequestException(`Nieznane źródło: ${dto.sourceKey}`);
     }
+    const source = this.registry.get(dto.sourceKey);
+    if (dto.targetKind === 'CALENDAR' && !source.qualifyingDays) {
+      throw new BadRequestException(
+        `Źródło ${dto.sourceKey} nie obsługuje celu CALENDAR`,
+      );
+    }
     const goal = await this.goals.createGoal(userId, dto);
     return { id: goal.id };
   }
