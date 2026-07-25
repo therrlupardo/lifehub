@@ -5,20 +5,35 @@ import { ManualSource } from './sources/manual.source';
 import { ManualEntryService } from './manual-entry.service';
 import { GoalsService } from './goals.service';
 import { GoalsController } from './goals.controller';
+import { ClimbingModule } from '../climbing/climbing.module';
+import { ClimbingSessionsSource } from '../climbing/sources/climbing-sessions.source';
+import { ClimbingAscentsSource } from '../climbing/sources/climbing-ascents.source';
+import { ClimbingMaxGradeSource } from '../climbing/sources/climbing-max-grade.source';
 
 @Module({
+  imports: [ClimbingModule],
   controllers: [GoalsController],
   providers: [
     ManualSource,
     ManualEntryService,
     GoalsService,
     ContributionSourceRegistry,
-    // Strategy list injected into the registry. Future modules (climbing,
-    // books, ...) will append their own sources here.
+    // Strategy list injected into the registry. Modules own their sources and
+    // export them (here: climbing); GoalsModule wires them into the registry.
     {
       provide: CONTRIBUTION_SOURCES,
-      useFactory: (manual: ManualSource) => [manual],
-      inject: [ManualSource],
+      useFactory: (
+        manual: ManualSource,
+        climbingSessions: ClimbingSessionsSource,
+        climbingAscents: ClimbingAscentsSource,
+        climbingMaxGrade: ClimbingMaxGradeSource,
+      ) => [manual, climbingSessions, climbingAscents, climbingMaxGrade],
+      inject: [
+        ManualSource,
+        ClimbingSessionsSource,
+        ClimbingAscentsSource,
+        ClimbingMaxGradeSource,
+      ],
     },
   ],
 })
