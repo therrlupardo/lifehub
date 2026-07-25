@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { Goal, Prisma, PrismaService } from '@lifehub/database';
 import { computeGoalState, type GoalState } from '@lifehub/domain';
 import { ContributionSourceRegistry } from './contribution-source.registry';
@@ -67,8 +72,10 @@ export class GoalsService {
         shape: dto.shape,
         comparator: dto.comparator,
         targetKind: dto.targetKind,
-        targetValue: dto.targetKind === 'FIXED' ? dto.targetValue ?? null : null,
-        targetFactor: dto.targetKind === 'CALENDAR' ? dto.targetFactor ?? null : null,
+        targetValue:
+          dto.targetKind === 'FIXED' ? (dto.targetValue ?? null) : null,
+        targetFactor:
+          dto.targetKind === 'CALENDAR' ? (dto.targetFactor ?? null) : null,
       },
     });
     this.logger.log(`Created goal ${goal.id} (source=${dto.sourceKey})`);

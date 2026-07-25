@@ -22,8 +22,11 @@ export function dayOfYear(date: Date): number {
 const inYear = (date: Date, year: number): boolean =>
   date.getFullYear() === year;
 
-const satisfies = (cmp: Comparator, current: number, target: number): boolean =>
-  cmp === 'GTE' ? current >= target : current <= target;
+const satisfies = (
+  cmp: Comparator,
+  current: number,
+  target: number,
+): boolean => (cmp === 'GTE' ? current >= target : current <= target);
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
@@ -40,7 +43,8 @@ export function computeGoalState(input: GoalStateInput): GoalState {
       return { target, current: null, achieved: false, pace: null };
     }
     const vals = inRange.map((x) => x.value);
-    const current = comparator === 'GTE' ? Math.max(...vals) : Math.min(...vals);
+    const current =
+      comparator === 'GTE' ? Math.max(...vals) : Math.min(...vals);
     return {
       target,
       current,
