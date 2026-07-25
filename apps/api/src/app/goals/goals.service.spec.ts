@@ -7,7 +7,7 @@ import type { ContributionSource } from './contribution-source';
 const source = (over: Partial<ContributionSource> = {}): ContributionSource => ({
   key: 'manual',
   emit: jest.fn().mockResolvedValue([
-    { eventDate: '2026-03-01', value: 30, ref: 'm1' },
+    { eventDate: new Date('2026-03-01T00:00:00Z'), value: 30, ref: 'm1' },
   ]),
   ...over,
 });
@@ -15,7 +15,7 @@ const source = (over: Partial<ContributionSource> = {}): ContributionSource => (
 const goalRow = (over: Record<string, unknown> = {}) => ({
   id: 'g1',
   userId: 'u1',
-  name: 'Cel',
+  name: 'Goal',
   year: 2026,
   sourceKey: 'manual',
   params: {},
@@ -38,18 +38,20 @@ const buildService = (goal: unknown, src: ContributionSource) => {
   return { service: new GoalsService(prisma, registry), prisma };
 };
 
+const asOf = new Date('2026-06-01T00:00:00Z');
+
 describe('GoalsService.getState', () => {
-  it('liczy stan celu FIXED/CUMULATIVE przez silnik', async () => {
+  it('computes a FIXED/CUMULATIVE goal state through the engine', async () => {
     const { service } = buildService(goalRow(), source());
-    const state = await service.getState('u1', 'g1', '2026-06-01');
+    const state = await service.getState('u1', 'g1', asOf);
     expect(state.target).toBe(100);
     expect(state.current).toBe(30);
     expect(state.achieved).toBe(false);
   });
 
-  it('rzuca NotFound, gdy cel nie należy do użytkownika', async () => {
+  it('throws NotFound when the goal does not belong to the user', async () => {
     const { service, prisma } = buildService(null, source());
-    await expect(service.getState('u1', 'gX', '2026-06-01')).rejects.toBeInstanceOf(
+    await expect(service.getState('u1', 'gX', asOf)).rejects.toBeInstanceOf(
       NotFoundException,
     );
     expect(prisma.goal.findFirst).toHaveBeenCalledWith({
@@ -57,7 +59,7 @@ describe('GoalsService.getState', () => {
     });
   });
 
-  it('rozwiązuje target CALENDAR jako factor × qualifyingDays', async () => {
+  it('resolves a CALENDAR target as factor × qualifyingDays', async () => {
     const src = source({
       qualifyingDays: jest.fn().mockResolvedValue(365),
     });
@@ -65,17 +67,17 @@ describe('GoalsService.getState', () => {
       goalRow({ targetKind: 'CALENDAR', targetValue: null, targetFactor: 0.95 }),
       src,
     );
-    const state = await service.getState('u1', 'g1', '2026-06-01');
+    const state = await service.getState('u1', 'g1', asOf);
     expect(state.target).toBe(346.75); // 0.95 × 365
   });
 
-  it('rzuca, gdy CALENDAR a źródło nie umie qualifyingDays', async () => {
+  it('throws when a CALENDAR goal has a source without qualifyingDays', async () => {
     const { service } = buildService(
       goalRow({ targetKind: 'CALENDAR', targetValue: null, targetFactor: 0.95 }),
-      source(), // brak qualifyingDays
+      source(), // no qualifyingDays
     );
-    await expect(service.getState('u1', 'g1', '2026-06-01')).rejects.toThrow(
-      'nie dostarcza dni kwalifikowanych',
+    await expect(service.getState('u1', 'g1', asOf)).rejects.toThrow(
+      'does not provide qualifying days',
     );
   });
 });

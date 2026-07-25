@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Goal, Prisma, PrismaService } from '@lifehub/database';
 import { computeGoalState, type GoalState } from '@lifehub/domain';
 import { ContributionSourceRegistry } from './contribution-source.registry';
@@ -8,50 +8,56 @@ import type {
 } from './contribution-source';
 import type { CreateGoalDto } from './goals.dto';
 
-/** Liczy stan celów na żywo. Zawsze scoped `userId`. */
+/** Computes goal state live. Always scoped by `userId`. */
 @Injectable()
 export class GoalsService {
+  private readonly logger = new Logger(GoalsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly registry: ContributionSourceRegistry,
   ) {}
 
-  /** 'YYYY-MM-DD' z zegara serwera — domyślne "dziś" dla tempa. */
-  today(): string {
-    return new Date().toISOString().slice(0, 10);
+  /** Server clock — the default "now" for pace. */
+  now(): Date {
+    return new Date();
   }
 
   async getState(
     userId: string,
     goalId: string,
-    asOf: string,
+    asOf: Date,
   ): Promise<GoalState> {
+    this.logger.log(`Computing state for goal ${goalId}`);
     const goal = await this.prisma.goal.findFirst({
       where: { id: goalId, userId },
     });
     if (!goal) {
-      throw new NotFoundException(`Cel ${goalId} nie istnieje`);
+      throw new NotFoundException(`Goal ${goalId} not found`);
     }
     return this.computeFor(goal, asOf);
   }
 
   async list(
     userId: string,
-    asOf: string,
+    asOf: Date,
   ): Promise<Array<{ id: string; name: string; state: GoalState }>> {
+    this.logger.log(`Listing goals for user ${userId}`);
     const goals = await this.prisma.goal.findMany({ where: { userId } });
-    return Promise.all(
+    const result = await Promise.all(
       goals.map(async (goal) => ({
         id: goal.id,
         name: goal.name,
         state: await this.computeFor(goal, asOf),
       })),
     );
+    this.logger.log(`Computed ${result.length} goals for user ${userId}`);
+    return result;
   }
 
-  /** Tworzy cel dla właściciela. `params` domyślnie `{}`. */
-  createGoal(userId: string, dto: CreateGoalDto): Promise<Goal> {
-    return this.prisma.goal.create({
+  /** Creates a goal for the owner. `params` defaults to `{}`. */
+  async createGoal(userId: string, dto: CreateGoalDto): Promise<Goal> {
+    const goal = await this.prisma.goal.create({
       data: {
         userId,
         name: dto.name,
@@ -65,21 +71,23 @@ export class GoalsService {
         targetFactor: dto.targetKind === 'CALENDAR' ? dto.targetFactor ?? null : null,
       },
     });
+    this.logger.log(`Created goal ${goal.id} (source=${dto.sourceKey})`);
+    return goal;
   }
 
-  /** Zwraca `sourceKey` celu należącego do użytkownika (albo rzuca NotFound). */
+  /** Returns the `sourceKey` of a goal owned by the user (or throws NotFound). */
   async findSourceKey(userId: string, goalId: string): Promise<string> {
     const goal = await this.prisma.goal.findFirst({
       where: { id: goalId, userId },
       select: { sourceKey: true },
     });
     if (!goal) {
-      throw new NotFoundException(`Cel ${goalId} nie istnieje`);
+      throw new NotFoundException(`Goal ${goalId} not found`);
     }
     return goal.sourceKey;
   }
 
-  private async computeFor(goal: Goal, asOf: string): Promise<GoalState> {
+  private async computeFor(goal: Goal, asOf: Date): Promise<GoalState> {
     const source = this.registry.get(goal.sourceKey);
     const ctx: ContributionContext = {
       userId: goal.userId,
@@ -106,17 +114,17 @@ export class GoalsService {
   ): Promise<number> {
     if (goal.targetKind === 'FIXED') {
       if (goal.targetValue === null) {
-        throw new BadRequestException('Cel FIXED bez targetValue');
+        throw new BadRequestException('FIXED goal without targetValue');
       }
       return goal.targetValue;
     }
     // CALENDAR
     if (goal.targetFactor === null) {
-      throw new BadRequestException('Cel CALENDAR bez targetFactor');
+      throw new BadRequestException('CALENDAR goal without targetFactor');
     }
     if (!source.qualifyingDays) {
       throw new BadRequestException(
-        `Źródło ${source.key} nie dostarcza dni kwalifikowanych dla celu CALENDAR`,
+        `Source ${source.key} does not provide qualifying days for a CALENDAR goal`,
       );
     }
     return goal.targetFactor * (await source.qualifyingDays(ctx));

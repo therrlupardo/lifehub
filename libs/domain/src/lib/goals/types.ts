@@ -1,44 +1,45 @@
-/** Kształt celu — dwa i tylko dwa (ticket 001). */
+/** Goal shape — exactly two (ticket 001). */
 export type GoalShape = 'CUMULATIVE' | 'THRESHOLD';
 
-/** Kierunek porównania z targetem. */
+/** Comparison direction against the target. */
 export type Comparator = 'GTE' | 'LTE';
 
 /**
- * Znormalizowana krotka emitowana przez strategię źródła.
- * `eventDate` to DATA ZDARZENIA (ISO 'YYYY-MM-DD'), nie data wpisu —
- * to ona decyduje, do którego roku wkład należy.
+ * Normalized tuple emitted by a source strategy. `eventDate` is the full,
+ * timezone-aware moment the contribution happened — it decides which calendar
+ * year the contribution belongs to.
  */
 export interface Contribution {
-  eventDate: string;
+  eventDate: Date;
   value: number;
   ref: string;
 }
 
-/** Wejście silnika — target jest już rozwiązany do liczby. */
+/** Engine input — `target` is already resolved to a number. */
 export interface GoalStateInput {
   shape: GoalShape;
   comparator: Comparator;
   target: number;
   contributions: Contribution[];
   year: number;
-  asOf: string; // ISO 'YYYY-MM-DD' — "dziś" dla tempa i zamrożenia
+  /** "Now" for pace and freeze. */
+  asOf: Date;
 }
 
-/** Tempo (tylko CUMULATIVE): stan na dziś vs liniowo oczekiwany. */
+/** Pace (CUMULATIVE only): progress so far vs. the linearly expected value. */
 export interface Pace {
-  asOf: string;
+  asOf: Date;
   currentToDate: number;
   expected: number;
   delta: number;
 }
 
-/** Wynik liczenia celu. */
+/** Computed goal state. */
 export interface GoalState {
   target: number;
-  /** CUMULATIVE: suma roczna. THRESHOLD: najlepszy wkład albo `null` (brak danych). */
+  /** CUMULATIVE: annual sum. THRESHOLD: best contribution, or `null` when none. */
   current: number | null;
   achieved: boolean;
-  /** `null` dla THRESHOLD (tempo nie ma sensu). */
+  /** `null` for THRESHOLD (pace is meaningless there). */
   pace: Pace | null;
 }

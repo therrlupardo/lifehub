@@ -1,6 +1,6 @@
 import type { Contribution } from '@lifehub/domain';
 
-/** Kontekst przekazywany strategii przy liczeniu jednego celu. */
+/** Context passed to a strategy when computing a single goal. */
 export interface ContributionContext {
   userId: string;
   year: number;
@@ -9,9 +9,9 @@ export interface ContributionContext {
 }
 
 /**
- * Strategia źródła wkładów. Kod, nie dane — czyta tabelę modułu wprost
- * (strumień jest interfejsem, nie tabelą). `qualifyingDays` wymagane tylko
- * dla celów z targetem CALENDAR (np. formuła streaka).
+ * Contribution source strategy. Code, not data — reads the module's table
+ * directly (the stream is an interface, not a table). `qualifyingDays` is only
+ * required for goals with a CALENDAR target (e.g. the streak formula).
  */
 export interface ContributionSource {
   readonly key: string;
@@ -19,5 +19,5 @@ export interface ContributionSource {
   qualifyingDays?(ctx: ContributionContext): Promise<number>;
 }
 
-/** Token DI: wstrzykuje tablicę wszystkich zarejestrowanych strategii. */
+/** DI token: injects the array of all registered strategies. */
 export const CONTRIBUTION_SOURCES = Symbol('CONTRIBUTION_SOURCES');

@@ -7,7 +7,7 @@ const fakeSource = (key: string): ContributionSource => ({
 });
 
 describe('ContributionSourceRegistry', () => {
-  it('zwraca strategię po kluczu', () => {
+  it('returns a strategy by key', () => {
     const manual = fakeSource('manual');
     const registry = new ContributionSourceRegistry([manual]);
 
@@ -15,13 +15,13 @@ describe('ContributionSourceRegistry', () => {
     expect(registry.get('manual')).toBe(manual);
   });
 
-  it('has() zwraca false dla nieznanego klucza', () => {
+  it('has() returns false for an unknown key', () => {
     const registry = new ContributionSourceRegistry([fakeSource('manual')]);
     expect(registry.has('climbing.sessions')).toBe(false);
   });
 
-  it('get() rzuca dla nieznanego klucza', () => {
+  it('get() throws for an unknown key', () => {
     const registry = new ContributionSourceRegistry([fakeSource('manual')]);
-    expect(() => registry.get('nope')).toThrow('Nieznane źródło wkładów: nope');
+    expect(() => registry.get('nope')).toThrow('Unknown contribution source: nope');
   });
 });
