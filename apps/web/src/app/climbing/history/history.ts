@@ -100,7 +100,9 @@ export class History implements AfterViewInit, OnDestroy {
   /** Competition → trophy; otherwise the discipline icon (game-icons). */
   protected discIcon(s: SessionListItem): string {
     if (s.format === 'COMPETITION') return 'climbing/trophy';
-    return s.discipline === 'BOULDER' ? 'climbing/rock' : 'climbing/mountain-climbing';
+    return s.discipline === 'BOULDER'
+      ? 'climbing/rock'
+      : 'climbing/mountain-climbing';
   }
 
   protected disciplineLabel(s: SessionListItem): string {

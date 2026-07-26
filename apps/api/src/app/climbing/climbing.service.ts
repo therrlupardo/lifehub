@@ -79,7 +79,10 @@ export class ClimbingService {
     cursor?: string,
     limit = DEFAULT_PAGE_SIZE,
   ): Promise<SessionPageDto> {
-    const take = Math.min(Math.max(Math.trunc(limit) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
+    const take = Math.min(
+      Math.max(Math.trunc(limit) || DEFAULT_PAGE_SIZE, 1),
+      MAX_PAGE_SIZE,
+    );
     this.logger.log(
       `Listing climbing sessions for user ${userId} (cursor=${cursor ?? 'start'}, take=${take})`,
     );
@@ -102,11 +105,15 @@ export class ClimbingService {
     const page = hasMore ? rows.slice(0, take) : rows;
 
     // Resolve grade labels/ranks once per scale referenced on this page.
-    const scaleIds = [...new Set(page.map((s) => s.scaleId).filter((x): x is string => !!x))];
+    const scaleIds = [
+      ...new Set(page.map((s) => s.scaleId).filter((x): x is string => !!x)),
+    ];
     const gradesByScale = await this.loadGrades(scaleIds);
 
     return {
-      items: page.map((s) => this.toListItem(s, gradesByScale.get(s.scaleId ?? '') ?? new Map())),
+      items: page.map((s) =>
+        this.toListItem(s, gradesByScale.get(s.scaleId ?? '') ?? new Map()),
+      ),
       nextCursor: hasMore ? page[page.length - 1].id : null,
     };
   }
@@ -171,14 +178,21 @@ export class ClimbingService {
     const buckets = [...byGrade.entries()].map(([gradeId, count]) => {
       const rung = gradeId ? grades.get(gradeId) : undefined;
       return {
-        label: gradeId === null ? 'Specjalne' : rung?.label ?? '?',
+        label: gradeId === null ? 'Specjalne' : (rung?.label ?? '?'),
         count,
         special: gradeId === null,
-        rank: gradeId === null ? Number.POSITIVE_INFINITY : rung?.rank ?? Number.MAX_SAFE_INTEGER,
+        rank:
+          gradeId === null
+            ? Number.POSITIVE_INFINITY
+            : (rung?.rank ?? Number.MAX_SAFE_INTEGER),
       };
     });
     buckets.sort((a, b) => a.rank - b.rank);
-    return buckets.map(({ label, count, special }) => ({ label, count, special }));
+    return buckets.map(({ label, count, special }) => ({
+      label,
+      count,
+      special,
+    }));
   }
 
   /** Full session detail (entries + competition entries), owner-scoped. */

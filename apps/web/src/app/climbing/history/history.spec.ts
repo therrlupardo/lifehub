@@ -62,9 +62,9 @@ describe('History (#44)', () => {
     // one bar per histogram bucket
     expect(el.querySelectorAll('.lh-history__bar').length).toBe(3);
     // done sentinel, no more requests
-    expect(el.querySelector('[data-testid="history-sentinel"]')?.textContent).toContain(
-      'To wszystkie sesje',
-    );
+    expect(
+      el.querySelector('[data-testid="history-sentinel"]')?.textContent,
+    ).toContain('To wszystkie sesje');
   });
 
   it('shows the empty state when there are no sessions', () => {
@@ -75,7 +75,10 @@ describe('History (#44)', () => {
   });
 
   it('passes the cursor when loading the next page', () => {
-    const fixture = flushFirstPage({ items: [item({ id: 'a' })], nextCursor: 'a' });
+    const fixture = flushFirstPage({
+      items: [item({ id: 'a' })],
+      nextCursor: 'a',
+    });
 
     // Not done yet → a manual loadMore issues a cursored request.
     (fixture.componentInstance as unknown as { loadMore(): void }).loadMore();
