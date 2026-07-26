@@ -1,20 +1,15 @@
-<div class="lh-toolbar-end">
-  <p-button
-    label="Wyloguj"
-    severity="secondary"
-    size="small"
-    data-testid="logout-button"
-    (click)="logout()"
-  />
-</div>
+<section class="lh-home">
+  <header class="lh-home__head">
+    <h1 class="lh-home__title">Kokpit</h1>
+    <p class="lh-home__sub">Cele roczne i moduły w jednym miejscu.</p>
+  </header>
 
-<div class="lh-actions">
-  <p-button
-    label="Nowa sesja wspinaczkowa"
-    icon="pi pi-plus"
-    routerLink="/climbing/new"
-    data-testid="new-session-link"
-  />
-</div>
-
-<lh-stack-check />
+  <div class="lh-home__cta">
+    <p-button
+      label="Nowa sesja wspinaczkowa"
+      icon="pi pi-plus"
+      routerLink="/climbing/new"
+      data-testid="new-session-link"
+    />
+  </div>
+</section>

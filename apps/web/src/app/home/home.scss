@@ -1,0 +1,17 @@
+.lh-home {
+  &__head {
+    margin-bottom: 1.25rem;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 1.375rem;
+    letter-spacing: -0.02em;
+  }
+
+  &__sub {
+    margin: 0.25rem 0 0;
+    font-size: 0.875rem;
+    color: var(--p-text-muted-color);
+  }
+}

@@ -1,0 +1,48 @@
+// Reusable visual patterns, defined once and pulled into components via `@use`.
+// Components keep their own BEM classes but never re-describe these rules.
+// Surfaces/text/borders come from the PrimeNG theme (`--p-*`); only genuinely
+// custom bits (glow, radius, blur, track/fill) use `--lh-*` custom props.
+
+// A glass "aurora" panel surface.
+@mixin surface {
+  background-color: var(--p-content-background);
+  border: 1px solid var(--p-content-border-color);
+  border-radius: var(--lh-radius);
+  box-shadow: var(--lh-surface-shadow);
+  backdrop-filter: var(--lh-blur);
+}
+
+// Small uppercase caption above a control or metric.
+@mixin caption {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--p-text-muted-color);
+}
+
+// Vertical form-field wrapper: caption stacked over its control.
+@mixin field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+// Rounded progress track; pair with `progress-fill` on the inner element.
+@mixin progress-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--lh-track);
+  overflow: hidden;
+}
+
+@mixin progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--lh-bar-fill);
+  transition: width 0.3s ease;
+}
+
+// Tabular figures so numbers don't jitter as they change.
+@mixin numeric {
+  font-variant-numeric: tabular-nums;
+}

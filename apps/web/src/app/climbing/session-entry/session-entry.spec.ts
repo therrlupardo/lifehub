@@ -38,29 +38,33 @@ describe('SessionEntry', () => {
 
   afterEach(() => httpMock.verify());
 
-  /** Renders the component and answers the initial scales request. */
+  /**
+   * Renders the component and answers the initial scales request. The
+   * httpResource fires inside an effect, so a `TestBed.tick()` must run before
+   * the request is observable.
+   */
   async function renderWithScales(scales = [SCALE]) {
     const fixture = TestBed.createComponent(SessionEntry);
-    await fixture.whenStable();
+    TestBed.tick(); // fire the httpResource request (runs in an effect)
     httpMock.expectOne('/api/climbing/scales').flush(scales);
-    await fixture.whenStable();
+    await fixture.whenStable(); // let the resource value settle (microtask)
+    TestBed.tick(); // run the seeding effect + render step 1
     return fixture;
   }
 
   function el(fixture: ComponentFixture<SessionEntry>, testid: string) {
-    const found = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-      `[data-testid="${testid}"]`,
-    );
+    const found = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>(`[data-testid="${testid}"]`);
     if (!found) throw new Error(`missing [data-testid="${testid}"]`);
     return found;
   }
 
-  async function click(
-    fixture: ComponentFixture<SessionEntry>,
-    testid: string,
-  ) {
-    (el(fixture, testid).querySelector('button') ?? el(fixture, testid)).click();
-    await fixture.whenStable();
+  function click(fixture: ComponentFixture<SessionEntry>, testid: string) {
+    (
+      el(fixture, testid).querySelector('button') ?? el(fixture, testid)
+    ).click();
+    TestBed.tick();
   }
 
   it('defaults to the first scale and shows step 1', async () => {
@@ -75,17 +79,25 @@ describe('SessionEntry', () => {
   it('posts a histogram session with the entered ascents', async () => {
     const fixture = await renderWithScales();
 
-    await click(fixture, 'next-button'); // → step 2
-    await click(fixture, 'inc-4');
-    await click(fixture, 'inc-4'); // grade "4" = 2
-    await click(fixture, 'inc-5'); // grade "5" = 1
-    await click(fixture, 'inc-special'); // Specjalne = 1
+    click(fixture, 'next-button'); // → step 2
+    click(fixture, 'inc-4');
+    click(fixture, 'inc-4'); // grade "4" = 2
+    click(fixture, 'inc-5'); // grade "5" = 1
+    click(fixture, 'inc-special'); // Specjalne = 1
 
     expect(el(fixture, 'count-4').textContent?.trim()).toBe('2');
     expect(el(fixture, 'total-ascents').textContent).toContain('4');
 
-    await click(fixture, 'next-button'); // → step 3
-    await click(fixture, 'save-button');
+    click(fixture, 'next-button'); // → step 3
+
+    // Histogram renders a bar per non-zero bucket, widest = the busiest.
+    const bars = el(fixture, 'summary').querySelectorAll<HTMLElement>(
+      '.lh-hist__fill',
+    );
+    expect(bars.length).toBe(3);
+    expect(bars[0].style.width).toBe('100%'); // grade "4" = 2 is the max
+
+    click(fixture, 'save-button');
 
     const req = httpMock.expectOne('/api/climbing/sessions');
     const body = req.request.body;
@@ -103,15 +115,15 @@ describe('SessionEntry', () => {
 
   it('decrement never goes below zero', async () => {
     const fixture = await renderWithScales();
-    await click(fixture, 'next-button');
-    await click(fixture, 'dec-4');
+    click(fixture, 'next-button');
+    click(fixture, 'dec-4');
     expect(el(fixture, 'count-4').textContent?.trim()).toBe('0');
   });
 
   it('disables save when there are no ascents', async () => {
     const fixture = await renderWithScales();
-    await click(fixture, 'next-button'); // step 2
-    await click(fixture, 'next-button'); // step 3
+    click(fixture, 'next-button'); // step 2
+    click(fixture, 'next-button'); // step 3
     expect(el(fixture, 'save-button').querySelector('button')?.disabled).toBe(
       true,
     );

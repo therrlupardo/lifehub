@@ -1,0 +1,71 @@
+<div class="lh-shell">
+  <aside class="lh-shell__side">
+    <div class="lh-shell__brand">
+      <span class="lh-shell__logo" aria-hidden="true">lh</span>
+      <b>lifehub</b>
+    </div>
+
+    <p class="lh-shell__navlabel">Nawigacja</p>
+    <nav class="lh-shell__nav">
+      @for (item of nav; track item.link) {
+      <a
+        class="lh-shell__link"
+        [routerLink]="item.link"
+        routerLinkActive="lh-shell__link--active"
+        [routerLinkActiveOptions]="{ exact: item.exact }"
+        [attr.data-testid]="'nav-' + item.link"
+      >
+        <i class="lh-shell__icon" [class]="item.icon" aria-hidden="true"></i>
+        <span>{{ item.label }}</span>
+      </a>
+      }
+    </nav>
+
+    <div class="lh-shell__side-foot">
+      <p-button
+        label="Wyloguj"
+        icon="pi pi-sign-out"
+        severity="secondary"
+        [text]="true"
+        size="small"
+        (click)="logout()"
+        data-testid="logout-button"
+      />
+    </div>
+  </aside>
+
+  <div class="lh-shell__main">
+    <header class="lh-shell__top">
+      <div class="lh-shell__brand lh-shell__brand--top">
+        <span class="lh-shell__logo" aria-hidden="true">lh</span>
+        <b>lifehub</b>
+      </div>
+      <p-button
+        label="Wyloguj"
+        icon="pi pi-sign-out"
+        severity="secondary"
+        size="small"
+        (click)="logout()"
+        data-testid="logout-button-top"
+      />
+    </header>
+
+    <main class="lh-shell__body">
+      <router-outlet />
+    </main>
+  </div>
+
+  <nav class="lh-shell__tabbar">
+    @for (item of nav; track item.link) {
+    <a
+      class="lh-shell__tab"
+      [routerLink]="item.link"
+      routerLinkActive="lh-shell__tab--active"
+      [routerLinkActiveOptions]="{ exact: item.exact }"
+    >
+      <i class="lh-shell__icon" [class]="item.icon" aria-hidden="true"></i>
+      <span>{{ item.label }}</span>
+    </a>
+    }
+  </nav>
+</div>
