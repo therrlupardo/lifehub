@@ -42,18 +42,24 @@ export const AuroraPreset = definePreset(Aura, {
         formField: { background: '{surface.0}', borderColor: '{surface.300}' },
       },
       dark: {
+        // Aura's component tokens use `light-dark(...)` and pick the DARK branch
+        // from this ramp, so it must stay MONOTONIC light→dark (0 lightest, 950
+        // darkest) exactly like the light ramp — Aura already inverts per token.
+        // Aura reads e.g. secondary-button/text color from `surface.400` (must be
+        // light) and hover/checked backgrounds from `surface.800` (must be dark);
+        // a non-monotonic ramp silently breaks button/toggle/dropdown contrast.
         surface: {
           0: '#ffffff',
-          50: '#12141c',
-          100: '#11131b',
-          200: '#171922',
-          300: '#1e2130',
-          400: '#2a2e40',
-          500: '#3a4056',
-          600: '#565d78',
-          700: '#8b93ad',
-          800: '#c2c8d8',
-          900: '#12131a',
+          50: '#f5f7fb',
+          100: '#e8ecf4',
+          200: '#ccd3e1',
+          300: '#a7b0c4',
+          400: '#818ba3',
+          500: '#5c6478',
+          600: '#434b5e',
+          700: '#2c3345',
+          800: '#1b2130',
+          900: '#12131c',
           950: '#08090f',
         },
         content: {
@@ -79,11 +85,11 @@ export const AuroraPreset = definePreset(Aura, {
           background: 'rgba(255,255,255,0.04)',
           borderColor: 'color-mix(in srgb, {primary.400}, transparent 78%)',
           color: '{surface.0}',
-          placeholderColor: '{surface.700}',
+          placeholderColor: '{surface.500}',
         },
         text: {
           color: 'rgba(255,255,255,0.92)',
-          mutedColor: '{surface.700}',
+          mutedColor: '{surface.400}',
         },
       },
     },
