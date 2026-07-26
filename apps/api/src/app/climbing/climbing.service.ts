@@ -163,9 +163,11 @@ export class ClimbingService {
   }
 
   /**
-   * Compact histogram ordered by grade rank, with the NULL-grade "Specjalne"
-   * bucket last. Same grade rows are summed; unknown grades fall back to their
-   * id-less bucket defensively.
+   * Full-ladder histogram: every grade of the session's scale, rank
+   * ascending, with count 0 where there were no ascents — keeps the
+   * distribution's x-axis stable across sessions. The NULL-grade "Specjalne"
+   * bucket is appended last, only when it has ascents. Scale-less sessions
+   * (e.g. COMPETITION) get an empty histogram since `grades` is empty.
    */
   private buildHistogram(
     entries: { gradeId: string | null; count: number }[],
@@ -175,24 +177,17 @@ export class ClimbingService {
     for (const e of entries) {
       byGrade.set(e.gradeId, (byGrade.get(e.gradeId) ?? 0) + e.count);
     }
-    const buckets = [...byGrade.entries()].map(([gradeId, count]) => {
-      const rung = gradeId ? grades.get(gradeId) : undefined;
-      return {
-        label: gradeId === null ? 'Specjalne' : (rung?.label ?? '?'),
-        count,
-        special: gradeId === null,
-        rank:
-          gradeId === null
-            ? Number.POSITIVE_INFINITY
-            : (rung?.rank ?? Number.MAX_SAFE_INTEGER),
-      };
-    });
-    buckets.sort((a, b) => a.rank - b.rank);
-    return buckets.map(({ label, count, special }) => ({
-      label,
-      count,
-      special,
+    const rungs = [...grades.values()].sort((a, b) => a.rank - b.rank);
+    const buckets: HistogramBucketDto[] = rungs.map((rung) => ({
+      label: rung.label,
+      count: byGrade.get(rung.id) ?? 0,
+      special: false,
     }));
+    const specialCount = byGrade.get(null) ?? 0;
+    if (specialCount > 0) {
+      buckets.push({ label: 'Specjalne', count: specialCount, special: true });
+    }
+    return buckets;
   }
 
   /** Full session detail (entries + competition entries), owner-scoped. */

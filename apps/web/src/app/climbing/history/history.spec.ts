@@ -67,6 +67,21 @@ describe('History (#44)', () => {
     ).toBe('');
   });
 
+  it('shows a horizontal histogram row per bucket once expanded, hiding the mini bars', () => {
+    const fixture = flushFirstPage({ items: [item()], nextCursor: null });
+    const el = fixture.nativeElement as HTMLElement;
+
+    el.querySelector<HTMLButtonElement>('.lh-history__row')?.click();
+    fixture.detectChanges();
+
+    // Collapsed mini-bars are gone; one horizontal row per bucket instead.
+    expect(el.querySelectorAll('.lh-history__bar').length).toBe(0);
+    expect(el.querySelectorAll('.lh-history__hist-row').length).toBe(3);
+    expect(el.querySelector('.lh-history__notes')?.textContent).toBe(
+      'nice one',
+    );
+  });
+
   it('shows the empty state when there are no sessions', () => {
     const fixture = flushFirstPage({ items: [], nextCursor: null });
     const el = fixture.nativeElement as HTMLElement;
