@@ -15,18 +15,32 @@ const DARK_CLASS = 'lh-dark';
 export class ThemeService {
   readonly isDark = signal<boolean>(this.readInitial());
 
+  constructor() {
+    // Keep `color-scheme` in sync with the class the pre-boot script applied, so
+    // Aura's `light-dark()` tokens resolve from our toggle rather than the OS.
+    this.applyScheme(this.isDark());
+  }
+
   toggle(): void {
     const next = !this.isDark();
     this.isDark.set(next);
+    this.applyScheme(next);
 
-    if (typeof document !== 'undefined') {
-      document.documentElement.classList.toggle(DARK_CLASS, next);
-    }
     try {
       localStorage?.setItem(STORAGE_KEY, next ? 'dark' : 'light');
     } catch {
       /* localStorage unavailable — keep the in-memory state only. */
     }
+  }
+
+  /** Reflect the scheme on <html>: the `.lh-dark` class drives PrimeNG's dark
+   *  overrides and our custom tokens; `color-scheme` drives Aura's `light-dark()`
+   *  component tokens. Both must move together for a consistent manual toggle. */
+  private applyScheme(dark: boolean): void {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.classList.toggle(DARK_CLASS, dark);
+    root.style.colorScheme = dark ? 'dark' : 'light';
   }
 
   /** Initialize from the class the pre-boot script already applied. */

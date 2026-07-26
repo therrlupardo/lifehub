@@ -27,6 +27,9 @@
               window.matchMedia &&
               window.matchMedia('(prefers-color-scheme: dark)').matches);
           document.documentElement.classList.toggle('lh-dark', dark);
+          // color-scheme must follow the toggle too, so Aura's light-dark()
+          // component tokens don't fall back to the OS preference.
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
         } catch (e) {
           /* localStorage / matchMedia unavailable — fall back to light. */
         }
