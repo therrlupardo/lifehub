@@ -1,0 +1,44 @@
+<article class="lh-tile" [attr.data-testid]="'goal-tile-' + goal().id">
+  <header class="lh-tile__head">
+    <h3 class="lh-tile__name">{{ goal().name }}</h3>
+    @if (achieved()) {
+    <span
+      class="lh-tile__badge"
+      data-testid="achieved-badge"
+      title="Cel osiągnięty"
+      >✓</span
+    >
+    }
+  </header>
+
+  <p class="lh-tile__value" data-testid="tile-value">
+    <span class="lh-tile__current">{{ format(current()) }}</span>
+    <span class="lh-tile__target">/ {{ format(target()) }}</span>
+  </p>
+
+  <div
+    class="lh-tile__bar"
+    role="progressbar"
+    [attr.aria-valuenow]="percent()"
+    aria-valuemin="0"
+    aria-valuemax="100"
+  >
+    <div class="lh-tile__fill" [style.width.%]="percent()"></div>
+  </div>
+
+  @if (pace(); as pace) {
+  <p
+    class="lh-tile__pace"
+    [class.lh-tile__pace--ahead]="ahead()"
+    [class.lh-tile__pace--behind]="ahead() === false"
+    data-testid="pace"
+  >
+    @if (ahead()) {
+    <span>Przed planem o {{ format(pace.delta) }}</span>
+    } @else {
+    <span>Za planem o {{ format(-pace.delta) }}</span>
+    }
+    <span class="lh-tile__expected">plan: {{ format(pace.expected) }}</span>
+  </p>
+  }
+</article>
