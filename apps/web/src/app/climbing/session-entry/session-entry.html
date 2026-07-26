@@ -113,8 +113,6 @@
   @if (step() === 2) {
   <div class="lh-session__panel" data-testid="step-2">
     <div class="lh-session__scroll">
-      <p class="lh-muted">Odhacz przejścia per trudność.</p>
-
       @for (grade of selectedScale()?.grades ?? []; track grade.id) {
       <div class="lh-grade" [attr.data-testid]="'grade-row-' + grade.rank">
         <span class="lh-grade__label">{{ grade.label }}</span>
