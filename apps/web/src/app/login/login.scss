@@ -1,0 +1,24 @@
+// Login is rendered outside the shell, so it owns its own page framing: the
+// wrapper centers the narrow card and keeps comfortable side padding so the
+// card never touches the screen edges on mobile.
+
+.lh-login {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100vh;
+  padding: 4rem 1.25rem 2rem;
+  box-sizing: border-box;
+
+  &__card {
+    width: 100%;
+    max-width: 22rem;
+    // The wrapper owns centering/spacing now; drop the utility's own margin.
+    margin: 0;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+}

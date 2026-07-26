@@ -37,11 +37,13 @@
   // Inline feedback (errors / warnings) — not a theme surface token.
   --lh-danger: #dc2626;
 
-  // Aurora background glow painted on the fixed backdrop layer (light).
+  // Aurora background glow painted on the fixed backdrop layer (light). The
+  // dominant blob is emerald so the glow harmonizes with the accent; the sky and
+  // pink blobs stay as subtle secondary accents.
   --lh-aurora:
     radial-gradient(
       40% 40% at 15% 0%,
-      rgba(123, 92, 255, 0.18),
+      rgba(16, 185, 129, 0.18),
       transparent 60%
     ),
     radial-gradient(
@@ -56,31 +58,31 @@
     );
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --lh-blur: blur(12px);
-    --lh-page-bg: #08090f;
+// Dark scheme is class-driven (`.lh-dark` on <html>) so a manual toggle works
+// and these custom tokens stay in sync with the PrimeNG dark selector.
+:root.lh-dark {
+  --lh-blur: blur(12px);
+  --lh-page-bg: #08090f;
 
-    --lh-chrome-bg: rgba(18, 20, 30, 0.72);
-    --lh-surface-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  --lh-chrome-bg: rgba(18, 20, 30, 0.72);
+  --lh-surface-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
 
-    --lh-danger: #f87171;
+  --lh-danger: #f87171;
 
-    --lh-aurora:
-      radial-gradient(
-        42% 42% at 12% -2%,
-        rgba(123, 92, 255, 0.28),
-        transparent 60%
-      ),
-      radial-gradient(
-        40% 40% at 100% 8%,
-        rgba(30, 120, 200, 0.22),
-        transparent 60%
-      ),
-      radial-gradient(
-        46% 46% at 88% 102%,
-        rgba(200, 50, 120, 0.18),
-        transparent 60%
-      );
-  }
+  --lh-aurora:
+    radial-gradient(
+      42% 42% at 12% -2%,
+      rgba(16, 185, 129, 0.3),
+      transparent 60%
+    ),
+    radial-gradient(
+      40% 40% at 100% 8%,
+      rgba(30, 120, 200, 0.22),
+      transparent 60%
+    ),
+    radial-gradient(
+      46% 46% at 88% 102%,
+      rgba(200, 50, 120, 0.18),
+      transparent 60%
+    );
 }

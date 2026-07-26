@@ -126,18 +126,20 @@
 
 // Working histogram summary.
 .lh-hist {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
+  // The grid lives on the container so labels/counts align across every row and
+  // the label column grows to fit its widest content (e.g. "Specjalne").
+  display: grid;
+  grid-template-columns: max-content 1fr max-content;
+  column-gap: 0.625rem;
+  row-gap: 0.375rem;
+  align-items: center;
   margin: 0;
   padding: 0;
   list-style: none;
 
   &__row {
-    display: grid;
-    grid-template-columns: 2.5rem 1fr 1.75rem;
-    align-items: center;
-    gap: 0.625rem;
+    // Each row's three spans become the container grid's cells.
+    display: contents;
   }
 
   &__label {

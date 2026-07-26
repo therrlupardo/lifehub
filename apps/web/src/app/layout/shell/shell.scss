@@ -91,6 +91,15 @@
   &__side-foot {
     margin-top: auto;
     padding: 0 0.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  &__top-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
   }
 
   &__main {

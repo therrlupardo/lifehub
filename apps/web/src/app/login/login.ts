@@ -10,6 +10,7 @@ import { AuthService } from '../auth/auth.service';
   selector: 'lh-login',
   imports: [ButtonModule, CardModule, InputTextModule, FormField],
   templateUrl: './login.html',
+  styleUrl: './login.scss',
 })
 export class Login {
   private readonly auth = inject(AuthService);
