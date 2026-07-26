@@ -10,6 +10,15 @@
   --lh-radius-sm: 10px;
   --lh-blur: blur(10px);
 
+  // Shell chrome dimensions — single source of truth shared by the shell (bar
+  // heights + body padding) and any full-height page (e.g. the session stepper)
+  // that must fit the viewport exactly. Desktop has no top/bottom bars.
+  --lh-topbar-h: 0px;
+  --lh-tabbar-h: 0px;
+  --lh-body-pt: 1.5rem;
+  --lh-body-px: 1.75rem;
+  --lh-body-pb: 2rem;
+
   // Page background (the app surface behind the glow). Not `--p-content-*`,
   // which is the panel colour — the body is the app canvas.
   --lh-page-bg: #f6f7fb;
@@ -56,6 +65,19 @@
       rgba(236, 72, 153, 0.12),
       transparent 60%
     );
+}
+
+// Mobile chrome: the top bar and bottom tab-bar exist, and the body padding
+// grows to clear the fixed tab-bar for every route. These feed the exact
+// full-height calc of the session stepper.
+@media (max-width: 860px) {
+  :root {
+    --lh-topbar-h: 3.5rem;
+    --lh-tabbar-h: calc(3.5rem + env(safe-area-inset-bottom));
+    --lh-body-pt: 1.125rem;
+    --lh-body-px: 1rem;
+    --lh-body-pb: calc(var(--lh-tabbar-h) + 1.25rem);
+  }
 }
 
 // Dark scheme is class-driven (`.lh-dark` on <html>) so a manual toggle works
