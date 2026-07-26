@@ -186,17 +186,17 @@ export class SessionEntry {
   }
 
   /**
-   * Compact preview of a scale's grades (sorted by rank) for the dropdown, so a
-   * less-experienced user recognises the scale: all labels when ≤4, else the
-   * first two, an ellipsis, and the last. Empty when the scale has no grades.
+   * One-line range preview of a scale (grades sorted by rank), so a less
+   * experienced user recognises it, e.g. "1-9" or "V0-V17". A single grade shows
+   * just its label; empty when the scale has no grades.
    */
   protected scaleSample(scale: GradeScale): string {
     const labels = [...scale.grades]
       .sort((a, b) => a.rank - b.rank)
       .map((g) => g.label);
     if (labels.length === 0) return '';
-    if (labels.length <= 4) return labels.join(', ');
-    return `${labels[0]}, ${labels[1]} … ${labels[labels.length - 1]}`;
+    if (labels.length === 1) return labels[0];
+    return `${labels[0]}-${labels[labels.length - 1]}`;
   }
 
   protected countOf(key: string): number {

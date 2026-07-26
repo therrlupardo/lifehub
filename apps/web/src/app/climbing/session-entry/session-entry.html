@@ -35,62 +35,64 @@
   <!-- Step 1 — when / discipline / scale -->
   @if (step() === 1) {
   <div class="lh-session__panel" data-testid="step-1">
-    <div class="lh-field">
-      <span class="lh-field__label">Kiedy</span>
-      <p-datepicker
-        [formField]="$any(sessionForm.date)"
-        dataType="date"
-        [maxDate]="maxDate"
-        dateFormat="yy-mm-dd"
-        [showIcon]="true"
-        [fluid]="true"
-        appendTo="body"
-        data-testid="date-input"
-      />
-    </div>
+    <div class="lh-session__scroll">
+      <div class="lh-field">
+        <span class="lh-field__label">Kiedy</span>
+        <p-datepicker
+          [formField]="$any(sessionForm.date)"
+          dataType="date"
+          [maxDate]="maxDate"
+          dateFormat="yy-mm-dd"
+          [showIcon]="true"
+          [fluid]="true"
+          appendTo="body"
+          data-testid="date-input"
+        />
+      </div>
 
-    <div class="lh-field">
-      <span class="lh-field__label">Dyscyplina</span>
-      <p-selectbutton
-        [options]="disciplineOptions"
-        optionLabel="label"
-        optionValue="value"
-        [allowEmpty]="false"
-        [formField]="sessionForm.discipline"
-        data-testid="discipline-select"
-      />
-    </div>
+      <div class="lh-field">
+        <span class="lh-field__label">Dyscyplina</span>
+        <p-selectbutton
+          [options]="disciplineOptions"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          [formField]="sessionForm.discipline"
+          data-testid="discipline-select"
+        />
+      </div>
 
-    <div class="lh-field">
-      <span class="lh-field__label">Skala trudności</span>
-      <p-select
-        [options]="scales.value()"
-        optionLabel="name"
-        optionValue="id"
-        [loading]="scales.isLoading()"
-        placeholder="Wybierz skalę"
-        [formField]="$any(sessionForm.scaleId)"
-        [fluid]="true"
-        appendTo="body"
-        data-testid="scale-select"
-      >
-        <ng-template #item let-scale>
-          <span class="lh-scale-opt">
-            <span class="lh-scale-opt__name">{{ scale.name }}</span>
-            @if (scaleSample(scale); as sample) {
-            <span class="lh-scale-opt__sample">{{ sample }}</span>
-            }
-          </span>
-        </ng-template>
-        <ng-template #selectedItem let-scale>
-          <span class="lh-scale-opt lh-scale-opt--selected">
-            <span class="lh-scale-opt__name">{{ scale.name }}</span>
-            @if (scaleSample(scale); as sample) {
-            <span class="lh-scale-opt__sample">{{ sample }}</span>
-            }
-          </span>
-        </ng-template>
-      </p-select>
+      <div class="lh-field">
+        <span class="lh-field__label">Skala trudności</span>
+        <p-select
+          [options]="scales.value()"
+          optionLabel="name"
+          optionValue="id"
+          [loading]="scales.isLoading()"
+          placeholder="Wybierz skalę"
+          [formField]="$any(sessionForm.scaleId)"
+          [fluid]="true"
+          appendTo="body"
+          data-testid="scale-select"
+        >
+          <ng-template #item let-scale>
+            <span class="lh-scale-opt">
+              <span class="lh-scale-opt__name">{{ scale.name }}</span>
+              @if (scaleSample(scale); as sample) {
+              <span class="lh-scale-opt__sample">({{ sample }})</span>
+              }
+            </span>
+          </ng-template>
+          <ng-template #selectedItem let-scale>
+            <span class="lh-scale-opt">
+              <span class="lh-scale-opt__name">{{ scale.name }}</span>
+              @if (scaleSample(scale); as sample) {
+              <span class="lh-scale-opt__sample">({{ sample }})</span>
+              }
+            </span>
+          </ng-template>
+        </p-select>
+      </div>
     </div>
 
     <div class="lh-session__nav">
@@ -110,57 +112,61 @@
   <!-- Step 2 — per-grade steppers plus the Specjalne bucket -->
   @if (step() === 2) {
   <div class="lh-session__panel" data-testid="step-2">
-    <p class="lh-muted">Odhacz przejścia per trudność.</p>
+    <div class="lh-session__scroll">
+      <p class="lh-muted">Odhacz przejścia per trudność.</p>
 
-    @for (grade of selectedScale()?.grades ?? []; track grade.id) {
-    <div class="lh-grade" [attr.data-testid]="'grade-row-' + grade.rank">
-      <span class="lh-grade__label">{{ grade.label }}</span>
-      <div class="lh-grade__stepper">
-        <p-button
-          icon="pi pi-minus"
-          severity="secondary"
-          [text]="true"
-          [rounded]="true"
-          (click)="decrement(grade.id)"
-          [attr.aria-label]="'Mniej ' + grade.label"
-          [attr.data-testid]="'dec-' + grade.rank"
-        />
-        <span class="lh-grade__count" [attr.data-testid]="'count-' + grade.rank"
-          >{{ countOf(grade.id) }}</span
-        >
-        <p-button
-          icon="pi pi-plus"
-          [rounded]="true"
-          (click)="increment(grade.id)"
-          [attr.aria-label]="'Więcej ' + grade.label"
-          [attr.data-testid]="'inc-' + grade.rank"
-        />
+      @for (grade of selectedScale()?.grades ?? []; track grade.id) {
+      <div class="lh-grade" [attr.data-testid]="'grade-row-' + grade.rank">
+        <span class="lh-grade__label">{{ grade.label }}</span>
+        <div class="lh-grade__stepper">
+          <p-button
+            icon="pi pi-minus"
+            severity="secondary"
+            [text]="true"
+            [rounded]="true"
+            (click)="decrement(grade.id)"
+            [attr.aria-label]="'Mniej ' + grade.label"
+            [attr.data-testid]="'dec-' + grade.rank"
+          />
+          <span
+            class="lh-grade__count"
+            [attr.data-testid]="'count-' + grade.rank"
+            >{{ countOf(grade.id) }}</span
+          >
+          <p-button
+            icon="pi pi-plus"
+            [rounded]="true"
+            (click)="increment(grade.id)"
+            [attr.aria-label]="'Więcej ' + grade.label"
+            [attr.data-testid]="'inc-' + grade.rank"
+          />
+        </div>
       </div>
-    </div>
-    }
+      }
 
-    <div class="lh-grade lh-grade--special" data-testid="grade-row-special">
-      <span class="lh-grade__label">Specjalne</span>
-      <div class="lh-grade__stepper">
-        <p-button
-          icon="pi pi-minus"
-          severity="secondary"
-          [text]="true"
-          [rounded]="true"
-          (click)="decrement(specialKey)"
-          aria-label="Mniej Specjalne"
-          data-testid="dec-special"
-        />
-        <span class="lh-grade__count" data-testid="count-special"
-          >{{ countOf(specialKey) }}</span
-        >
-        <p-button
-          icon="pi pi-plus"
-          [rounded]="true"
-          (click)="increment(specialKey)"
-          aria-label="Więcej Specjalne"
-          data-testid="inc-special"
-        />
+      <div class="lh-grade lh-grade--special" data-testid="grade-row-special">
+        <span class="lh-grade__label">Specjalne</span>
+        <div class="lh-grade__stepper">
+          <p-button
+            icon="pi pi-minus"
+            severity="secondary"
+            [text]="true"
+            [rounded]="true"
+            (click)="decrement(specialKey)"
+            aria-label="Mniej Specjalne"
+            data-testid="dec-special"
+          />
+          <span class="lh-grade__count" data-testid="count-special"
+            >{{ countOf(specialKey) }}</span
+          >
+          <p-button
+            icon="pi pi-plus"
+            [rounded]="true"
+            (click)="increment(specialKey)"
+            aria-label="Więcej Specjalne"
+            data-testid="inc-special"
+          />
+        </div>
       </div>
     </div>
 
@@ -190,85 +196,87 @@
   <!-- Step 3 — metadata + histogram summary -->
   @if (step() === 3) {
   <div class="lh-session__panel" data-testid="step-3">
-    <div class="lh-field">
-      <span class="lh-field__label">Czas (gg:mm:ss)</span>
-      <div class="lh-session__time">
+    <div class="lh-session__scroll">
+      <div class="lh-field">
+        <span class="lh-field__label">Czas (gg:mm:ss)</span>
+        <div class="lh-session__time">
+          <p-inputnumber
+            [formField]="sessionForm.hours"
+            [min]="0"
+            [max]="23"
+            placeholder="gg"
+            inputStyleClass="lh-session__time-field"
+            data-testid="duration-hours"
+          />
+          <span class="lh-session__time-sep">:</span>
+          <p-inputnumber
+            [formField]="sessionForm.minutes"
+            [min]="0"
+            [max]="59"
+            placeholder="mm"
+            inputStyleClass="lh-session__time-field"
+            data-testid="duration-minutes"
+          />
+          <span class="lh-session__time-sep">:</span>
+          <p-inputnumber
+            [formField]="sessionForm.seconds"
+            [min]="0"
+            [max]="59"
+            placeholder="ss"
+            inputStyleClass="lh-session__time-field"
+            data-testid="duration-seconds"
+          />
+        </div>
+      </div>
+
+      <div class="lh-field">
+        <span class="lh-field__label">Kalorie</span>
         <p-inputnumber
-          [formField]="sessionForm.hours"
+          [formField]="sessionForm.kcal"
           [min]="0"
-          [max]="23"
-          placeholder="gg"
-          inputStyleClass="lh-session__time-field"
-          data-testid="duration-hours"
-        />
-        <span class="lh-session__time-sep">:</span>
-        <p-inputnumber
-          [formField]="sessionForm.minutes"
-          [min]="0"
-          [max]="59"
-          placeholder="mm"
-          inputStyleClass="lh-session__time-field"
-          data-testid="duration-minutes"
-        />
-        <span class="lh-session__time-sep">:</span>
-        <p-inputnumber
-          [formField]="sessionForm.seconds"
-          [min]="0"
-          [max]="59"
-          placeholder="ss"
-          inputStyleClass="lh-session__time-field"
-          data-testid="duration-seconds"
+          placeholder="Opcjonalnie"
+          [fluid]="true"
+          data-testid="kcal-input"
         />
       </div>
-    </div>
 
-    <div class="lh-field">
-      <span class="lh-field__label">Kalorie</span>
-      <p-inputnumber
-        [formField]="sessionForm.kcal"
-        [min]="0"
-        placeholder="Opcjonalnie"
-        [fluid]="true"
-        data-testid="kcal-input"
-      />
-    </div>
+      <label class="lh-field">
+        <span class="lh-field__label">Notatka</span>
+        <textarea
+          pTextarea
+          class="lh-session__control"
+          rows="2"
+          placeholder="Opcjonalnie"
+          [formField]="sessionForm.notes"
+          data-testid="notes-input"
+        ></textarea>
+      </label>
 
-    <label class="lh-field">
-      <span class="lh-field__label">Notatka</span>
-      <textarea
-        pTextarea
-        class="lh-session__control"
-        rows="2"
-        placeholder="Opcjonalnie"
-        [formField]="sessionForm.notes"
-        data-testid="notes-input"
-      ></textarea>
-    </label>
-
-    <div class="lh-session__summary" data-testid="summary">
-      <span class="lh-field__label">Histogram przejść</span>
-      @if (histogram().length > 0) {
-      <ul class="lh-hist">
-        @for (bar of histogram(); track bar.label) {
-        <li class="lh-hist__row">
-          <span class="lh-hist__label">{{ bar.label }}</span>
-          <span class="lh-hist__track">
-            <span class="lh-hist__fill" [style.width.%]="bar.percent"></span>
-          </span>
-          <span class="lh-hist__count">{{ bar.count }}</span>
-        </li>
+      <div class="lh-session__summary" data-testid="summary">
+        <span class="lh-field__label">Histogram przejść</span>
+        @if (histogram().length > 0) {
+        <ul class="lh-hist">
+          @for (bar of histogram(); track bar.label) {
+          <li class="lh-hist__row">
+            <span class="lh-hist__label">{{ bar.label }}</span>
+            <span class="lh-hist__track">
+              <span class="lh-hist__fill" [style.width.%]="bar.percent"></span>
+            </span>
+            <span class="lh-hist__count">{{ bar.count }}</span>
+          </li>
+          }
+        </ul>
+        } @else {
+        <p class="lh-muted">Brak przejść — wróć i dodaj drogi.</p>
         }
-      </ul>
-      } @else {
-      <p class="lh-muted">Brak przejść — wróć i dodaj drogi.</p>
+      </div>
+
+      @if (error()) {
+      <p class="lh-error" data-testid="save-error">
+        Nie udało się zapisać sesji. Spróbuj ponownie.
+      </p>
       }
     </div>
-
-    @if (error()) {
-    <p class="lh-error" data-testid="save-error">
-      Nie udało się zapisać sesji. Spróbuj ponownie.
-    </p>
-    }
 
     <div class="lh-session__nav">
       <p-button
