@@ -35,6 +35,38 @@ export interface CompConfigDto {
   positionCount: number;
 }
 
+/** One bar of a session's compact histogram, ordered by grade rank. */
+export interface HistogramBucketDto {
+  label: string; // grade label, or "Specjalne" for the ungraded bucket
+  count: number;
+  special: boolean; // true = the NULL-grade ("Specjalne") bucket
+}
+
+/**
+ * A session as shown in the history list (#44): enriched with the pre-computed
+ * ascent total, compact histogram and scale name so the list needs no follow-up
+ * per-row fetch. `notes` is included (cheap, lets the row expand without a detail
+ * call).
+ */
+export interface SessionListItemDto {
+  id: string;
+  date: Date;
+  discipline: Discipline;
+  format: SessionFormat;
+  scaleName: string | null;
+  totalAscents: number;
+  histogram: HistogramBucketDto[];
+  durationMin: number | null;
+  kcal: number | null;
+  notes: string | null;
+}
+
+/** One page of the session history, newest first, with an opaque cursor. */
+export interface SessionPageDto {
+  items: SessionListItemDto[];
+  nextCursor: string | null; // pass back as ?cursor= to fetch the next page
+}
+
 /** Request body for creating a climbing session (histogram or competition). */
 export interface CreateSessionDto {
   date: string; // full ISO datetime

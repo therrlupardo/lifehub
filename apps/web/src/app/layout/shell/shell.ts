@@ -7,14 +7,16 @@ import {
 } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { AuthService } from '../../auth/auth.service';
+import { Icon } from '../../shared/icon/icon';
 import { ThemeService } from '../theme.service';
 
 /** One primary navigation destination. */
 interface NavItem {
   label: string;
-  icon: string;
+  icon: string; // PrimeIcons class, used when `svgIcon` is absent
   link: string;
   exact: boolean;
+  svgIcon?: string; // file icon name under /icons/, e.g. climbing/mountain-climbing
 }
 
 /**
@@ -24,7 +26,7 @@ interface NavItem {
  */
 @Component({
   selector: 'lh-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ButtonModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, ButtonModule, Icon],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })
@@ -35,10 +37,15 @@ export class Shell {
 
   protected readonly nav: NavItem[] = [
     { label: 'Kokpit', icon: 'pi pi-home', link: '/', exact: true },
+    // PROTOTYPE (issue #44) — climbing is now a category; adding a session lives
+    // INSIDE it (button on the history screen), not as a top-level nav item.
+    // Icon is a placeholder — the real category icon is one of the `climb`
+    // candidates in the prototype. Revert to the real screen once a variant wins.
     {
-      label: 'Nowa sesja',
-      icon: 'pi pi-plus',
-      link: '/climbing/new',
+      label: 'Wspinaczka',
+      icon: 'pi pi-chart-bar',
+      svgIcon: 'climbing/mountain-climbing',
+      link: '/climbing/history',
       exact: false,
     },
   ];

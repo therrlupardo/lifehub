@@ -1,0 +1,101 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { History } from './history';
+import type { SessionListItem, SessionPage } from '../climbing.service';
+
+const item = (over: Partial<SessionListItem> = {}): SessionListItem => ({
+  id: 's1',
+  date: '2026-07-22T18:30:00+02:00',
+  discipline: 'BOULDER',
+  format: 'HISTOGRAM',
+  scaleName: 'Font',
+  totalAscents: 11,
+  histogram: [
+    { label: '4', count: 4, special: false },
+    { label: '5', count: 6, special: false },
+    { label: 'Specjalne', count: 1, special: true },
+  ],
+  durationMin: 90,
+  kcal: 500,
+  notes: 'nice one',
+  ...over,
+});
+
+describe('History (#44)', () => {
+  let httpMock: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [History],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
+    }).compileComponents();
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  const flushFirstPage = (page: SessionPage): ComponentFixture<History> => {
+    const fixture = TestBed.createComponent(History);
+    const req = httpMock.expectOne((r) => r.url === '/api/climbing/sessions');
+    expect(req.request.params.get('limit')).toBe('20');
+    expect(req.request.params.get('cursor')).toBeNull();
+    req.flush(page);
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  it('renders a session row with its ascent total and note', () => {
+    const fixture = flushFirstPage({ items: [item()], nextCursor: null });
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.textContent).toContain('22 lipca 2026');
+    expect(el.textContent).toContain('11');
+    // one bar per histogram bucket
+    expect(el.querySelectorAll('.lh-history__bar').length).toBe(3);
+    // done sentinel, no more requests
+    expect(el.querySelector('[data-testid="history-sentinel"]')?.textContent).toContain(
+      'To wszystkie sesje',
+    );
+  });
+
+  it('shows the empty state when there are no sessions', () => {
+    const fixture = flushFirstPage({ items: [], nextCursor: null });
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="history-empty"]')).toBeTruthy();
+  });
+
+  it('passes the cursor when loading the next page', () => {
+    const fixture = flushFirstPage({ items: [item({ id: 'a' })], nextCursor: 'a' });
+
+    // Not done yet → a manual loadMore issues a cursored request.
+    (fixture.componentInstance as unknown as { loadMore(): void }).loadMore();
+    const next = httpMock.expectOne((r) => r.url === '/api/climbing/sessions');
+    expect(next.request.params.get('cursor')).toBe('a');
+    next.flush({ items: [item({ id: 'b' })], nextCursor: null });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('.lh-history__card').length).toBe(2);
+  });
+
+  it('surfaces an error state with a retry', () => {
+    const fixture = TestBed.createComponent(History);
+    httpMock
+      .expectOne((r) => r.url === '/api/climbing/sessions')
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="history-error"]')).toBeTruthy();
+  });
+});

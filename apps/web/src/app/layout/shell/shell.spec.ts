@@ -24,8 +24,9 @@ describe('Shell', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.querySelector('[data-testid="nav-/"]')).toBeTruthy();
+    // Climbing is a category; adding a session lives inside its screen (#44).
     expect(
-      compiled.querySelector('[data-testid="nav-/climbing/new"]'),
+      compiled.querySelector('[data-testid="nav-/climbing/history"]'),
     ).toBeTruthy();
     expect(compiled.querySelector('router-outlet')).toBeTruthy();
   });
