@@ -1,0 +1,253 @@
+<p-card header="Nowa sesja wspinaczkowa" styleClass="lh-card-narrow lh-session">
+  <ol class="lh-steps" aria-hidden="true">
+    <li [class.lh-steps__item--active]="step() === 1">Sesja</li>
+    <li [class.lh-steps__item--active]="step() === 2">Drogi</li>
+    <li [class.lh-steps__item--active]="step() === 3">Podsumowanie</li>
+  </ol>
+
+  <!-- Step 1 — when / discipline / scale -->
+  @if (step() === 1) {
+  <div class="lh-stack" data-testid="step-1">
+    <div class="lh-field">
+      <span class="lh-field__label">Kiedy</span>
+      <p-datepicker
+        [ngModel]="date()"
+        (ngModelChange)="date.set($event)"
+        [maxDate]="maxDate"
+        dateFormat="dd.mm.yy"
+        [showIcon]="true"
+        styleClass="lh-w-full"
+        inputStyleClass="lh-w-full"
+        data-testid="date-input"
+      />
+    </div>
+
+    <div class="lh-field">
+      <span class="lh-field__label">Dyscyplina</span>
+      <p-selectbutton
+        [options]="disciplineOptions"
+        [ngModel]="discipline()"
+        (ngModelChange)="discipline.set($event)"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        data-testid="discipline-select"
+      />
+    </div>
+
+    <div class="lh-field">
+      <span class="lh-field__label">Skala trudności</span>
+      <p-select
+        [options]="scales()"
+        [ngModel]="scaleId()"
+        (ngModelChange)="scaleId.set($event)"
+        optionLabel="name"
+        optionValue="id"
+        placeholder="Wybierz skalę"
+        [loading]="loadingScales()"
+        styleClass="lh-w-full"
+        data-testid="scale-select"
+      />
+    </div>
+
+    <div class="lh-nav">
+      <span></span>
+      <p-button
+        label="Dalej"
+        icon="pi pi-arrow-right"
+        iconPos="right"
+        [disabled]="!canLeaveStep1()"
+        (click)="next()"
+        data-testid="next-button"
+      />
+    </div>
+  </div>
+  }
+
+  <!-- Step 2 — per-grade steppers plus the Specjalne bucket -->
+  @if (step() === 2) {
+  <div class="lh-stack" data-testid="step-2">
+    <p class="lh-muted">Odhacz przejścia per trudność.</p>
+
+    @for (grade of selectedScale()?.grades ?? []; track grade.id) {
+    <div class="lh-grade" [attr.data-testid]="'grade-row-' + grade.rank">
+      <span class="lh-grade__label">{{ grade.label }}</span>
+      <div class="lh-grade__stepper">
+        <p-button
+          icon="pi pi-minus"
+          severity="secondary"
+          [text]="true"
+          [rounded]="true"
+          (click)="decrement(grade.id)"
+          [attr.aria-label]="'Mniej ' + grade.label"
+          [attr.data-testid]="'dec-' + grade.rank"
+        />
+        <span class="lh-grade__count" [attr.data-testid]="'count-' + grade.rank">{{
+          countOf(grade.id)
+        }}</span>
+        <p-button
+          icon="pi pi-plus"
+          [rounded]="true"
+          (click)="increment(grade.id)"
+          [attr.aria-label]="'Więcej ' + grade.label"
+          [attr.data-testid]="'inc-' + grade.rank"
+        />
+      </div>
+    </div>
+    }
+
+    <div class="lh-grade lh-grade--special" data-testid="grade-row-special">
+      <span class="lh-grade__label">Specjalne</span>
+      <div class="lh-grade__stepper">
+        <p-button
+          icon="pi pi-minus"
+          severity="secondary"
+          [text]="true"
+          [rounded]="true"
+          (click)="decrement(specialKey)"
+          aria-label="Mniej Specjalne"
+          data-testid="dec-special"
+        />
+        <span class="lh-grade__count" data-testid="count-special">{{
+          countOf(specialKey)
+        }}</span>
+        <p-button
+          icon="pi pi-plus"
+          [rounded]="true"
+          (click)="increment(specialKey)"
+          aria-label="Więcej Specjalne"
+          data-testid="inc-special"
+        />
+      </div>
+    </div>
+
+    <p class="lh-strong" data-testid="total-ascents">
+      Razem przejść: {{ totalAscents() }}
+    </p>
+
+    <div class="lh-nav">
+      <p-button
+        label="Wstecz"
+        icon="pi pi-arrow-left"
+        severity="secondary"
+        (click)="back()"
+        data-testid="back-button"
+      />
+      <p-button
+        label="Dalej"
+        icon="pi pi-arrow-right"
+        iconPos="right"
+        (click)="next()"
+        data-testid="next-button"
+      />
+    </div>
+  </div>
+  }
+
+  <!-- Step 3 — metadata + histogram summary -->
+  @if (step() === 3) {
+  <div class="lh-stack" data-testid="step-3">
+    <div class="lh-field">
+      <span class="lh-field__label">Czas (gg:mm:ss)</span>
+      <div class="lh-time">
+        <p-inputnumber
+          [ngModel]="hours()"
+          (ngModelChange)="hours.set($event)"
+          [min]="0"
+          [max]="23"
+          placeholder="gg"
+          inputStyleClass="lh-time__field"
+          data-testid="duration-hours"
+        />
+        <span class="lh-time__sep">:</span>
+        <p-inputnumber
+          [ngModel]="minutes()"
+          (ngModelChange)="minutes.set($event)"
+          [min]="0"
+          [max]="59"
+          placeholder="mm"
+          inputStyleClass="lh-time__field"
+          data-testid="duration-minutes"
+        />
+        <span class="lh-time__sep">:</span>
+        <p-inputnumber
+          [ngModel]="seconds()"
+          (ngModelChange)="seconds.set($event)"
+          [min]="0"
+          [max]="59"
+          placeholder="ss"
+          inputStyleClass="lh-time__field"
+          data-testid="duration-seconds"
+        />
+      </div>
+    </div>
+
+    <div class="lh-field">
+      <span class="lh-field__label">Kalorie</span>
+      <p-inputnumber
+        [ngModel]="kcal()"
+        (ngModelChange)="kcal.set($event)"
+        [min]="0"
+        suffix=" kcal"
+        placeholder="Opcjonalnie"
+        styleClass="lh-w-full"
+        inputStyleClass="lh-w-full"
+        data-testid="kcal-input"
+      />
+    </div>
+
+    <div class="lh-field">
+      <span class="lh-field__label">Notatka</span>
+      <textarea
+        pTextarea
+        [ngModel]="notes()"
+        (ngModelChange)="notes.set($event)"
+        rows="2"
+        class="lh-w-full"
+        placeholder="Opcjonalnie"
+        data-testid="notes-input"
+      ></textarea>
+    </div>
+
+    <div class="lh-summary" data-testid="summary">
+      <span class="lh-field__label">Histogram</span>
+      @if (summary().length > 0) {
+      <ul class="lh-summary__list">
+        @for (row of summary(); track row.label) {
+        <li>
+          <span>{{ row.label }}</span>
+          <span class="lh-strong">{{ row.count }}</span>
+        </li>
+        }
+      </ul>
+      } @else {
+      <p class="lh-muted">Brak przejść — wróć i dodaj drogi.</p>
+      }
+    </div>
+
+    @if (error()) {
+    <p class="lh-error" data-testid="save-error">
+      Nie udało się zapisać sesji. Spróbuj ponownie.
+    </p>
+    }
+
+    <div class="lh-nav">
+      <p-button
+        label="Wstecz"
+        icon="pi pi-arrow-left"
+        severity="secondary"
+        (click)="back()"
+        data-testid="back-button"
+      />
+      <p-button
+        label="Zapisz sesję"
+        icon="pi pi-check"
+        [loading]="submitting()"
+        [disabled]="totalAscents() === 0"
+        (click)="submit()"
+        data-testid="save-button"
+      />
+    </div>
+  </div>
+  }
+</p-card>
