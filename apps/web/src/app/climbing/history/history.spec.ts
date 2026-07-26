@@ -43,12 +43,16 @@ describe('History (#44)', () => {
 
   afterEach(() => httpMock.verify());
 
-  const flushFirstPage = (page: SessionPage): ComponentFixture<History> => {
+  const flushFirstPage = (
+    page: SessionPage,
+    thisYear = 3,
+  ): ComponentFixture<History> => {
     const fixture = TestBed.createComponent(History);
     const req = httpMock.expectOne((r) => r.url === '/api/climbing/sessions');
     expect(req.request.params.get('limit')).toBe('20');
     expect(req.request.params.get('cursor')).toBeNull();
     req.flush(page);
+    httpMock.expectOne('/api/climbing/stats').flush({ thisYear });
     fixture.detectChanges();
     return fixture;
   };
@@ -111,9 +115,20 @@ describe('History (#44)', () => {
     httpMock
       .expectOne((r) => r.url === '/api/climbing/sessions')
       .flush('boom', { status: 500, statusText: 'Server Error' });
+    httpMock.expectOne('/api/climbing/stats').flush({ thisYear: 0 });
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="history-error"]')).toBeTruthy();
+  });
+
+  it('shows the training count for the current year in the header, with correct Polish plural', () => {
+    const fixture = flushFirstPage({ items: [item()], nextCursor: null }, 22);
+    const el = fixture.nativeElement as HTMLElement;
+
+    const year = new Date().getFullYear();
+    expect(el.querySelector('.lh-history__sub')?.textContent?.trim()).toBe(
+      `22 treningi w ${year}`,
+    );
   });
 });

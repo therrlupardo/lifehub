@@ -2,9 +2,9 @@
   <header class="lh-history__head">
     <div>
       <h1 class="lh-history__title">Historia wspinania</h1>
-      @if (!initial()) {
+      @if (thisYear() !== null) {
       <p class="lh-history__sub">
-        {{ items().length }} sesji · najnowsze u góry
+        {{ thisYear() }} {{ trainingWord(thisYear()!) }} w {{ year }}
       </p>
       }
     </div>
@@ -69,8 +69,16 @@
             <span
               class="lh-history__g"
               [class.lh-history__g--special]="b.special"
-              >{{ b.label }}</span
             >
+              @if (b.special) {
+              <lh-icon
+                name="climbing/special"
+                [size]="18"
+                label="Specjalne"
+                title="Specjalne"
+              />
+              } @else { {{ b.label }} }
+            </span>
             <span class="lh-history__hist-track">
               <span
                 class="lh-history__hist-fill"

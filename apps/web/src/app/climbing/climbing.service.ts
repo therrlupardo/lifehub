@@ -100,4 +100,9 @@ export class ClimbingService {
     if (limit) params = params.set('limit', String(limit));
     return this.http.get<SessionPage>('/api/climbing/sessions', { params });
   }
+
+  /** Session counts for the header — currently just this year's total. */
+  sessionStats(): Observable<{ thisYear: number }> {
+    return this.http.get<{ thisYear: number }>('/api/climbing/stats');
+  }
 }

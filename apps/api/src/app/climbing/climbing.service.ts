@@ -118,6 +118,18 @@ export class ClimbingService {
     };
   }
 
+  /** Count of the user's sessions dated within the current calendar year. */
+  async sessionStats(userId: string): Promise<{ thisYear: number }> {
+    const year = new Date().getFullYear();
+    const start = new Date(year, 0, 1);
+    const end = new Date(year + 1, 0, 1);
+    this.logger.log(`Counting ${year} climbing sessions for user ${userId}`);
+    const thisYear = await this.prisma.climbingSession.count({
+      where: { userId, date: { gte: start, lt: end } },
+    });
+    return { thisYear };
+  }
+
   /** Grade rungs keyed by scaleId, each an inner map gradeId → rung. */
   private async loadGrades(
     scaleIds: string[],

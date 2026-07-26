@@ -44,6 +44,14 @@ export class ClimbingController {
     );
   }
 
+  /** Session counts for the header (currently just this year's total). */
+  @Get('stats')
+  async sessionStats(
+    @CurrentUser() userId: string,
+  ): Promise<{ thisYear: number }> {
+    return this.climbing.sessionStats(userId);
+  }
+
   /** Full detail of a single session. */
   @Get('sessions/:id')
   async getSession(@CurrentUser() userId: string, @Param('id') id: string) {
