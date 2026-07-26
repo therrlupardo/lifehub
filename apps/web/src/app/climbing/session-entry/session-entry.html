@@ -1,24 +1,36 @@
 <section class="lh-session">
-  <ol class="lh-session__steps" aria-hidden="true">
-    <li
+  <nav class="lh-session__steps" aria-label="Kroki sesji">
+    <button
+      type="button"
       class="lh-session__step"
       [class.lh-session__step--active]="step() === 1"
+      [attr.aria-current]="step() === 1 ? 'step' : null"
+      (click)="goTo(1)"
+      data-testid="step-tab-1"
     >
       Sesja
-    </li>
-    <li
+    </button>
+    <button
+      type="button"
       class="lh-session__step"
       [class.lh-session__step--active]="step() === 2"
+      [attr.aria-current]="step() === 2 ? 'step' : null"
+      (click)="goTo(2)"
+      data-testid="step-tab-2"
     >
       Drogi
-    </li>
-    <li
+    </button>
+    <button
+      type="button"
       class="lh-session__step"
       [class.lh-session__step--active]="step() === 3"
+      [attr.aria-current]="step() === 3 ? 'step' : null"
+      (click)="goTo(3)"
+      data-testid="step-tab-3"
     >
       Podsumowanie
-    </li>
-  </ol>
+    </button>
+  </nav>
 
   <!-- Step 1 — when / discipline / scale -->
   @if (step() === 1) {
@@ -61,7 +73,24 @@
         [fluid]="true"
         appendTo="body"
         data-testid="scale-select"
-      />
+      >
+        <ng-template #item let-scale>
+          <span class="lh-scale-opt">
+            <span class="lh-scale-opt__name">{{ scale.name }}</span>
+            @if (scaleSample(scale); as sample) {
+            <span class="lh-scale-opt__sample">{{ sample }}</span>
+            }
+          </span>
+        </ng-template>
+        <ng-template #selectedItem let-scale>
+          <span class="lh-scale-opt lh-scale-opt--selected">
+            <span class="lh-scale-opt__name">{{ scale.name }}</span>
+            @if (scaleSample(scale); as sample) {
+            <span class="lh-scale-opt__sample">{{ sample }}</span>
+            }
+          </span>
+        </ng-template>
+      </p-select>
     </div>
 
     <div class="lh-session__nav">

@@ -180,6 +180,25 @@ export class SessionEntry {
     });
   }
 
+  /** Jump straight to any step from the step tabs (scale is auto-seeded). */
+  protected goTo(n: 1 | 2 | 3): void {
+    this.step.set(n);
+  }
+
+  /**
+   * Compact preview of a scale's grades (sorted by rank) for the dropdown, so a
+   * less-experienced user recognises the scale: all labels when ≤4, else the
+   * first two, an ellipsis, and the last. Empty when the scale has no grades.
+   */
+  protected scaleSample(scale: GradeScale): string {
+    const labels = [...scale.grades]
+      .sort((a, b) => a.rank - b.rank)
+      .map((g) => g.label);
+    if (labels.length === 0) return '';
+    if (labels.length <= 4) return labels.join(', ');
+    return `${labels[0]}, ${labels[1]} … ${labels[labels.length - 1]}`;
+  }
+
   protected countOf(key: string): number {
     return this.model().counts[key] ?? 0;
   }
