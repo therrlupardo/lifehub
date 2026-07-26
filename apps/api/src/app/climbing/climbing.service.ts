@@ -11,7 +11,26 @@ import {
   PrismaService,
   SessionFormat,
 } from '@lifehub/database';
-import type { CreateGradeScaleDto, CreateSessionDto } from './climbing.dto';
+import type {
+  CreateGradeScaleDto,
+  CreateSessionDto,
+  HistogramBucketDto,
+  SessionListItemDto,
+  SessionPageDto,
+} from './climbing.dto';
+
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 50;
+
+/** The shape `listSessions` selects before mapping to a list item. */
+type SessionForList = Prisma.ClimbingSessionGetPayload<{
+  include: {
+    scale: { select: { name: true } };
+    entries: { select: { gradeId: true; count: true } };
+    competitionEntries: { select: { top: true } };
+  };
+}>;
+type GradeRung = { id: string; rank: number; label: string };
 
 /** Grade scales and climbing sessions. Always scoped by `userId` (ADR 0001). */
 @Injectable()
@@ -49,13 +68,117 @@ export class ClimbingService {
     return scale;
   }
 
-  /** Lists the user's climbing sessions, newest first. */
-  async listSessions(userId: string) {
-    this.logger.log(`Listing climbing sessions for user ${userId}`);
-    return this.prisma.climbingSession.findMany({
+  /**
+   * One page of the user's sessions, newest first, enriched with ascent total,
+   * compact histogram and scale name so the history list (#44) renders without
+   * a per-row follow-up. Cursor pagination for infinite scroll: pass the
+   * previous page's `nextCursor` back as `cursor`.
+   */
+  async listSessions(
+    userId: string,
+    cursor?: string,
+    limit = DEFAULT_PAGE_SIZE,
+  ): Promise<SessionPageDto> {
+    const take = Math.min(Math.max(Math.trunc(limit) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
+    this.logger.log(
+      `Listing climbing sessions for user ${userId} (cursor=${cursor ?? 'start'}, take=${take})`,
+    );
+
+    // Fetch one extra row to know whether another page exists. `id` breaks ties
+    // on equal dates so the cursor is stable.
+    const rows = await this.prisma.climbingSession.findMany({
       where: { userId },
-      orderBy: { date: 'desc' },
+      orderBy: [{ date: 'desc' }, { id: 'desc' }],
+      take: take + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      include: {
+        scale: { select: { name: true } },
+        entries: { select: { gradeId: true, count: true } },
+        competitionEntries: { select: { top: true } },
+      },
     });
+
+    const hasMore = rows.length > take;
+    const page = hasMore ? rows.slice(0, take) : rows;
+
+    // Resolve grade labels/ranks once per scale referenced on this page.
+    const scaleIds = [...new Set(page.map((s) => s.scaleId).filter((x): x is string => !!x))];
+    const gradesByScale = await this.loadGrades(scaleIds);
+
+    return {
+      items: page.map((s) => this.toListItem(s, gradesByScale.get(s.scaleId ?? '') ?? new Map())),
+      nextCursor: hasMore ? page[page.length - 1].id : null,
+    };
+  }
+
+  /** Grade rungs keyed by scaleId, each an inner map gradeId → rung. */
+  private async loadGrades(
+    scaleIds: string[],
+  ): Promise<Map<string, Map<string, GradeRung>>> {
+    const out = new Map<string, Map<string, GradeRung>>();
+    if (scaleIds.length === 0) return out;
+    const grades = await this.prisma.grade.findMany({
+      where: { scaleId: { in: scaleIds } },
+      select: { id: true, rank: true, label: true, scaleId: true },
+    });
+    for (const g of grades) {
+      let inner = out.get(g.scaleId);
+      if (!inner) {
+        inner = new Map();
+        out.set(g.scaleId, inner);
+      }
+      inner.set(g.id, { id: g.id, rank: g.rank, label: g.label });
+    }
+    return out;
+  }
+
+  /** Maps a fetched session to its enriched list item. */
+  private toListItem(
+    s: SessionForList,
+    grades: Map<string, GradeRung>,
+  ): SessionListItemDto {
+    const histogram = this.buildHistogram(s.entries, grades);
+    // Histogram ascents plus competition tops (a top counts as an ascent).
+    const tops = s.competitionEntries.filter((e) => e.top).length;
+    const totalAscents = histogram.reduce((n, b) => n + b.count, 0) + tops;
+    return {
+      id: s.id,
+      date: s.date,
+      discipline: s.discipline,
+      format: s.format,
+      scaleName: s.scale?.name ?? null,
+      totalAscents,
+      histogram,
+      durationMin: s.durationMin,
+      kcal: s.kcal,
+      notes: s.notes,
+    };
+  }
+
+  /**
+   * Compact histogram ordered by grade rank, with the NULL-grade "Specjalne"
+   * bucket last. Same grade rows are summed; unknown grades fall back to their
+   * id-less bucket defensively.
+   */
+  private buildHistogram(
+    entries: { gradeId: string | null; count: number }[],
+    grades: Map<string, GradeRung>,
+  ): HistogramBucketDto[] {
+    const byGrade = new Map<string | null, number>();
+    for (const e of entries) {
+      byGrade.set(e.gradeId, (byGrade.get(e.gradeId) ?? 0) + e.count);
+    }
+    const buckets = [...byGrade.entries()].map(([gradeId, count]) => {
+      const rung = gradeId ? grades.get(gradeId) : undefined;
+      return {
+        label: gradeId === null ? 'Specjalne' : rung?.label ?? '?',
+        count,
+        special: gradeId === null,
+        rank: gradeId === null ? Number.POSITIVE_INFINITY : rung?.rank ?? Number.MAX_SAFE_INTEGER,
+      };
+    });
+    buckets.sort((a, b) => a.rank - b.rank);
+    return buckets.map(({ label, count, special }) => ({ label, count, special }));
   }
 
   /** Full session detail (entries + competition entries), owner-scoped. */

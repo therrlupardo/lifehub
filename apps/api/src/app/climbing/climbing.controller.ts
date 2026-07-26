@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { ClimbingService } from './climbing.service';
 import {
@@ -29,10 +29,19 @@ export class ClimbingController {
     return { id: scale.id };
   }
 
-  /** List the user's climbing sessions, newest first. */
+  /** One page of the user's sessions, newest first (enriched, cursor-paged). */
   @Get('sessions')
-  async listSessions(@CurrentUser() userId: string) {
-    return this.climbing.listSessions(userId);
+  async listSessions(
+    @CurrentUser() userId: string,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const parsed = limit ? Number.parseInt(limit, 10) : undefined;
+    return this.climbing.listSessions(
+      userId,
+      cursor || undefined,
+      Number.isFinite(parsed) ? parsed : undefined,
+    );
   }
 
   /** Full detail of a single session. */

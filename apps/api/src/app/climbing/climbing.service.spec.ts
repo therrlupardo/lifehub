@@ -97,3 +97,104 @@ describe('ClimbingService.createSession', () => {
     expect(create.mock.calls[0][0].data.format).toBe(SessionFormat.COMPETITION);
   });
 });
+
+describe('ClimbingService.listSessions', () => {
+  const buildService = (
+    rows: unknown[],
+    grades: unknown[] = [],
+  ): { service: ClimbingService; findMany: jest.Mock } => {
+    const findMany = jest.fn().mockResolvedValue(rows);
+    const prisma = {
+      climbingSession: { findMany },
+      grade: { findMany: jest.fn().mockResolvedValue(grades) },
+    } as unknown as PrismaService;
+    return { service: new ClimbingService(prisma), findMany };
+  };
+
+  const histogramRow = (over: Record<string, unknown> = {}) => ({
+    id: 's1',
+    date: new Date('2026-07-22T18:30:00+02:00'),
+    discipline: 'BOULDER',
+    format: SessionFormat.HISTOGRAM,
+    scaleId: 'scaleA',
+    scale: { name: 'Font' },
+    durationMin: 90,
+    kcal: 500,
+    notes: 'nice',
+    entries: [
+      { gradeId: 'g2', count: 6 },
+      { gradeId: 'g1', count: 4 },
+      { gradeId: null, count: 1 },
+    ],
+    competitionEntries: [],
+    ...over,
+  });
+
+  const grades = [
+    { id: 'g1', rank: 1, label: '4', scaleId: 'scaleA' },
+    { id: 'g2', rank: 2, label: '5', scaleId: 'scaleA' },
+  ];
+
+  it('enriches a session with total ascents, ordered histogram and scale name', async () => {
+    const { service } = buildService([histogramRow()], grades);
+
+    const page = await service.listSessions('u1');
+
+    expect(page.nextCursor).toBeNull();
+    const item = page.items[0];
+    expect(item.scaleName).toBe('Font');
+    expect(item.totalAscents).toBe(11); // 6 + 4 + 1
+    // Ordered by rank, "Specjalne" (NULL grade) last.
+    expect(item.histogram).toEqual([
+      { label: '4', count: 4, special: false },
+      { label: '5', count: 6, special: false },
+      { label: 'Specjalne', count: 1, special: true },
+    ]);
+    expect(item.notes).toBe('nice');
+  });
+
+  it('counts competition tops as ascents and yields no histogram', async () => {
+    const compRow = histogramRow({
+      id: 'c1',
+      format: SessionFormat.COMPETITION,
+      scaleId: null,
+      scale: null,
+      entries: [],
+      competitionEntries: [{ top: true }, { top: false }, { top: true }],
+    });
+    const { service } = buildService([compRow]);
+
+    const { items } = await service.listSessions('u1');
+
+    expect(items[0].scaleName).toBeNull();
+    expect(items[0].histogram).toEqual([]);
+    expect(items[0].totalAscents).toBe(2); // two tops
+  });
+
+  it('sets nextCursor to the last id when another page exists', async () => {
+    // limit 1 → fetches 2 (take+1); more rows means a next page.
+    const rows = [
+      histogramRow({ id: 'a' }),
+      histogramRow({ id: 'b' }),
+    ];
+    const { service, findMany } = buildService(rows, grades);
+
+    const page = await service.listSessions('u1', undefined, 1);
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: 2, orderBy: [{ date: 'desc' }, { id: 'desc' }] }),
+    );
+    expect(page.items).toHaveLength(1);
+    expect(page.nextCursor).toBe('a');
+  });
+
+  it('applies the cursor with skip:1 on subsequent pages', async () => {
+    const { service, findMany } = buildService([histogramRow()], grades);
+
+    await service.listSessions('u1', 'cur1', 20);
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ cursor: { id: 'cur1' }, skip: 1 }),
+    );
+  });
+});

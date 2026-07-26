@@ -15,7 +15,11 @@
         [routerLinkActiveOptions]="{ exact: item.exact }"
         [attr.data-testid]="'nav-' + item.link"
       >
-        <i class="lh-shell__icon" [class]="item.icon" aria-hidden="true"></i>
+        @if (item.svgIcon) {
+          <lh-icon class="lh-shell__icon" [name]="item.svgIcon" [size]="20" />
+        } @else {
+          <i class="lh-shell__icon" [class]="item.icon" aria-hidden="true"></i>
+        }
         <span>{{ item.label }}</span>
       </a>
       }
@@ -89,7 +93,11 @@
       routerLinkActive="lh-shell__tab--active"
       [routerLinkActiveOptions]="{ exact: item.exact }"
     >
-      <i class="lh-shell__icon" [class]="item.icon" aria-hidden="true"></i>
+      @if (item.svgIcon) {
+        <lh-icon class="lh-shell__icon" [name]="item.svgIcon" [size]="20" />
+      } @else {
+        <i class="lh-shell__icon" [class]="item.icon" aria-hidden="true"></i>
+      }
       <span>{{ item.label }}</span>
     </a>
     }

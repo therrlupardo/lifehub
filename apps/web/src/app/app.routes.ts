@@ -21,6 +21,12 @@ export const appRoutes: Route[] = [
             (m) => m.SessionEntry,
           ),
       },
+      {
+        // Session history feed with infinite scroll (#44).
+        path: 'climbing/history',
+        loadComponent: () =>
+          import('./climbing/history/history').then((m) => m.History),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

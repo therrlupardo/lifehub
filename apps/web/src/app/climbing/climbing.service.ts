@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -7,6 +7,36 @@ export type Discipline = 'BOULDER' | 'ROPE';
 
 /** Only histogram sessions are entered here; competitions are a separate flow (#19). */
 export type SessionFormat = 'HISTOGRAM';
+
+/** Session format as returned by the history list (both kinds appear there). */
+export type ListedSessionFormat = 'HISTOGRAM' | 'COMPETITION';
+
+/** One bar of a session's compact histogram (#44), ordered by grade rank. */
+export interface HistogramBucket {
+  label: string;
+  count: number;
+  special: boolean; // the NULL-grade "Specjalne" bucket
+}
+
+/** A session as shown in the history list — enriched by the API (#44). */
+export interface SessionListItem {
+  id: string;
+  date: string; // full ISO datetime
+  discipline: Discipline;
+  format: ListedSessionFormat;
+  scaleName: string | null;
+  totalAscents: number;
+  histogram: HistogramBucket[];
+  durationMin: number | null;
+  kcal: number | null;
+  notes: string | null;
+}
+
+/** One page of session history with an opaque cursor for infinite scroll. */
+export interface SessionPage {
+  items: SessionListItem[];
+  nextCursor: string | null;
+}
 
 /** One rung of a grade scale. */
 export interface Grade {
@@ -55,5 +85,16 @@ export class ClimbingService {
   /** Creates a histogram session; resolves to the new session id. */
   createSession(request: CreateSessionRequest): Observable<{ id: string }> {
     return this.http.post<{ id: string }>('/api/climbing/sessions', request);
+  }
+
+  /**
+   * One page of session history, newest first (#44). Pass the previous page's
+   * `nextCursor` to fetch the next page for infinite scroll.
+   */
+  listSessions(cursor?: string | null, limit?: number): Observable<SessionPage> {
+    let params = new HttpParams();
+    if (cursor) params = params.set('cursor', cursor);
+    if (limit) params = params.set('limit', String(limit));
+    return this.http.get<SessionPage>('/api/climbing/sessions', { params });
   }
 }
