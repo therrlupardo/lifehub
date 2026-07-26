@@ -5,10 +5,11 @@
 // the AuroraPreset — only layout (widths, spacing) is set here.
 
 .lh-session {
-  // Fill the viewport exactly (shell chrome subtracted via shared tokens) so the
-  // step tabs and the Wstecz/Dalej footer are ALWAYS visible and only the middle
-  // body scrolls. Tokens are breakpoint-aware, so this one calc fits both.
-  height: calc(
+  // Size to content, but never taller than the viewport (shell chrome subtracted
+  // via shared tokens). Short steps (1 & 3) put the footer right under the fields;
+  // a tall step (2) hits the cap and only its inner body scrolls. Tokens are
+  // breakpoint-aware, so this one calc fits both.
+  max-height: calc(
     100dvh - var(--lh-topbar-h) - var(--lh-body-pt) - var(--lh-body-pb)
   );
   max-width: 30rem;
