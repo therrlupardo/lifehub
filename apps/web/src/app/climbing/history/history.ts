@@ -42,12 +42,18 @@ export class History implements OnDestroy {
   protected readonly done = signal(false);
   /** True until the first page resolves (drives the initial spinner vs empty). */
   protected readonly initial = signal(true);
+  /** Total sessions dated within the current calendar year; null until fetched. */
+  protected readonly thisYear = signal<number | null>(null);
+  protected readonly year = new Date().getFullYear();
 
   private cursor: string | null = null;
   private readonly open = signal<string | null>(null);
 
   constructor() {
     this.loadMore();
+    this.climbing
+      .sessionStats()
+      .subscribe(({ thisYear }) => this.thisYear.set(thisYear));
 
     // The sentinel only exists in the DOM once the `@else` branch of the
     // template renders (i.e. after the first page loads), so it can't be
@@ -134,6 +140,17 @@ export class History implements OnDestroy {
   protected barWidthPct(s: SessionListItem, count: number): number {
     const max = Math.max(1, ...s.histogram.map((b) => b.count));
     return Math.round(4 + (count / max) * 96);
+  }
+
+  /** Polish plural of "trening" for the header count (1 / 2-4 / 5+, with the teens exception). */
+  protected trainingWord(n: number): string {
+    if (n === 1) return 'trening';
+    const lastDigit = n % 10;
+    const lastTwo = n % 100;
+    if (lastDigit >= 2 && lastDigit <= 4 && !(lastTwo >= 12 && lastTwo <= 14)) {
+      return 'treningi';
+    }
+    return 'treningów';
   }
 
   protected fmtDate(iso: string): string {

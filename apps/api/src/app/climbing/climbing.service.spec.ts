@@ -98,6 +98,27 @@ describe('ClimbingService.createSession', () => {
   });
 });
 
+describe('ClimbingService.sessionStats', () => {
+  it('counts sessions dated within the current calendar year', async () => {
+    const count = jest.fn().mockResolvedValue(7);
+    const prisma = {
+      climbingSession: { count },
+    } as unknown as PrismaService;
+    const service = new ClimbingService(prisma);
+
+    const result = await service.sessionStats('u1');
+
+    expect(result).toEqual({ thisYear: 7 });
+    const year = new Date().getFullYear();
+    expect(count).toHaveBeenCalledWith({
+      where: {
+        userId: 'u1',
+        date: { gte: new Date(year, 0, 1), lt: new Date(year + 1, 0, 1) },
+      },
+    });
+  });
+});
+
 describe('ClimbingService.listSessions', () => {
   const buildService = (
     rows: unknown[],

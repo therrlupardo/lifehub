@@ -186,6 +186,9 @@
   }
 
   &__g {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-weight: 600;
     color: var(--p-primary-color);
 
