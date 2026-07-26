@@ -1,12 +1,12 @@
 import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { AuthService } from '../auth/auth.service';
 import { StackCheck } from '../stack-check/stack-check';
 
 @Component({
   selector: 'lh-home',
-  imports: [ButtonModule, StackCheck],
+  imports: [ButtonModule, RouterLink, StackCheck],
   templateUrl: './home.html',
 })
 export class Home {
