@@ -3,7 +3,9 @@
     <div>
       <h1 class="lh-history__title">Historia wspinania</h1>
       @if (!initial()) {
-        <p class="lh-history__sub">{{ items().length }} sesji · najnowsze u góry</p>
+      <p class="lh-history__sub">
+        {{ items().length }} sesji · najnowsze u góry
+      </p>
       }
     </div>
     <a class="lh-history__add" routerLink="/climbing/new">
@@ -12,96 +14,101 @@
   </header>
 
   @if (initial() && loading()) {
-    <p class="lh-history__state" data-testid="history-loading">Ładowanie…</p>
+  <p class="lh-history__state" data-testid="history-loading">Ładowanie…</p>
   } @else if (!items().length && error()) {
-    <div class="lh-history__state" data-testid="history-error">
-      <p>Nie udało się wczytać historii.</p>
-      <button class="lh-history__retry" (click)="retry()">Spróbuj ponownie</button>
-    </div>
+  <div class="lh-history__state" data-testid="history-error">
+    <p>Nie udało się wczytać historii.</p>
+    <button class="lh-history__retry" (click)="retry()">
+      Spróbuj ponownie
+    </button>
+  </div>
   } @else if (!items().length) {
-    <div class="lh-history__state" data-testid="history-empty">
-      <p>Brak sesji. Dodaj pierwszą, a pojawi się tutaj.</p>
-      <a class="lh-history__add" routerLink="/climbing/new">
-        <lh-icon name="ui/plus" [size]="18" /> Dodaj sesję
-      </a>
-    </div>
+  <div class="lh-history__state" data-testid="history-empty">
+    <p>Brak sesji. Dodaj pierwszą, a pojawi się tutaj.</p>
+    <a class="lh-history__add" routerLink="/climbing/new">
+      <lh-icon name="ui/plus" [size]="18" /> Dodaj sesję
+    </a>
+  </div>
   } @else {
-    <ol class="lh-history__feed">
-      @for (s of items(); track s.id) {
-        <li class="lh-history__card" [class.lh-history__card--open]="isOpen(s.id)">
-          <button class="lh-history__row" (click)="toggle(s.id)">
-            <span class="lh-history__disc">
-              <lh-icon [name]="discIcon(s)" [size]="26" />
-            </span>
-            <span class="lh-history__meta">
-              <b class="lh-history__date">{{ fmtDate(s.date) }}</b>
-              <span class="lh-history__tags">
-                {{ disciplineLabel(s) }} · {{ scaleLabel(s) }}
-                @if (s.format === 'COMPETITION') { · <em>zawody</em> }
-              </span>
-            </span>
-            <span class="lh-history__stat">
-              <b>{{ s.totalAscents }}</b><small>przejść</small>
-            </span>
-          </button>
+  <ol class="lh-history__feed">
+    @for (s of items(); track s.id) {
+    <li class="lh-history__card" [class.lh-history__card--open]="isOpen(s.id)">
+      <button class="lh-history__row" (click)="toggle(s.id)">
+        <span class="lh-history__disc">
+          <lh-icon [name]="discIcon(s)" [size]="26" />
+        </span>
+        <span class="lh-history__meta">
+          <b class="lh-history__date">{{ fmtDate(s.date) }}</b>
+          <span class="lh-history__tags">
+            {{ disciplineLabel(s) }} · {{ scaleLabel(s) }} @if (s.format ===
+            'COMPETITION') { · <em>zawody</em> }
+          </span>
+        </span>
+        <span class="lh-history__stat">
+          <b>{{ s.totalAscents }}</b><small>przejść</small>
+        </span>
+      </button>
 
-          @if (s.histogram.length) {
-            <div class="lh-history__bars" aria-hidden="true">
-              @for (b of s.histogram; track b.label) {
-                <span
-                  class="lh-history__bar"
-                  [class.lh-history__bar--special]="b.special"
-                  [style.height.px]="barHeight(s, b.count)"
-                  [title]="b.label + ': ' + b.count"
-                ></span>
-              }
-            </div>
-          }
-
-          @if (isOpen(s.id)) {
-            <div class="lh-history__detail">
-              @if (s.histogram.length) {
-                <table class="lh-history__table">
-                  <tbody>
-                    @for (b of s.histogram; track b.label) {
-                      <tr>
-                        <td class="lh-history__g" [class.lh-history__g--special]="b.special">
-                          {{ b.label }}
-                        </td>
-                        <td class="lh-history__c">{{ b.count }}×</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              }
-              <dl class="lh-history__facts">
-                <div>
-                  <dt>Czas</dt>
-                  <dd>{{ s.durationMin ? s.durationMin + ' min' : '—' }}</dd>
-                </div>
-                <div>
-                  <dt>Kalorie</dt>
-                  <dd>{{ s.kcal ? s.kcal + ' kcal' : 'brak pomiaru' }}</dd>
-                </div>
-              </dl>
-              @if (s.notes) {
-                <p class="lh-history__notes">{{ s.notes }}</p>
-              }
-            </div>
-          }
-        </li>
+      @if (s.histogram.length) {
+      <div class="lh-history__bars" aria-hidden="true">
+        @for (b of s.histogram; track b.label) {
+        <span
+          class="lh-history__bar"
+          [class.lh-history__bar--special]="b.special"
+          [style.height.px]="barHeight(s, b.count)"
+          [title]="b.label + ': ' + b.count"
+        ></span>
+        }
+      </div>
+      } @if (isOpen(s.id)) {
+      <div class="lh-history__detail">
+        @if (s.histogram.length) {
+        <table class="lh-history__table">
+          <tbody>
+            @for (b of s.histogram; track b.label) {
+            <tr>
+              <td
+                class="lh-history__g"
+                [class.lh-history__g--special]="b.special"
+              >
+                {{ b.label }}
+              </td>
+              <td class="lh-history__c">{{ b.count }}×</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+        }
+        <dl class="lh-history__facts">
+          <div>
+            <dt>Czas</dt>
+            <dd>{{ s.durationMin ? s.durationMin + ' min' : '—' }}</dd>
+          </div>
+          <div>
+            <dt>Kalorie</dt>
+            <dd>{{ s.kcal ? s.kcal + ' kcal' : 'brak pomiaru' }}</dd>
+          </div>
+        </dl>
+        @if (s.notes) {
+        <p class="lh-history__notes">{{ s.notes }}</p>
+        }
+      </div>
       }
-    </ol>
+    </li>
+    }
+  </ol>
 
-    <!-- infinite-scroll sentinel + status -->
-    <div #sentinel class="lh-history__sentinel" data-testid="history-sentinel">
-      @if (loading()) {
-        <span>Ładowanie…</span>
-      } @else if (error()) {
-        <button class="lh-history__retry" (click)="retry()">Nie udało się — ponów</button>
-      } @else if (done()) {
-        <span class="lh-history__end">To wszystkie sesje.</span>
-      }
-    </div>
+  <!-- infinite-scroll sentinel + status -->
+  <div #sentinel class="lh-history__sentinel" data-testid="history-sentinel">
+    @if (loading()) {
+    <span>Ładowanie…</span>
+    } @else if (error()) {
+    <button class="lh-history__retry" (click)="retry()">
+      Nie udało się — ponów
+    </button>
+    } @else if (done()) {
+    <span class="lh-history__end">To wszystkie sesje.</span>
+    }
+  </div>
   }
 </div>

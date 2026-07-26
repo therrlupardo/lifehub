@@ -72,7 +72,11 @@
     border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
     border-radius: 14px;
     overflow: hidden;
-    background: color-mix(in srgb, var(--p-content-background) 92%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--p-content-background) 92%,
+      transparent
+    );
 
     &--open {
       border-color: var(--p-primary-color);

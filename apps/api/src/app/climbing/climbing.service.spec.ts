@@ -173,16 +173,16 @@ describe('ClimbingService.listSessions', () => {
 
   it('sets nextCursor to the last id when another page exists', async () => {
     // limit 1 → fetches 2 (take+1); more rows means a next page.
-    const rows = [
-      histogramRow({ id: 'a' }),
-      histogramRow({ id: 'b' }),
-    ];
+    const rows = [histogramRow({ id: 'a' }), histogramRow({ id: 'b' })];
     const { service, findMany } = buildService(rows, grades);
 
     const page = await service.listSessions('u1', undefined, 1);
 
     expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ take: 2, orderBy: [{ date: 'desc' }, { id: 'desc' }] }),
+      expect.objectContaining({
+        take: 2,
+        orderBy: [{ date: 'desc' }, { id: 'desc' }],
+      }),
     );
     expect(page.items).toHaveLength(1);
     expect(page.nextCursor).toBe('a');

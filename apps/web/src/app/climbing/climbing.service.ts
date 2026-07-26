@@ -91,7 +91,10 @@ export class ClimbingService {
    * One page of session history, newest first (#44). Pass the previous page's
    * `nextCursor` to fetch the next page for infinite scroll.
    */
-  listSessions(cursor?: string | null, limit?: number): Observable<SessionPage> {
+  listSessions(
+    cursor?: string | null,
+    limit?: number,
+  ): Observable<SessionPage> {
     let params = new HttpParams();
     if (cursor) params = params.set('cursor', cursor);
     if (limit) params = params.set('limit', String(limit));
