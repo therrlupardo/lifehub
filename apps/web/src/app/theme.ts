@@ -62,22 +62,25 @@ export const AuroraPreset = definePreset(Aura, {
           900: '#12131c',
           950: '#08090f',
         },
+        // Panels and overlays are OPAQUE in dark: translucency let scrolled
+        // content / the aurora glow bleed through (dropdowns, sticky footer),
+        // which read as visual noise. The glow still frames them via the page bg.
         content: {
-          background: 'rgba(20,22,32,0.72)',
+          background: '#14161f',
           borderColor: 'color-mix(in srgb, {primary.400}, transparent 82%)',
           color: '{text.color}',
         },
         overlay: {
           select: {
-            background: 'rgba(16,18,26,0.94)',
+            background: '#111420',
             borderColor: 'color-mix(in srgb, {primary.400}, transparent 78%)',
           },
           popover: {
-            background: 'rgba(16,18,26,0.94)',
+            background: '#111420',
             borderColor: 'color-mix(in srgb, {primary.400}, transparent 78%)',
           },
           modal: {
-            background: 'rgba(12,13,20,0.96)',
+            background: '#0e0f18',
             borderColor: 'color-mix(in srgb, {primary.400}, transparent 80%)',
           },
         },

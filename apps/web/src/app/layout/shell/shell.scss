@@ -1,14 +1,14 @@
 @use '../../../styles/mixins' as *;
 
 .lh-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: 248px 1fr;
 
   &__side {
     position: sticky;
     top: 0;
-    height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -111,7 +111,9 @@
   }
 
   &__body {
-    padding: 1.5rem 1.75rem 2rem;
+    // Padding via shared tokens (breakpoint-aware) so a full-height page can
+    // subtract the exact same values to fit the viewport.
+    padding: var(--lh-body-pt) var(--lh-body-px) var(--lh-body-pb);
     max-width: 1180px;
   }
 
@@ -132,17 +134,15 @@
       position: sticky;
       top: 0;
       z-index: 5;
+      // Fixed height (matches --lh-topbar-h) so full-height pages can subtract it.
+      height: var(--lh-topbar-h);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0.75rem 1rem;
+      padding: 0 1rem;
       background: var(--lh-chrome-bg);
       border-bottom: var(--lh-chrome-border);
       backdrop-filter: var(--lh-blur);
-    }
-
-    &__body {
-      padding: 1.125rem 1rem 5.5rem;
     }
 
     &__tabbar {
@@ -151,9 +151,12 @@
       right: 0;
       bottom: 0;
       z-index: 40;
+      // Fixed height (matches --lh-tabbar-h) incl. the safe-area inset.
+      height: var(--lh-tabbar-h);
       display: flex;
       justify-content: space-around;
-      padding: 0.5rem 0.375rem calc(0.625rem + env(safe-area-inset-bottom));
+      align-items: center;
+      padding: 0 0.375rem env(safe-area-inset-bottom);
       background: var(--lh-chrome-bg);
       border-top: var(--lh-chrome-border);
       backdrop-filter: var(--lh-blur);
