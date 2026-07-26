@@ -130,12 +130,15 @@ describe('ClimbingService.listSessions', () => {
     ...over,
   });
 
+  // Full ladder for scaleA includes a rung ('6') with no ascents at all, to
+  // verify the histogram still reports it with count 0.
   const grades = [
     { id: 'g1', rank: 1, label: '4', scaleId: 'scaleA' },
     { id: 'g2', rank: 2, label: '5', scaleId: 'scaleA' },
+    { id: 'g3', rank: 3, label: '6', scaleId: 'scaleA' },
   ];
 
-  it('enriches a session with total ascents, ordered histogram and scale name', async () => {
+  it('enriches a session with total ascents, full-ladder histogram and scale name', async () => {
     const { service } = buildService([histogramRow()], grades);
 
     const page = await service.listSessions('u1');
@@ -144,13 +147,33 @@ describe('ClimbingService.listSessions', () => {
     const item = page.items[0];
     expect(item.scaleName).toBe('Font');
     expect(item.totalAscents).toBe(11); // 6 + 4 + 1
-    // Ordered by rank, "Specjalne" (NULL grade) last.
+    // Ordered by rank, every rung present (0 for unused), "Specjalne" (NULL
+    // grade) last, only because it has ascents.
     expect(item.histogram).toEqual([
       { label: '4', count: 4, special: false },
       { label: '5', count: 6, special: false },
+      { label: '6', count: 0, special: false },
       { label: 'Specjalne', count: 1, special: true },
     ]);
     expect(item.notes).toBe('nice');
+  });
+
+  it('omits the "Specjalne" bucket when it has no ascents', async () => {
+    const row = histogramRow({
+      entries: [
+        { gradeId: 'g2', count: 6 },
+        { gradeId: 'g1', count: 4 },
+      ],
+    });
+    const { service } = buildService([row], grades);
+
+    const { items } = await service.listSessions('u1');
+
+    expect(items[0].histogram).toEqual([
+      { label: '4', count: 4, special: false },
+      { label: '5', count: 6, special: false },
+      { label: '6', count: 0, special: false },
+    ]);
   });
 
   it('counts competition tops as ascents and yields no histogram', async () => {

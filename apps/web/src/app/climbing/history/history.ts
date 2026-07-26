@@ -1,6 +1,6 @@
 import {
-  AfterViewInit,
   Component,
+  effect,
   OnDestroy,
   signal,
   viewChild,
@@ -28,7 +28,7 @@ const PAGE_SIZE = 20;
   styleUrl: './history.scss',
   encapsulation: ViewEncapsulation.None,
 })
-export class History implements AfterViewInit, OnDestroy {
+export class History implements OnDestroy {
   private readonly climbing = inject(ClimbingService);
 
   /** Sentinel at the end of the feed; visible → load the next page. */
@@ -48,15 +48,23 @@ export class History implements AfterViewInit, OnDestroy {
 
   constructor() {
     this.loadMore();
-  }
 
-  ngAfterViewInit(): void {
+    // The sentinel only exists in the DOM once the `@else` branch of the
+    // template renders (i.e. after the first page loads), so it can't be
+    // observed from ngAfterViewInit — that runs while we're still on the
+    // "Ładowanie…" branch and `sentinel()` is undefined. Reacting to the
+    // viewChild signal instead means we (re-)attach the observer whenever
+    // the sentinel appears, including across subsequent pages.
     if (typeof IntersectionObserver === 'undefined') return;
-    this.observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) this.loadMore();
+    effect(() => {
+      const el = this.sentinel()?.nativeElement;
+      this.observer?.disconnect();
+      if (!el) return;
+      this.observer = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) this.loadMore();
+      });
+      this.observer.observe(el);
     });
-    const el = this.sentinel()?.nativeElement;
-    if (el) this.observer.observe(el);
   }
 
   ngOnDestroy(): void {
@@ -68,6 +76,9 @@ export class History implements AfterViewInit, OnDestroy {
     if (this.loading() || this.done()) return;
     this.loading.set(true);
     this.error.set(false);
+    console.info(
+      `[history] fetching sessions cursor=${this.cursor ?? 'start'}`,
+    );
     this.climbing.listSessions(this.cursor, PAGE_SIZE).subscribe({
       next: (page) => {
         this.items.update((cur) => [...cur, ...page.items]);
@@ -75,6 +86,7 @@ export class History implements AfterViewInit, OnDestroy {
         this.done.set(page.nextCursor === null);
         this.loading.set(false);
         this.initial.set(false);
+        console.info(`[history] fetched ${page.items.length}`);
       },
       error: () => {
         this.error.set(true);
@@ -116,6 +128,12 @@ export class History implements AfterViewInit, OnDestroy {
   protected barHeight(s: SessionListItem, count: number): number {
     const max = Math.max(1, ...s.histogram.map((b) => b.count));
     return Math.round(3 + (count / max) * 31);
+  }
+
+  /** Horizontal bar width 4–100% scaled to the session's own max bucket. */
+  protected barWidthPct(s: SessionListItem, count: number): number {
+    const max = Math.max(1, ...s.histogram.map((b) => b.count));
+    return Math.round(4 + (count / max) * 96);
   }
 
   protected fmtDate(iso: string): string {
