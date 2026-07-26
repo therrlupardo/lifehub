@@ -1,0 +1,32 @@
+@use '../../../styles/mixins' as *;
+
+// ViewEncapsulation.None: every selector is scoped by the `lh-goals` BEM prefix.
+// The panel is the top row of the Kokpit dashboard, so it spans the shell body
+// and only sets layout — surfaces/text follow the AuroraPreset theme.
+
+.lh-goals {
+  display: block;
+
+  &__title {
+    margin: 0 0 0.75rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  &__note {
+    @include caption;
+
+    margin: 0;
+    text-transform: none;
+
+    &--error {
+      color: var(--lh-danger);
+    }
+  }
+}

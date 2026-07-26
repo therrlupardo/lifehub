@@ -1,0 +1,21 @@
+<section class="lh-goals" data-testid="goals-panel">
+  <h2 class="lh-goals__title">Cele roczne</h2>
+
+  @if (goals.isLoading()) {
+  <p class="lh-goals__note" data-testid="goals-loading">Ładowanie celów…</p>
+  } @else if (goals.error()) {
+  <p class="lh-goals__note lh-goals__note--error" data-testid="goals-error">
+    Nie udało się wczytać celów.
+  </p>
+  } @else if (goals.value().length === 0) {
+  <p class="lh-goals__note" data-testid="goals-empty">
+    Brak celów na ten rok. Dodaj pierwszy, aby zobaczyć postęp.
+  </p>
+  } @else {
+  <div class="lh-goals__grid">
+    @for (goal of goals.value(); track goal.id) {
+    <lh-goal-tile [goal]="goal" />
+    }
+  </div>
+  }
+</section>
