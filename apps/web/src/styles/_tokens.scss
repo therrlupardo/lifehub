@@ -1,0 +1,86 @@
+// Custom props for the "aurora" skin that the PrimeNG theme can't reach.
+// Surfaces, text, borders and the accent come from the theme (`--p-*` vars set
+// by the AuroraPreset); this file only keeps the genuinely non-theme bits:
+// the page background, the fixed aurora glow, glass chrome for the shell, and a
+// few values derived from `--p-*` (track, bar fill, nav tint, focus ring).
+
+:root {
+  // Layout / chrome design tokens.
+  --lh-radius: 14px;
+  --lh-radius-sm: 10px;
+  --lh-blur: blur(10px);
+
+  // Page background (the app surface behind the glow). Not `--p-content-*`,
+  // which is the panel colour — the body is the app canvas.
+  --lh-page-bg: #f6f7fb;
+
+  // Glass chrome for the shell sidebar / bars (translucent panel look).
+  --lh-chrome-bg: rgba(255, 255, 255, 0.7);
+  --lh-chrome-border: 1px solid var(--p-content-border-color);
+  --lh-surface-shadow: 0 6px 24px rgba(90, 80, 180, 0.1);
+
+  // Derived from the theme accent/text so they follow the skin automatically.
+  --lh-track: color-mix(in srgb, var(--p-text-color), transparent 90%);
+  --lh-bar-fill: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--p-primary-color), white 22%),
+    var(--p-primary-color)
+  );
+  --lh-nav-hover: color-mix(in srgb, var(--p-text-color), transparent 94%);
+  --lh-nav-active-bg: color-mix(
+    in srgb,
+    var(--p-primary-color),
+    transparent 86%
+  );
+  --lh-focus-ring: color-mix(in srgb, var(--p-primary-color), transparent 82%);
+
+  // Inline feedback (errors / warnings) — not a theme surface token.
+  --lh-danger: #dc2626;
+
+  // Aurora background glow painted on the fixed backdrop layer (light).
+  --lh-aurora:
+    radial-gradient(
+      40% 40% at 15% 0%,
+      rgba(123, 92, 255, 0.18),
+      transparent 60%
+    ),
+    radial-gradient(
+      38% 38% at 100% 12%,
+      rgba(56, 189, 248, 0.16),
+      transparent 60%
+    ),
+    radial-gradient(
+      45% 45% at 85% 100%,
+      rgba(236, 72, 153, 0.12),
+      transparent 60%
+    );
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --lh-blur: blur(12px);
+    --lh-page-bg: #08090f;
+
+    --lh-chrome-bg: rgba(18, 20, 30, 0.72);
+    --lh-surface-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+
+    --lh-danger: #f87171;
+
+    --lh-aurora:
+      radial-gradient(
+        42% 42% at 12% -2%,
+        rgba(123, 92, 255, 0.28),
+        transparent 60%
+      ),
+      radial-gradient(
+        40% 40% at 100% 8%,
+        rgba(30, 120, 200, 0.22),
+        transparent 60%
+      ),
+      radial-gradient(
+        46% 46% at 88% 102%,
+        rgba(200, 50, 120, 0.18),
+        transparent 60%
+      );
+  }
+}

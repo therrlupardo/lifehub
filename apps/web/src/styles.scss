@@ -1,0 +1,61 @@
+// Global styles — PrimeNG (Aura retinted violet in theme.ts) + the aurora skin.
+@use 'styles/tokens';
+@import 'primeicons/primeicons.css';
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  background: var(--lh-page-bg);
+  color: var(--p-text-color);
+}
+
+// Fixed aurora glow layer behind everything (pointer-transparent).
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--lh-aurora);
+}
+
+// ── Genuinely global utilities (shared across unrelated screens) ──────────
+.lh-card-narrow {
+  max-width: 24rem;
+  margin: 4rem auto 0;
+}
+
+.lh-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lh-w-full {
+  width: 100%;
+}
+
+.lh-muted {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  color: var(--p-text-muted-color);
+}
+
+.lh-error {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--lh-danger);
+}
+
+.lh-strong {
+  font-weight: 500;
+}

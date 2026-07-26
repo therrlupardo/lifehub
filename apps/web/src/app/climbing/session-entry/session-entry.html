@@ -1,23 +1,38 @@
-<p-card header="Nowa sesja wspinaczkowa" styleClass="lh-card-narrow lh-session">
-  <ol class="lh-steps" aria-hidden="true">
-    <li [class.lh-steps__item--active]="step() === 1">Sesja</li>
-    <li [class.lh-steps__item--active]="step() === 2">Drogi</li>
-    <li [class.lh-steps__item--active]="step() === 3">Podsumowanie</li>
+<section class="lh-session">
+  <ol class="lh-session__steps" aria-hidden="true">
+    <li
+      class="lh-session__step"
+      [class.lh-session__step--active]="step() === 1"
+    >
+      Sesja
+    </li>
+    <li
+      class="lh-session__step"
+      [class.lh-session__step--active]="step() === 2"
+    >
+      Drogi
+    </li>
+    <li
+      class="lh-session__step"
+      [class.lh-session__step--active]="step() === 3"
+    >
+      Podsumowanie
+    </li>
   </ol>
 
   <!-- Step 1 — when / discipline / scale -->
   @if (step() === 1) {
-  <div class="lh-stack" data-testid="step-1">
+  <div class="lh-session__panel" data-testid="step-1">
     <div class="lh-field">
       <span class="lh-field__label">Kiedy</span>
       <p-datepicker
-        [ngModel]="date()"
-        (ngModelChange)="date.set($event)"
+        [formField]="$any(sessionForm.date)"
+        dataType="date"
         [maxDate]="maxDate"
-        dateFormat="dd.mm.yy"
+        dateFormat="yy-mm-dd"
         [showIcon]="true"
-        styleClass="lh-w-full"
-        inputStyleClass="lh-w-full"
+        [fluid]="true"
+        appendTo="body"
         data-testid="date-input"
       />
     </div>
@@ -26,11 +41,10 @@
       <span class="lh-field__label">Dyscyplina</span>
       <p-selectbutton
         [options]="disciplineOptions"
-        [ngModel]="discipline()"
-        (ngModelChange)="discipline.set($event)"
         optionLabel="label"
         optionValue="value"
         [allowEmpty]="false"
+        [formField]="sessionForm.discipline"
         data-testid="discipline-select"
       />
     </div>
@@ -38,19 +52,19 @@
     <div class="lh-field">
       <span class="lh-field__label">Skala trudności</span>
       <p-select
-        [options]="scales()"
-        [ngModel]="scaleId()"
-        (ngModelChange)="scaleId.set($event)"
+        [options]="scales.value()"
         optionLabel="name"
         optionValue="id"
+        [loading]="scales.isLoading()"
         placeholder="Wybierz skalę"
-        [loading]="loadingScales()"
-        styleClass="lh-w-full"
+        [formField]="$any(sessionForm.scaleId)"
+        [fluid]="true"
+        appendTo="body"
         data-testid="scale-select"
       />
     </div>
 
-    <div class="lh-nav">
+    <div class="lh-session__nav">
       <span></span>
       <p-button
         label="Dalej"
@@ -66,7 +80,7 @@
 
   <!-- Step 2 — per-grade steppers plus the Specjalne bucket -->
   @if (step() === 2) {
-  <div class="lh-stack" data-testid="step-2">
+  <div class="lh-session__panel" data-testid="step-2">
     <p class="lh-muted">Odhacz przejścia per trudność.</p>
 
     @for (grade of selectedScale()?.grades ?? []; track grade.id) {
@@ -82,9 +96,9 @@
           [attr.aria-label]="'Mniej ' + grade.label"
           [attr.data-testid]="'dec-' + grade.rank"
         />
-        <span class="lh-grade__count" [attr.data-testid]="'count-' + grade.rank">{{
-          countOf(grade.id)
-        }}</span>
+        <span class="lh-grade__count" [attr.data-testid]="'count-' + grade.rank"
+          >{{ countOf(grade.id) }}</span
+        >
         <p-button
           icon="pi pi-plus"
           [rounded]="true"
@@ -108,9 +122,9 @@
           aria-label="Mniej Specjalne"
           data-testid="dec-special"
         />
-        <span class="lh-grade__count" data-testid="count-special">{{
-          countOf(specialKey)
-        }}</span>
+        <span class="lh-grade__count" data-testid="count-special"
+          >{{ countOf(specialKey) }}</span
+        >
         <p-button
           icon="pi pi-plus"
           [rounded]="true"
@@ -121,11 +135,11 @@
       </div>
     </div>
 
-    <p class="lh-strong" data-testid="total-ascents">
-      Razem przejść: {{ totalAscents() }}
+    <p class="lh-session__total" data-testid="total-ascents">
+      Razem przejść: <b>{{ totalAscents() }}</b>
     </p>
 
-    <div class="lh-nav">
+    <div class="lh-session__nav">
       <p-button
         label="Wstecz"
         icon="pi pi-arrow-left"
@@ -146,37 +160,34 @@
 
   <!-- Step 3 — metadata + histogram summary -->
   @if (step() === 3) {
-  <div class="lh-stack" data-testid="step-3">
+  <div class="lh-session__panel" data-testid="step-3">
     <div class="lh-field">
       <span class="lh-field__label">Czas (gg:mm:ss)</span>
-      <div class="lh-time">
+      <div class="lh-session__time">
         <p-inputnumber
-          [ngModel]="hours()"
-          (ngModelChange)="hours.set($event)"
+          [formField]="sessionForm.hours"
           [min]="0"
           [max]="23"
           placeholder="gg"
-          inputStyleClass="lh-time__field"
+          inputStyleClass="lh-session__time-field"
           data-testid="duration-hours"
         />
-        <span class="lh-time__sep">:</span>
+        <span class="lh-session__time-sep">:</span>
         <p-inputnumber
-          [ngModel]="minutes()"
-          (ngModelChange)="minutes.set($event)"
+          [formField]="sessionForm.minutes"
           [min]="0"
           [max]="59"
           placeholder="mm"
-          inputStyleClass="lh-time__field"
+          inputStyleClass="lh-session__time-field"
           data-testid="duration-minutes"
         />
-        <span class="lh-time__sep">:</span>
+        <span class="lh-session__time-sep">:</span>
         <p-inputnumber
-          [ngModel]="seconds()"
-          (ngModelChange)="seconds.set($event)"
+          [formField]="sessionForm.seconds"
           [min]="0"
           [max]="59"
           placeholder="ss"
-          inputStyleClass="lh-time__field"
+          inputStyleClass="lh-session__time-field"
           data-testid="duration-seconds"
         />
       </div>
@@ -185,38 +196,37 @@
     <div class="lh-field">
       <span class="lh-field__label">Kalorie</span>
       <p-inputnumber
-        [ngModel]="kcal()"
-        (ngModelChange)="kcal.set($event)"
+        [formField]="sessionForm.kcal"
         [min]="0"
-        suffix=" kcal"
         placeholder="Opcjonalnie"
-        styleClass="lh-w-full"
-        inputStyleClass="lh-w-full"
+        [fluid]="true"
         data-testid="kcal-input"
       />
     </div>
 
-    <div class="lh-field">
+    <label class="lh-field">
       <span class="lh-field__label">Notatka</span>
       <textarea
         pTextarea
-        [ngModel]="notes()"
-        (ngModelChange)="notes.set($event)"
+        class="lh-session__control"
         rows="2"
-        class="lh-w-full"
         placeholder="Opcjonalnie"
+        [formField]="sessionForm.notes"
         data-testid="notes-input"
       ></textarea>
-    </div>
+    </label>
 
-    <div class="lh-summary" data-testid="summary">
-      <span class="lh-field__label">Histogram</span>
-      @if (summary().length > 0) {
-      <ul class="lh-summary__list">
-        @for (row of summary(); track row.label) {
-        <li>
-          <span>{{ row.label }}</span>
-          <span class="lh-strong">{{ row.count }}</span>
+    <div class="lh-session__summary" data-testid="summary">
+      <span class="lh-field__label">Histogram przejść</span>
+      @if (histogram().length > 0) {
+      <ul class="lh-hist">
+        @for (bar of histogram(); track bar.label) {
+        <li class="lh-hist__row">
+          <span class="lh-hist__label">{{ bar.label }}</span>
+          <span class="lh-hist__track">
+            <span class="lh-hist__fill" [style.width.%]="bar.percent"></span>
+          </span>
+          <span class="lh-hist__count">{{ bar.count }}</span>
         </li>
         }
       </ul>
@@ -231,7 +241,7 @@
     </p>
     }
 
-    <div class="lh-nav">
+    <div class="lh-session__nav">
       <p-button
         label="Wstecz"
         icon="pi pi-arrow-left"
@@ -250,4 +260,4 @@
     </div>
   </div>
   }
-</p-card>
+</section>

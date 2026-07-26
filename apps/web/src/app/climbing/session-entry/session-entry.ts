@@ -1,8 +1,15 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { httpResource } from '@angular/common/http';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  ViewEncapsulation,
+} from '@angular/core';
+import { form, FormField, required } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
@@ -22,112 +29,177 @@ const SPECIAL = '__special__';
 const LAST_DISCIPLINE = 'lh.climbing.lastDiscipline';
 const LAST_SCALE = 'lh.climbing.lastScaleId';
 
-/** A histogram row shown in the step-3 summary. */
-interface SummaryRow {
+/** The whole session as one signal-form model. */
+interface SessionModel {
+  date: Date;
+  discipline: Discipline;
+  scaleId: string | null;
+  counts: Record<string, number>;
+  hours: number | null;
+  minutes: number | null;
+  seconds: number | null;
+  kcal: number | null;
+  notes: string;
+}
+
+/**
+ * Returns the picked day carrying a real time-of-day. The datepicker (dataType
+ * "date") yields a Date at local midnight; the session is entered after
+ * training, so a zeroed clock is replaced with "now" — the time is never zeroed
+ * (dates convention). A same-day pick that still holds a time is left untouched.
+ */
+function toEventDate(picked: Date): Date {
+  const zeroed =
+    picked.getHours() === 0 &&
+    picked.getMinutes() === 0 &&
+    picked.getSeconds() === 0 &&
+    picked.getMilliseconds() === 0;
+  if (!zeroed) return picked;
+  const now = new Date();
+  return new Date(
+    picked.getFullYear(),
+    picked.getMonth(),
+    picked.getDate(),
+    now.getHours(),
+    now.getMinutes(),
+    now.getSeconds(),
+  );
+}
+
+/** A rendered histogram bar for the step-3 summary. */
+interface HistogramBar {
   label: string;
   count: number;
+  percent: number;
+}
+
+function initialDiscipline(): Discipline {
+  const last = localStorage.getItem(LAST_DISCIPLINE);
+  return last === 'ROPE' ? 'ROPE' : 'BOULDER';
 }
 
 /**
  * Three-step climbing-session entry (ticket 011): (1) when/discipline/scale,
  * (2) per-grade −/+ steppers plus the "Specjalne" bucket, (3) metadata and a
- * histogram summary. The entry is created AFTER the session — there are no
- * per-ascent timestamps. Only the histogram format lives here; competitions
- * are a separate flow (#19).
+ * histogram summary. The whole session is one Angular signal form bound to
+ * PrimeNG inputs; scales load through an httpResource. The entry is created
+ * AFTER the session — histogram only, no per-ascent timestamps (competitions
+ * are a separate flow, #19).
  */
 @Component({
   selector: 'lh-session-entry',
   imports: [
-    FormsModule,
+    FormField,
     ButtonModule,
-    CardModule,
     DatePickerModule,
-    InputNumberModule,
     SelectModule,
     SelectButtonModule,
+    InputNumberModule,
     TextareaModule,
   ],
   templateUrl: './session-entry.html',
   styleUrl: './session-entry.scss',
+  // None so BEM class names (all `lh-*`-prefixed) can reach the inner elements
+  // of PrimeNG inputs (e.g. the time-field width) without `::ng-deep`.
+  encapsulation: ViewEncapsulation.None,
 })
-export class SessionEntry implements OnInit {
+export class SessionEntry {
   private readonly climbing = inject(ClimbingService);
   private readonly router = inject(Router);
 
   protected readonly step = signal<1 | 2 | 3>(1);
-  protected readonly scales = signal<GradeScale[]>([]);
-  protected readonly loadingScales = signal(true);
 
-  // Step 1 — when / discipline / scale.
-  protected readonly date = signal<Date>(new Date());
+  /** Grade scales, loaded reactively (GET fires inside an effect). */
+  protected readonly scales = httpResource<GradeScale[]>(
+    () => '/api/climbing/scales',
+    { defaultValue: [] },
+  );
+
+  protected readonly model = signal<SessionModel>({
+    date: new Date(),
+    discipline: initialDiscipline(),
+    scaleId: null,
+    counts: {},
+    hours: null,
+    minutes: null,
+    seconds: null,
+    kcal: null,
+    notes: '',
+  });
+
+  /** Signal form over the model; a real form, not scattered signals. */
+  protected readonly sessionForm = form(this.model, (path) => {
+    required(path.scaleId, { message: 'Wybierz skalę' });
+  });
+
+  /** Today's local midnight — the datepicker must never allow the future. */
   protected readonly maxDate = new Date();
-  protected readonly discipline = signal<Discipline>('BOULDER');
   protected readonly disciplineOptions = [
     { label: 'Boulder', value: 'BOULDER' as Discipline },
     { label: 'Lina', value: 'ROPE' as Discipline },
   ];
-  protected readonly scaleId = signal<string | null>(null);
-
-  // Step 2 — counts keyed by gradeId, plus the SPECIAL bucket.
-  protected readonly counts = signal<Record<string, number>>({});
-
-  // Step 3 — metadata.
-  protected readonly hours = signal<number | null>(null);
-  protected readonly minutes = signal<number | null>(null);
-  protected readonly seconds = signal<number | null>(null);
-  protected readonly kcal = signal<number | null>(null);
-  protected readonly notes = signal<string>('');
+  protected readonly specialKey = SPECIAL;
 
   protected readonly submitting = signal(false);
   protected readonly error = signal(false);
 
   protected readonly selectedScale = computed(() =>
-    this.scales().find((s) => s.id === this.scaleId()),
+    this.scales.value().find((s) => s.id === this.model().scaleId),
   );
 
-  /** Total ascents across every rung and the Specjalne bucket. */
   protected readonly totalAscents = computed(() =>
-    Object.values(this.counts()).reduce((sum, n) => sum + n, 0),
+    Object.values(this.model().counts).reduce((sum, n) => sum + n, 0),
   );
 
-  /** Non-zero rows (rungs then Specjalne) for the step-3 histogram summary. */
-  protected readonly summary = computed<SummaryRow[]>(() => {
-    const counts = this.counts();
-    const rows: SummaryRow[] = [];
+  /** Non-zero rows (rungs then Specjalne) scaled to the busiest bucket. */
+  protected readonly histogram = computed<HistogramBar[]>(() => {
+    const counts = this.model().counts;
+    const rows: Omit<HistogramBar, 'percent'>[] = [];
     for (const grade of this.selectedScale()?.grades ?? []) {
       const count = counts[grade.id] ?? 0;
       if (count > 0) rows.push({ label: grade.label, count });
     }
     const special = counts[SPECIAL] ?? 0;
     if (special > 0) rows.push({ label: 'Specjalne', count: special });
-    return rows;
+
+    const max = Math.max(1, ...rows.map((r) => r.count));
+    return rows.map((r) => ({
+      ...r,
+      percent: Math.round((r.count / max) * 100),
+    }));
   });
 
-  protected readonly specialKey = SPECIAL;
-
-  ngOnInit(): void {
-    this.restoreLastDiscipline();
-    this.climbing.listScales().subscribe((scales) => {
-      this.scales.set(scales);
-      this.loadingScales.set(false);
-      this.restoreOrDefaultScale(scales);
+  constructor() {
+    // Seed the scale once the list arrives: last-used, else the first scale.
+    effect(() => {
+      const list = this.scales.value();
+      if (list.length === 0 || this.model().scaleId !== null) return;
+      const last = localStorage.getItem(LAST_SCALE);
+      const chosen = list.find((s) => s.id === last)?.id ?? list[0].id;
+      this.model.update((m) => ({ ...m, scaleId: chosen }));
     });
   }
 
   protected countOf(key: string): number {
-    return this.counts()[key] ?? 0;
+    return this.model().counts[key] ?? 0;
   }
 
   protected increment(key: string): void {
-    this.counts.update((c) => ({ ...c, [key]: (c[key] ?? 0) + 1 }));
+    this.model.update((m) => ({
+      ...m,
+      counts: { ...m.counts, [key]: (m.counts[key] ?? 0) + 1 },
+    }));
   }
 
   protected decrement(key: string): void {
-    this.counts.update((c) => ({ ...c, [key]: Math.max(0, (c[key] ?? 0) - 1) }));
+    this.model.update((m) => ({
+      ...m,
+      counts: { ...m.counts, [key]: Math.max(0, (m.counts[key] ?? 0) - 1) },
+    }));
   }
 
   protected canLeaveStep1(): boolean {
-    return this.scaleId() !== null;
+    return this.model().scaleId !== null;
   }
 
   protected next(): void {
@@ -141,70 +213,63 @@ export class SessionEntry implements OnInit {
 
   protected submit(): void {
     if (this.submitting()) return;
-    const scaleId = this.scaleId();
-    if (!scaleId) return;
+    const model = this.model();
+    if (model.scaleId === null || this.totalAscents() === 0) return;
 
     this.submitting.set(true);
     this.error.set(false);
-    this.climbing.createSession(this.buildRequest(scaleId)).subscribe({
-      next: () => {
-        this.rememberChoices(scaleId);
-        void this.router.navigateByUrl('/');
-      },
-      error: () => {
-        this.submitting.set(false);
-        this.error.set(true);
-      },
-    });
+    this.climbing
+      .createSession(this.buildRequest(model, model.scaleId))
+      .subscribe({
+        next: () => {
+          this.rememberChoices(model);
+          void this.router.navigateByUrl('/');
+        },
+        error: () => {
+          this.submitting.set(false);
+          this.error.set(true);
+        },
+      });
   }
 
-  private buildRequest(scaleId: string): CreateSessionRequest {
-    const counts = this.counts();
+  private buildRequest(
+    model: SessionModel,
+    scaleId: string,
+  ): CreateSessionRequest {
     const entries: SessionEntryInput[] = [];
     for (const grade of this.selectedScale()?.grades ?? []) {
-      const count = counts[grade.id] ?? 0;
+      const count = model.counts[grade.id] ?? 0;
       if (count > 0) entries.push({ gradeId: grade.id, count });
     }
-    const special = counts[SPECIAL] ?? 0;
+    const special = model.counts[SPECIAL] ?? 0;
     if (special > 0) entries.push({ gradeId: null, count: special });
 
     return {
-      date: this.date().toISOString(),
-      discipline: this.discipline(),
+      date: toEventDate(model.date).toISOString(),
+      discipline: model.discipline,
       format: 'HISTOGRAM',
       scaleId,
-      durationMin: this.durationMin(),
-      kcal: this.kcal() ?? undefined,
-      notes: this.notes().trim() || undefined,
+      durationMin: this.durationMin(model),
+      kcal: model.kcal ?? undefined,
+      notes: model.notes.trim() || undefined,
       entries,
     };
   }
 
   /**
    * HH:MM:SS collapsed to whole minutes — the backend stores `durationMin`
-   * (minutes) so seconds round to the nearest minute. Undefined when blank.
+   * (minutes), so seconds round to the nearest minute. Undefined when blank.
    */
-  private durationMin(): number | undefined {
+  private durationMin(model: SessionModel): number | undefined {
     const total =
-      (this.hours() ?? 0) * 60 +
-      (this.minutes() ?? 0) +
-      (this.seconds() ?? 0) / 60;
+      (model.hours ?? 0) * 60 +
+      (model.minutes ?? 0) +
+      (model.seconds ?? 0) / 60;
     return total > 0 ? Math.round(total) : undefined;
   }
 
-  private restoreLastDiscipline(): void {
-    const last = localStorage.getItem(LAST_DISCIPLINE);
-    if (last === 'BOULDER' || last === 'ROPE') this.discipline.set(last);
-  }
-
-  private restoreOrDefaultScale(scales: GradeScale[]): void {
-    const last = localStorage.getItem(LAST_SCALE);
-    const remembered = scales.find((s) => s.id === last);
-    this.scaleId.set(remembered?.id ?? scales[0]?.id ?? null);
-  }
-
-  private rememberChoices(scaleId: string): void {
-    localStorage.setItem(LAST_DISCIPLINE, this.discipline());
-    localStorage.setItem(LAST_SCALE, scaleId);
+  private rememberChoices(model: SessionModel): void {
+    localStorage.setItem(LAST_DISCIPLINE, model.discipline);
+    if (model.scaleId) localStorage.setItem(LAST_SCALE, model.scaleId);
   }
 }
