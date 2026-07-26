@@ -23,6 +23,17 @@
 
     <div class="lh-shell__side-foot">
       <p-button
+        [icon]="theme.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
+        severity="secondary"
+        [text]="true"
+        size="small"
+        [attr.aria-label]="
+          theme.isDark() ? 'Przełącz na jasny motyw' : 'Przełącz na ciemny motyw'
+        "
+        (click)="theme.toggle()"
+        data-testid="theme-toggle"
+      />
+      <p-button
         label="Wyloguj"
         icon="pi pi-sign-out"
         severity="secondary"
@@ -40,14 +51,29 @@
         <span class="lh-shell__logo" aria-hidden="true">lh</span>
         <b>lifehub</b>
       </div>
-      <p-button
-        label="Wyloguj"
-        icon="pi pi-sign-out"
-        severity="secondary"
-        size="small"
-        (click)="logout()"
-        data-testid="logout-button-top"
-      />
+      <div class="lh-shell__top-actions">
+        <p-button
+          [icon]="theme.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
+          severity="secondary"
+          [text]="true"
+          size="small"
+          [attr.aria-label]="
+            theme.isDark()
+              ? 'Przełącz na jasny motyw'
+              : 'Przełącz na ciemny motyw'
+          "
+          (click)="theme.toggle()"
+          data-testid="theme-toggle"
+        />
+        <p-button
+          label="Wyloguj"
+          icon="pi pi-sign-out"
+          severity="secondary"
+          size="small"
+          (click)="logout()"
+          data-testid="logout-button-top"
+        />
+      </div>
     </header>
 
     <main class="lh-shell__body">

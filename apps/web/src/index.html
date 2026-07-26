@@ -10,11 +10,28 @@
     />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <meta name="theme-color" content="#4f46e5" />
+    <meta name="theme-color" content="#059669" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="lifehub" />
+    <script>
+      // Pre-boot theme: apply the saved override (or the OS preference) before
+      // first paint to avoid a flash of the wrong colour scheme (FOUC).
+      (function () {
+        try {
+          var saved = localStorage.getItem('lh.theme');
+          var dark =
+            saved === 'dark' ||
+            (saved !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('lh-dark', dark);
+        } catch (e) {
+          /* localStorage / matchMedia unavailable — fall back to light. */
+        }
+      })();
+    </script>
   </head>
   <body>
     <lh-root></lh-root>
