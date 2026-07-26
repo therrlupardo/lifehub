@@ -1,26 +1,30 @@
-<p-card header="lifehub" styleClass="lh-card-narrow">
-  <p class="lh-muted">Podaj hasło, aby odblokować aplikację.</p>
+<section class="lh-login">
+  <p-card header="lifehub" styleClass="lh-card-narrow lh-login__card">
+    <p class="lh-muted">Podaj hasło, aby odblokować aplikację.</p>
 
-  <form class="lh-stack" (submit)="$event.preventDefault(); submit()">
-    <input
-      type="password"
-      pInputText
-      class="lh-w-full"
-      placeholder="Hasło"
-      autocomplete="current-password"
-      data-testid="password-input"
-      [formField]="loginForm.password"
-    />
+    <form class="lh-stack" (submit)="$event.preventDefault(); submit()">
+      <input
+        type="password"
+        pInputText
+        class="lh-w-full"
+        placeholder="Hasło"
+        autocomplete="current-password"
+        data-testid="password-input"
+        [formField]="loginForm.password"
+      />
 
-    @if (error()) {
-    <p class="lh-error" data-testid="login-error">Nieprawidłowe hasło.</p>
-    }
+      @if (error()) {
+      <p class="lh-error" data-testid="login-error">Nieprawidłowe hasło.</p>
+      }
 
-    <p-button
-      type="submit"
-      label="Zaloguj"
-      [loading]="submitting()"
-      data-testid="login-button"
-    />
-  </form>
-</p-card>
+      <div class="lh-login__actions">
+        <p-button
+          type="submit"
+          label="Zaloguj"
+          [loading]="submitting()"
+          data-testid="login-button"
+        />
+      </div>
+    </form>
+  </p-card>
+</section>

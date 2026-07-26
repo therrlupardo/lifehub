@@ -1,28 +1,26 @@
 import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
 
+// Single swap-point for the app accent. Any @primeuix/themes ramp name works
+// (emerald, indigo, sky, violet, ...). Change this one line to retint the app.
+const PRIMARY_RAMP = 'emerald';
+
+// Build the 50..950 primary map programmatically so the ramp isn't hand-repeated.
+const PRIMARY_SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+const primary = Object.fromEntries(
+  PRIMARY_SHADES.map((shade) => [shade, `{${PRIMARY_RAMP}.${shade}}`]),
+);
+
 /**
  * PrimeNG Aura retinted to the aurora skin (prototype 021). The visual identity
- * is expressed through the theme first: violet primary plus custom surface,
+ * is expressed through the theme first: emerald primary plus custom surface,
  * content, text, form-field and overlay tokens for both colour schemes, so
- * components inherit the skin instead of being hand-restyled. Dark mode follows
- * the system preference (see `darkModeSelector: 'system'` in app.config).
+ * components inherit the skin instead of being hand-restyled. Dark mode is
+ * class-driven (see `darkModeSelector: '.lh-dark'` in app.config).
  */
 export const AuroraPreset = definePreset(Aura, {
   semantic: {
-    primary: {
-      50: '{violet.50}',
-      100: '{violet.100}',
-      200: '{violet.200}',
-      300: '{violet.300}',
-      400: '{violet.400}',
-      500: '{violet.500}',
-      600: '{violet.600}',
-      700: '{violet.700}',
-      800: '{violet.800}',
-      900: '{violet.900}',
-      950: '{violet.950}',
-    },
+    primary,
     colorScheme: {
       light: {
         surface: {
