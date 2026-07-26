@@ -6,6 +6,7 @@ import {
   RouterOutlet,
 } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { ToastModule } from 'primeng/toast';
 import { AuthService } from '../../auth/auth.service';
 import { Icon } from '../../shared/icon/icon';
 import { ThemeService } from '../theme.service';
@@ -26,7 +27,14 @@ interface NavItem {
  */
 @Component({
   selector: 'lh-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, ButtonModule, Icon],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    ButtonModule,
+    ToastModule,
+    Icon,
+  ],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })

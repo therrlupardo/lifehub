@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { form, FormField, required } from '@angular/forms/signals';
 import { Router } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -106,6 +107,7 @@ function initialDiscipline(): Discipline {
 export class SessionEntry {
   private readonly climbing = inject(ClimbingService);
   private readonly router = inject(Router);
+  private readonly messages = inject(MessageService);
 
   protected readonly step = signal<1 | 2 | 3>(1);
 
@@ -242,7 +244,13 @@ export class SessionEntry {
       .subscribe({
         next: () => {
           this.rememberChoices(model);
-          void this.router.navigateByUrl('/');
+          this.messages.add({
+            severity: 'success',
+            summary: 'Zapisano',
+            detail: 'Sesja została dodana',
+            life: 3000,
+          });
+          void this.router.navigateByUrl('/climbing/history');
         },
         error: () => {
           this.submitting.set(false);

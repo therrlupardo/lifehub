@@ -5,7 +5,8 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { GradeScale } from '../climbing.service';
 import { SessionEntry } from './session-entry';
 
@@ -21,6 +22,7 @@ const SCALE: GradeScale = {
 
 describe('SessionEntry', () => {
   let httpMock: HttpTestingController;
+  let messages: MessageService;
 
   beforeEach(async () => {
     localStorage.clear();
@@ -31,9 +33,11 @@ describe('SessionEntry', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         provideNoopAnimations(),
+        MessageService,
       ],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
+    messages = TestBed.inject(MessageService);
   });
 
   afterEach(() => httpMock.verify());
@@ -97,6 +101,10 @@ describe('SessionEntry', () => {
     expect(bars.length).toBe(3);
     expect(bars[0].style.width).toBe('100%'); // grade "4" = 2 is the max
 
+    const addSpy = vi.spyOn(messages, 'add');
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl');
+
     click(fixture, 'save-button');
 
     const req = httpMock.expectOne('/api/climbing/sessions');
@@ -111,6 +119,12 @@ describe('SessionEntry', () => {
       { gradeId: null, count: 1 },
     ]);
     req.flush({ id: 'session-1' });
+
+    // Success toast fires before the redirect to the history screen.
+    expect(addSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'success' }),
+    );
+    expect(navigateSpy).toHaveBeenCalledWith('/climbing/history');
   });
 
   it('decrement never goes below zero', async () => {

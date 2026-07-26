@@ -61,10 +61,10 @@ describe('History (#44)', () => {
     expect(el.textContent).toContain('11');
     // one bar per histogram bucket
     expect(el.querySelectorAll('.lh-history__bar').length).toBe(3);
-    // done sentinel, no more requests
+    // done → sentinel renders empty, no more requests
     expect(
-      el.querySelector('[data-testid="history-sentinel"]')?.textContent,
-    ).toContain('To wszystkie sesje');
+      el.querySelector('[data-testid="history-sentinel"]')?.textContent?.trim(),
+    ).toBe('');
   });
 
   it('shows the empty state when there are no sessions', () => {
