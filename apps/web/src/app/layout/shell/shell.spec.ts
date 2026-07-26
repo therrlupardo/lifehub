@@ -3,6 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { Shell } from './shell';
 
 describe('Shell', () => {
@@ -14,6 +15,7 @@ describe('Shell', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         provideNoopAnimations(),
+        MessageService,
       ],
     }).compileComponents();
   });
