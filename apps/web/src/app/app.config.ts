@@ -23,8 +23,10 @@ export const appConfig: ApplicationConfig = {
       theme: {
         preset: AuroraPreset,
         options: {
-          // Light/dark follows the OS setting (aurora identity, memory note).
-          darkModeSelector: 'system',
+          // Class-driven dark mode: the `.lh-dark` class on <html> is the single
+          // source of truth, toggled by the pre-boot script and ThemeService so a
+          // manual override (persisted) works while still defaulting to the OS.
+          darkModeSelector: '.lh-dark',
         },
       },
       // PrimeNG v22 (PrimeUI) licence key, injected from the root .env at build
