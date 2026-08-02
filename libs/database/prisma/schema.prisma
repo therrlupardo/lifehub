@@ -31,6 +31,8 @@ model User {
   manualEntries    ManualEntry[]
   gradeScales      GradeScale[]
   climbingSessions ClimbingSession[]
+  routines         Routine[]
+  trainingSessions TrainingSession[]
 }
 
 /// Kształt celu — pokrywa sumy/liczniki (CUMULATIVE) i progi (THRESHOLD).
@@ -190,4 +192,80 @@ model CompetitionEntry {
   session ClimbingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([sessionId])
+}
+
+/// Home-training discipline (ticket 003). Goal strategies are parameterised by
+/// it (`training.qualifiedDays {type}`, `training.sessions {type}`).
+enum TrainingType {
+  stretching
+  strength
+  hangboard
+}
+
+/// Pure content — no execution parameters (ticket 003). Global library, not
+/// owned per-user: exercises are shared reference data, only routines/sessions
+/// carry `userId` (ADR 0001).
+model Exercise {
+  id          String   @id @default(uuid())
+  name        String
+  description String
+  media       String[]
+  createdAt   DateTime @default(now())
+
+  routineItems RoutineItem[]
+}
+
+/// Reusable training template: an ordered list of items with one training
+/// type (ticket 003). Owned per-user.
+model Routine {
+  id        String       @id @default(uuid())
+  userId    String
+  name      String
+  type      TrainingType
+  createdAt DateTime     @default(now())
+
+  user     User              @relation(fields: [userId], references: [id])
+  items    RoutineItem[]
+  sessions TrainingSession[]
+
+  @@index([userId])
+}
+
+/// A dose of one exercise inside a routine. `durationS` XOR `reps` — an item
+/// is either timed or rep-based, never both. `loadKg` may be negative
+/// (assisted / de-loaded).
+model RoutineItem {
+  id        String  @id @default(uuid())
+  routineId String
+  exerciseId String
+  order     Int
+  sets      Int
+  durationS Int?
+  reps      Int?
+  restS     Int
+  loadKg    Float?
+
+  routine  Routine  @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id])
+
+  @@index([routineId])
+}
+
+/// A performed routine (ticket 003). Items are referenced by id, not copied —
+/// editing a routine later changes the meaning of old sessions (accepted
+/// cost). The qualified DAY is the calendar date of `startedAt`. Owned
+/// per-user.
+model TrainingSession {
+  id        String   @id @default(uuid())
+  userId    String
+  routineId String
+  startedAt DateTime // full, timezone-aware moment — never zeroed
+  itemsDone String[]
+  notes     String?
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id])
+  routine Routine @relation(fields: [routineId], references: [id])
+
+  @@index([userId, startedAt])
 }
