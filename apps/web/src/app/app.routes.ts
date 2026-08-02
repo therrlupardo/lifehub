@@ -27,6 +27,23 @@ export const appRoutes: Route[] = [
         loadComponent: () =>
           import('./climbing/history/history').then((m) => m.History),
       },
+      {
+        // Home-training module (Etap 2, ticket 003/012): routine list.
+        path: 'training/routines',
+        loadComponent: () =>
+          import('./training/routine-list/routine-list').then(
+            (m) => m.RoutineList,
+          ),
+      },
+      {
+        // Session start for one routine; swaps in the player in place once
+        // the session is created (no `GET /sessions/:id` in the contract).
+        path: 'training/routines/:id',
+        loadComponent: () =>
+          import('./training/session-start/session-start').then(
+            (m) => m.SessionStart,
+          ),
+      },
     ],
   },
   { path: '**', redirectTo: '' },
