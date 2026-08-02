@@ -206,6 +206,21 @@ describe('SessionEntry', () => {
       expect(component.canLeaveStep1()).toBe(true);
     });
 
+    it('blocks leaving step 1 in COMP with a whitespace-only competition name', async () => {
+      const fixture = await renderWithScales();
+      const component = fixture.componentInstance as unknown as {
+        setMode: (m: 'SCALE' | 'COMP') => void;
+        canLeaveStep1: () => boolean;
+        competitionName: { set: (v: string) => void };
+      };
+      component.setMode('COMP');
+      fixture.detectChanges();
+      component.competitionName.set('   ');
+      expect(component.canLeaveStep1()).toBe(false);
+      component.competitionName.set('MP 2026');
+      expect(component.canLeaveStep1()).toBe(true);
+    });
+
     it('entering step 2 in COMP generates levels of length positionCount', async () => {
       const fixture = await renderWithScales();
       const component = fixture.componentInstance as unknown as {

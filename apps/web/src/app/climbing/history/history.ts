@@ -127,7 +127,7 @@ export class History implements OnDestroy {
     return s.discipline === 'BOULDER' ? 'Boulder' : 'Lina';
   }
   protected scaleLabel(s: SessionListItem): string {
-    return s.format === 'COMPETITION' ? '—' : (s.scaleName ?? '—');
+    return s.scaleName ?? '—';
   }
 
   /** Bar height 3–34px scaled to the session's own max bucket. */
