@@ -2,11 +2,16 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
+import {
+  CompetitionConfig,
+  CompetitionEntryInput,
+} from './competition/competition-ladder';
+
 /** Boulder or rope — mirrors the API `Discipline` enum. */
 export type Discipline = 'BOULDER' | 'ROPE';
 
-/** Only histogram sessions are entered here; competitions are a separate flow (#19). */
-export type SessionFormat = 'HISTOGRAM';
+/** Session format accepted by session creation — histogram or competition (#19). */
+export type SessionFormat = 'HISTOGRAM' | 'COMPETITION';
 
 /** Session format as returned by the history list (both kinds appear there). */
 export type ListedSessionFormat = 'HISTOGRAM' | 'COMPETITION';
@@ -60,16 +65,18 @@ export interface SessionEntryInput {
   count: number;
 }
 
-/** Request body for POST /api/climbing/sessions (histogram format). */
+/** Request body for POST /api/climbing/sessions (histogram or competition format). */
 export interface CreateSessionRequest {
   date: string; // full ISO datetime — never zeroed (dates convention)
   discipline?: Discipline;
   format: SessionFormat;
-  scaleId?: string;
+  scaleId?: string; // HISTOGRAM
+  compConfig?: CompetitionConfig; // COMPETITION
   durationMin?: number;
   kcal?: number;
   notes?: string;
-  entries?: SessionEntryInput[];
+  entries?: SessionEntryInput[]; // HISTOGRAM
+  competitionEntries?: CompetitionEntryInput[]; // COMPETITION
 }
 
 /** Reads grade scales and creates climbing sessions against the API. */
