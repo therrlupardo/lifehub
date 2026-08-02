@@ -14,6 +14,7 @@ const item = (over: Partial<SessionListItem> = {}): SessionListItem => ({
   discipline: 'BOULDER',
   format: 'HISTOGRAM',
   scaleName: 'Font',
+  name: null,
   totalAscents: 11,
   histogram: [
     { label: '4', count: 4, special: false },
@@ -120,6 +121,29 @@ describe('History (#44)', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="history-error"]')).toBeTruthy();
+  });
+
+  it('shows the competition name on a COMPETITION row', () => {
+    const fixture = flushFirstPage({
+      items: [item({ format: 'COMPETITION', name: 'MP 2026' })],
+      nextCursor: null,
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    const tags = el.querySelector('.lh-history__tags')?.textContent ?? '';
+    expect(tags).toContain('MP 2026');
+    expect(tags).not.toContain('zawody');
+  });
+
+  it('falls back to "zawody" when a competition row has no name', () => {
+    const fixture = flushFirstPage({
+      items: [item({ format: 'COMPETITION', name: null })],
+      nextCursor: null,
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    const tags = el.querySelector('.lh-history__tags')?.textContent ?? '';
+    expect(tags).toContain('zawody');
   });
 
   it('shows the training count for the current year in the header, with correct Polish plural', () => {
