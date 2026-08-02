@@ -230,6 +230,143 @@
   }
 }
 
+// Step-1 competition format panel: an accent left border sets it apart from
+// the plain fields above without the full `surface` treatment.
+.lh-comp-config {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-left: 3px solid var(--p-primary-color);
+  border-radius: 0 var(--lh-radius-sm) var(--lh-radius-sm) 0;
+  background: var(--p-content-background);
+
+  .lh-field {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+}
+
+// Step-3 competition "route map": one coloured square per route.
+.lh-comp-map {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+
+  &__sq {
+    appearance: none;
+    margin: 0;
+    width: 1.875rem;
+    height: 1.875rem;
+    border: 0;
+    border-radius: var(--lh-radius-sm);
+    background: var(--lh-track);
+    color: var(--p-text-muted-color);
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px var(--lh-focus-ring);
+    }
+
+    &--zone {
+      background: var(--lh-comp-zone);
+      color: var(--lh-comp-zone-ink);
+    }
+
+    &--top {
+      background: var(--lh-comp-top);
+      color: var(--lh-comp-top-ink);
+    }
+
+    &--flash {
+      background: var(--lh-comp-flash);
+      color: var(--lh-comp-flash-ink);
+    }
+  }
+
+  &__legend {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--p-text-muted-color);
+
+    &-item {
+      position: relative;
+      padding-left: 1rem;
+
+      &::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 0.625rem;
+        height: 0.625rem;
+        border-radius: 2px;
+        background: var(--lh-track);
+      }
+
+      &--zone::before {
+        background: var(--lh-comp-zone);
+      }
+
+      &--top::before {
+        background: var(--lh-comp-top);
+      }
+
+      &--flash::before {
+        background: var(--lh-comp-flash);
+      }
+    }
+  }
+}
+
+// Step-3 competition result tiles (Topy / Zony / Flashe).
+.lh-comp-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+
+  &__tile {
+    @include surface;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.625rem 0.5rem;
+  }
+
+  &__label {
+    @include caption;
+  }
+
+  &__value {
+    @include numeric;
+    font-size: 1.125rem;
+    font-weight: 700;
+
+    &--top {
+      color: var(--lh-comp-top);
+    }
+
+    &--zone {
+      color: var(--lh-comp-zone);
+    }
+
+    &--flash {
+      color: var(--lh-comp-flash);
+    }
+  }
+}
+
 @media (max-width: 860px) {
   .lh-session {
     max-width: none;

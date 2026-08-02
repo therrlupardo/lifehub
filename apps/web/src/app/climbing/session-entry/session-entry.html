@@ -37,6 +37,19 @@
   <div class="lh-session__panel" data-testid="step-1">
     <div class="lh-session__scroll">
       <div class="lh-field">
+        <span class="lh-field__label">Tryb sesji</span>
+        <p-selectbutton
+          [options]="modeOptions"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          [ngModel]="mode()"
+          (ngModelChange)="setMode($event)"
+          data-testid="mode-select"
+        />
+      </div>
+
+      <div class="lh-field">
         <span class="lh-field__label">Kiedy</span>
         <p-datepicker
           [formField]="$any(sessionForm.date)"
@@ -50,6 +63,7 @@
         />
       </div>
 
+      @if (mode() === 'SCALE') {
       <div class="lh-field">
         <span class="lh-field__label">Dyscyplina</span>
         <p-selectbutton
@@ -93,6 +107,48 @@
           </ng-template>
         </p-select>
       </div>
+      } @if (mode() === 'COMP') {
+      <div class="lh-comp-config" data-testid="comp-config">
+        <div class="lh-field">
+          <span class="lh-field__label">Zony na drodze</span>
+          <p-selectbutton
+            [options]="zoneOptions"
+            optionLabel="label"
+            optionValue="value"
+            [allowEmpty]="false"
+            [ngModel]="config().zoneCount"
+            (ngModelChange)="config.set({ ...config(), zoneCount: $event })"
+            data-testid="zone-count-select"
+          />
+        </div>
+
+        <div class="lh-field">
+          <span class="lh-field__label">Liczymy flashe</span>
+          <p-selectbutton
+            [options]="flashOptions"
+            optionLabel="label"
+            optionValue="value"
+            [allowEmpty]="false"
+            [ngModel]="config().flashTracked"
+            (ngModelChange)="
+              config.set({ ...config(), flashTracked: $event })
+            "
+            data-testid="flash-tracked-select"
+          />
+        </div>
+
+        <div class="lh-field">
+          <span class="lh-field__label">Liczba dróg</span>
+          <p-inputnumber
+            [ngModel]="config().positionCount"
+            (ngModelChange)="setPositionCount($event)"
+            [showButtons]="true"
+            [min]="1"
+            data-testid="position-count-input"
+          />
+        </div>
+      </div>
+      }
     </div>
 
     <div class="lh-session__nav">
@@ -112,6 +168,16 @@
   <!-- Step 2 — per-grade steppers plus the Specjalne bucket -->
   @if (step() === 2) {
   <div class="lh-session__panel" data-testid="step-2">
+    @if (mode() === 'COMP') {
+    <div class="lh-session__scroll">
+      <lh-competition-step
+        [config]="config()"
+        [levels]="levels()"
+        (levelChange)="onLevelChange($event)"
+        data-testid="competition-step"
+      />
+    </div>
+    } @else {
     <div class="lh-session__scroll">
       @for (grade of selectedScale()?.grades ?? []; track grade.id) {
       <div class="lh-grade" [attr.data-testid]="'grade-row-' + grade.rank">
@@ -167,10 +233,11 @@
         </div>
       </div>
     </div>
-
+    } @if (mode() === 'SCALE') {
     <p class="lh-session__total" data-testid="total-ascents">
       Razem przejść: <b>{{ totalAscents() }}</b>
     </p>
+    }
 
     <div class="lh-session__nav">
       <p-button
@@ -251,6 +318,7 @@
       </label>
 
       <div class="lh-session__summary" data-testid="summary">
+        @switch (mode()) { @case ('SCALE') {
         <span class="lh-field__label">Histogram przejść</span>
         @if (histogram().length > 0) {
         <ul class="lh-hist">
@@ -266,7 +334,55 @@
         </ul>
         } @else {
         <p class="lh-muted">Brak przejść — wróć i dodaj drogi.</p>
-        }
+        } } @case ('COMP') {
+        <span class="lh-field__label">Mapa dróg</span>
+        <div class="lh-comp-map" data-testid="comp-map">
+          @for (sq of compSquares(); track sq.position) {
+          <button
+            type="button"
+            class="lh-comp-map__sq"
+            [class]="sq.kind ? 'lh-comp-map__sq--' + sq.kind : ''"
+            [attr.data-testid]="'comp-square-' + sq.position"
+            (click)="goTo(2)"
+          >
+            {{ sq.position }}
+          </button>
+          }
+        </div>
+        <div class="lh-comp-map__legend">
+          <span class="lh-comp-map__legend-item lh-comp-map__legend-item--zone"
+            >Zona</span
+          >
+          <span class="lh-comp-map__legend-item lh-comp-map__legend-item--top"
+            >Top</span
+          >
+          @if (config().flashTracked) {
+          <span class="lh-comp-map__legend-item lh-comp-map__legend-item--flash"
+            >Flash</span
+          >
+          }
+        </div>
+        <div class="lh-comp-tiles">
+          <div class="lh-comp-tiles__tile" data-testid="comp-tile-top">
+            <span class="lh-comp-tiles__label">Topy</span>
+            <span class="lh-comp-tiles__value lh-comp-tiles__value--top"
+              >{{ compCounters().top }}/{{ config().positionCount }}</span
+            >
+          </div>
+          <div class="lh-comp-tiles__tile" data-testid="comp-tile-zones">
+            <span class="lh-comp-tiles__label">Zony</span>
+            <span class="lh-comp-tiles__value lh-comp-tiles__value--zone"
+              >{{ compCounters().zones }}</span
+            >
+          </div>
+          <div class="lh-comp-tiles__tile" data-testid="comp-tile-flash">
+            <span class="lh-comp-tiles__label">Flashe</span>
+            <span class="lh-comp-tiles__value lh-comp-tiles__value--flash"
+              >{{ config().flashTracked ? compCounters().flash : '—' }}</span
+            >
+          </div>
+        </div>
+        } }
       </div>
 
       @if (error()) {
@@ -285,10 +401,10 @@
         data-testid="back-button"
       />
       <p-button
-        label="Zapisz sesję"
+        [label]="mode() === 'COMP' ? 'Zapisz sesję zawodów' : 'Zapisz sesję'"
         icon="pi pi-check"
         [loading]="submitting()"
-        [disabled]="totalAscents() === 0"
+        [disabled]="mode() === 'SCALE' && totalAscents() === 0"
         (click)="submit()"
         data-testid="save-button"
       />

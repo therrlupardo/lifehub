@@ -143,4 +143,146 @@ describe('SessionEntry', () => {
     );
     httpMock.expectNone('/api/climbing/sessions');
   });
+
+  describe('competition mode', () => {
+    it('defaults to SCALE mode with the training fields visible', async () => {
+      const fixture = await renderWithScales();
+      const component = fixture.componentInstance as unknown as {
+        mode: () => string;
+      };
+      expect(component.mode()).toBe('SCALE');
+      expect(el(fixture, 'discipline-select')).toBeTruthy();
+      expect(el(fixture, 'scale-select')).toBeTruthy();
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="comp-config"]'),
+      ).toBeNull();
+    });
+
+    it('switching to COMP hides scale/discipline, shows the config panel, and forces BOULDER', async () => {
+      const fixture = await renderWithScales();
+      const component = fixture.componentInstance as unknown as {
+        setMode: (m: 'SCALE' | 'COMP') => void;
+        model: () => { discipline: string };
+      };
+      component.setMode('COMP');
+      fixture.detectChanges();
+
+      expect(
+        fixture.nativeElement.querySelector(
+          '[data-testid="discipline-select"]',
+        ),
+      ).toBeNull();
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="scale-select"]'),
+      ).toBeNull();
+      expect(el(fixture, 'comp-config')).toBeTruthy();
+      expect(component.model().discipline).toBe('BOULDER');
+    });
+
+    it('canLeaveStep1 is true in COMP mode without a scale chosen', async () => {
+      const fixture = await renderWithScales();
+      const component = fixture.componentInstance as unknown as {
+        setMode: (m: 'SCALE' | 'COMP') => void;
+        canLeaveStep1: () => boolean;
+      };
+      component.setMode('COMP');
+      fixture.detectChanges();
+      expect(component.canLeaveStep1()).toBe(true);
+    });
+
+    it('entering step 2 in COMP generates levels of length positionCount', async () => {
+      const fixture = await renderWithScales();
+      const component = fixture.componentInstance as unknown as {
+        setMode: (m: 'SCALE' | 'COMP') => void;
+        levels: () => number[];
+        config: () => { positionCount: number };
+      };
+      component.setMode('COMP');
+      fixture.detectChanges();
+      click(fixture, 'next-button'); // → step 2
+
+      expect(component.levels().length).toBe(component.config().positionCount);
+      expect(component.levels().every((l) => l === 0)).toBe(true);
+      expect(el(fixture, 'competition-step')).toBeTruthy();
+    });
+
+    it('onLevelChange updates the levels signal', async () => {
+      const fixture = await renderWithScales();
+      const component = fixture.componentInstance as unknown as {
+        setMode: (m: 'SCALE' | 'COMP') => void;
+        onLevelChange: (c: { index: number; level: number }) => void;
+        levels: () => number[];
+      };
+      component.setMode('COMP');
+      fixture.detectChanges();
+      click(fixture, 'next-button'); // → step 2
+
+      component.onLevelChange({ index: 0, level: 3 });
+      expect(component.levels()[0]).toBe(3);
+    });
+
+    it('step 3 renders a comp-map square per route and tiles reflecting summarize', async () => {
+      const fixture = await renderWithScales();
+      const component = fixture.componentInstance as unknown as {
+        setMode: (m: 'SCALE' | 'COMP') => void;
+        onLevelChange: (c: { index: number; level: number }) => void;
+        config: () => { positionCount: number };
+      };
+      component.setMode('COMP');
+      fixture.detectChanges();
+      click(fixture, 'next-button'); // → step 2
+      component.onLevelChange({ index: 0, level: 3 }); // top (zoneCount=2 → topLevel=3)
+      fixture.detectChanges();
+      click(fixture, 'next-button'); // → step 3
+
+      const squares = el(fixture, 'comp-map').querySelectorAll(
+        '.lh-comp-map__sq',
+      );
+      expect(squares.length).toBe(component.config().positionCount);
+      expect(el(fixture, 'comp-tile-top').textContent).toContain('1/20');
+      expect(el(fixture, 'comp-tile-zones').textContent).toContain('2');
+    });
+
+    it('submit() in COMP posts a competition session and skips scaleId', async () => {
+      const fixture = await renderWithScales();
+      const component = fixture.componentInstance as unknown as {
+        setMode: (m: 'SCALE' | 'COMP') => void;
+        onLevelChange: (c: { index: number; level: number }) => void;
+        config: () => { positionCount: number; zoneCount: number };
+      };
+      component.setMode('COMP');
+      fixture.detectChanges();
+      click(fixture, 'next-button'); // → step 2
+      component.onLevelChange({ index: 0, level: 3 }); // top, zoneCount 2
+      fixture.detectChanges();
+      click(fixture, 'next-button'); // → step 3
+
+      const addSpy = vi.spyOn(messages, 'add');
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigateByUrl');
+
+      click(fixture, 'save-button');
+
+      const req = httpMock.expectOne('/api/climbing/sessions');
+      const body = req.request.body;
+      expect(body.format).toBe('COMPETITION');
+      expect(body.compConfig).toEqual(component.config());
+      expect(body.competitionEntries.length).toBe(
+        component.config().positionCount,
+      );
+      expect(body.competitionEntries[0]).toEqual({
+        position: 1,
+        zonesReached: 2,
+        top: true,
+        flash: false,
+      });
+      expect(body.scaleId).toBeUndefined();
+      req.flush({ id: 'session-2' });
+
+      expect(addSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: 'success' }),
+      );
+      expect(navigateSpy).toHaveBeenCalledWith('/climbing/history');
+    });
+  });
 });

@@ -7,6 +7,7 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { form, FormField, required } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
@@ -23,6 +24,14 @@ import {
   GradeScale,
   SessionEntryInput,
 } from '../climbing.service';
+import {
+  CompetitionConfig,
+  levelToEntry,
+  resultKind,
+  summarize,
+  topLevel,
+} from '../competition/competition-ladder';
+import { CompetitionStep } from '../competition/competition-step';
 
 /** Sentinel key for the ungraded "Specjalne" bucket in the counts map. */
 const SPECIAL = '__special__';
@@ -90,6 +99,7 @@ function initialDiscipline(): Discipline {
 @Component({
   selector: 'lh-session-entry',
   imports: [
+    FormsModule,
     FormField,
     ButtonModule,
     DatePickerModule,
@@ -97,6 +107,7 @@ function initialDiscipline(): Discipline {
     SelectButtonModule,
     InputNumberModule,
     TextareaModule,
+    CompetitionStep,
   ],
   templateUrl: './session-entry.html',
   styleUrl: './session-entry.scss',
@@ -141,6 +152,44 @@ export class SessionEntry {
     { label: 'Lina', value: 'ROPE' as Discipline },
   ];
   protected readonly specialKey = SPECIAL;
+
+  /**
+   * Session mode — separate from `sessionForm`/`model` because it drives
+   * structural template branching (which fields exist at all), not a value
+   * the signal-form validates. Competition state (`config`, `levels`) lives
+   * alongside it for the same reason.
+   */
+  protected readonly mode = signal<'SCALE' | 'COMP'>('SCALE');
+  protected readonly config = signal<CompetitionConfig>({
+    zoneCount: 2,
+    flashTracked: true,
+    positionCount: 20,
+  });
+  protected readonly levels = signal<number[]>([]);
+
+  protected readonly modeOptions = [
+    { label: 'Trening', value: 'SCALE' as const },
+    { label: '🏆 Zawody', value: 'COMP' as const },
+  ];
+  protected readonly zoneOptions = [
+    { label: '1', value: 1 as const },
+    { label: '2', value: 2 as const },
+  ];
+  protected readonly flashOptions = [
+    { label: 'Tak', value: true },
+    { label: 'Nie', value: false },
+  ];
+
+  protected readonly compCounters = computed(() =>
+    summarize(this.levels(), this.config()),
+  );
+  protected readonly compSquares = computed(() =>
+    this.levels().map((level, i) => ({
+      position: i + 1,
+      kind: resultKind(level, this.config()),
+    })),
+  );
+  protected readonly compTopLevel = computed(() => topLevel(this.config()));
 
   protected readonly submitting = signal(false);
   protected readonly error = signal(false);
@@ -219,12 +268,46 @@ export class SessionEntry {
     }));
   }
 
+  /** Switches session mode; entering COMP forces the boulder-only discipline. */
+  protected setMode(mode: 'SCALE' | 'COMP'): void {
+    this.mode.set(mode);
+    if (mode === 'COMP') {
+      this.model.update((m) => ({ ...m, discipline: 'BOULDER' }));
+    }
+  }
+
+  protected setPositionCount(n: number): void {
+    this.config.update((c) => ({ ...c, positionCount: n }));
+    this.ensureLevels();
+  }
+
+  /**
+   * Resizes `levels` to `positionCount`, preserving existing values (truncate
+   * or pad with zeros — 0 = "nic climbed").
+   */
+  protected ensureLevels(): void {
+    const count = this.config().positionCount;
+    this.levels.update((current) => {
+      if (current.length === count) return current;
+      const next = current.slice(0, count);
+      while (next.length < count) next.push(0);
+      return next;
+    });
+  }
+
+  protected onLevelChange(change: { index: number; level: number }): void {
+    this.levels.update((a) =>
+      a.map((v, i) => (i === change.index ? change.level : v)),
+    );
+  }
+
   protected canLeaveStep1(): boolean {
-    return this.model().scaleId !== null;
+    return this.mode() === 'COMP' ? true : this.model().scaleId !== null;
   }
 
   protected next(): void {
     if (this.step() === 1 && !this.canLeaveStep1()) return;
+    if (this.step() === 1 && this.mode() === 'COMP') this.ensureLevels();
     this.step.update((s) => (s < 3 ? ((s + 1) as 1 | 2 | 3) : s));
   }
 
@@ -235,28 +318,53 @@ export class SessionEntry {
   protected submit(): void {
     if (this.submitting()) return;
     const model = this.model();
-    if (model.scaleId === null || this.totalAscents() === 0) return;
 
+    if (this.mode() === 'COMP') {
+      const cfg = this.config();
+      const request: CreateSessionRequest = {
+        date: toEventDate(model.date).toISOString(),
+        discipline: 'BOULDER',
+        format: 'COMPETITION',
+        compConfig: cfg,
+        durationMin: this.durationMin(model),
+        kcal: model.kcal ?? undefined,
+        notes: model.notes.trim() || undefined,
+        competitionEntries: this.levels().map((level, i) =>
+          levelToEntry(level, i + 1, cfg),
+        ),
+      };
+      // No `rememberChoices` in COMP: no scale to remember, and boulder is
+      // already the default discipline.
+      this.send(request);
+      return;
+    }
+
+    if (model.scaleId === null || this.totalAscents() === 0) return;
+    this.send(this.buildRequest(model, model.scaleId), () =>
+      this.rememberChoices(model),
+    );
+  }
+
+  /** Shared save flow: POST the session, toast, and redirect on success. */
+  private send(request: CreateSessionRequest, remember?: () => void): void {
     this.submitting.set(true);
     this.error.set(false);
-    this.climbing
-      .createSession(this.buildRequest(model, model.scaleId))
-      .subscribe({
-        next: () => {
-          this.rememberChoices(model);
-          this.messages.add({
-            severity: 'success',
-            summary: 'Zapisano',
-            detail: 'Sesja została dodana',
-            life: 3000,
-          });
-          void this.router.navigateByUrl('/climbing/history');
-        },
-        error: () => {
-          this.submitting.set(false);
-          this.error.set(true);
-        },
-      });
+    this.climbing.createSession(request).subscribe({
+      next: () => {
+        remember?.();
+        this.messages.add({
+          severity: 'success',
+          summary: 'Zapisano',
+          detail: 'Sesja została dodana',
+          life: 3000,
+        });
+        void this.router.navigateByUrl('/climbing/history');
+      },
+      error: () => {
+        this.submitting.set(false);
+        this.error.set(true);
+      },
+    });
   }
 
   private buildRequest(
