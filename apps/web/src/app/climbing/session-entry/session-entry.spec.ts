@@ -206,6 +206,30 @@ describe('SessionEntry', () => {
       expect(el(fixture, 'competition-step')).toBeTruthy();
     });
 
+    it('setPositionCount ignores a null/0 emission (field-clear guard)', async () => {
+      const fixture = await renderWithScales();
+      const component = fixture.componentInstance as unknown as {
+        setMode: (m: 'SCALE' | 'COMP') => void;
+        setPositionCount: (n: number | null | undefined) => void;
+        levels: () => number[];
+        config: () => { positionCount: number };
+      };
+      component.setMode('COMP');
+      fixture.detectChanges();
+      click(fixture, 'next-button'); // → step 2, seeds levels to positionCount
+
+      const countBefore = component.config().positionCount;
+      const levelsBefore = component.levels();
+
+      component.setPositionCount(null);
+      expect(component.config().positionCount).toBe(countBefore);
+      expect(component.levels()).toEqual(levelsBefore);
+
+      component.setPositionCount(0);
+      expect(component.config().positionCount).toBe(countBefore);
+      expect(component.levels()).toEqual(levelsBefore);
+    });
+
     it('onLevelChange updates the levels signal', async () => {
       const fixture = await renderWithScales();
       const component = fixture.componentInstance as unknown as {

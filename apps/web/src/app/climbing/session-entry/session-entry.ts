@@ -29,7 +29,6 @@ import {
   levelToEntry,
   resultKind,
   summarize,
-  topLevel,
 } from '../competition/competition-ladder';
 import { CompetitionStep } from '../competition/competition-step';
 
@@ -189,8 +188,6 @@ export class SessionEntry {
       kind: resultKind(level, this.config()),
     })),
   );
-  protected readonly compTopLevel = computed(() => topLevel(this.config()));
-
   protected readonly submitting = signal(false);
   protected readonly error = signal(false);
 
@@ -276,7 +273,14 @@ export class SessionEntry {
     }
   }
 
-  protected setPositionCount(n: number): void {
+  /**
+   * `p-inputnumber` can emit `null` on a manual field-clear (select-all +
+   * delete) — `[min]="1"` only clamps on blur/step, not on every
+   * `ngModelChange`. A null/undefined/sub-1 emission is ignored outright so
+   * `positionCount`/`levels` never collapse mid-edit.
+   */
+  protected setPositionCount(n: number | null | undefined): void {
+    if (n == null || n < 1) return;
     this.config.update((c) => ({ ...c, positionCount: n }));
     this.ensureLevels();
   }
