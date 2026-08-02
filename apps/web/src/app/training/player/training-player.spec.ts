@@ -1,0 +1,176 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { RoutineDto, TrainingSessionDto } from '../training.service';
+import { TrainingPlayer } from './training-player';
+
+// item1: 1 timed set (10s, no rest) -> item2: 1 rep-based set (no rest).
+// buildSteps() -> [work(i1), rest(i1, 0s), work(i2, reps)] — the trailing
+// rest after the very last set is dropped, but the rest between item1 and
+// item2 is real (a 0s rest is still a step; it just never blocks the UI
+// since we drive the clock only via explicit clicks in these tests, not a
+// live rAF loop).
+const ROUTINE: RoutineDto = {
+  id: 'r1',
+  name: 'Wieczorne rozciąganie',
+  type: 'stretching',
+  items: [
+    {
+      id: 'i1',
+      order: 0,
+      sets: 1,
+      durationS: 10,
+      reps: null,
+      restS: 0,
+      loadKg: null,
+      exercise: { id: 'ex1', name: 'Deska', description: '', media: [] },
+    },
+    {
+      id: 'i2',
+      order: 1,
+      sets: 1,
+      durationS: null,
+      reps: 8,
+      restS: 0,
+      loadKg: null,
+      exercise: { id: 'ex2', name: 'Przysiad', description: '', media: [] },
+    },
+  ],
+};
+
+const SESSION: TrainingSessionDto = {
+  id: 's1',
+  routineId: 'r1',
+  startedAt: new Date(),
+  itemsDone: [],
+  notes: null,
+  complete: false,
+};
+
+describe('TrainingPlayer', () => {
+  let httpMock: HttpTestingController;
+  let fixture: ComponentFixture<TrainingPlayer>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [TrainingPlayer],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    httpMock = TestBed.inject(HttpTestingController);
+
+    fixture = TestBed.createComponent(TrainingPlayer);
+    fixture.componentRef.setInput('routine', ROUTINE);
+    fixture.componentRef.setInput('session', SESSION);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    httpMock.verify();
+  });
+
+  function el(testid: string) {
+    return (fixture.nativeElement as HTMLElement).querySelector(
+      `[data-testid="${testid}"]`,
+    );
+  }
+  function byLabel(label: string) {
+    return (fixture.nativeElement as HTMLElement).querySelector(
+      `[aria-label="${label}"]`,
+    ) as HTMLButtonElement;
+  }
+
+  it('starts on the first exercise in the "work" phase, showing its duration', () => {
+    expect(el('training-player')?.className).toContain('lh-player--work');
+    expect(el('player-clock')?.textContent?.trim()).toBe('0:10');
+  });
+
+  it('tapping the screen pauses and shows the pause veil', () => {
+    (el('player-main') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(el('player-pause-veil')).toBeTruthy();
+  });
+
+  it('the primary button toggles pause/resume', () => {
+    byLabel('pauza').click();
+    fixture.detectChanges();
+    expect(el('player-pause-veil')).toBeTruthy();
+    byLabel('wznów').click();
+    fixture.detectChanges();
+    expect(el('player-pause-veil')).toBeFalsy();
+  });
+
+  it('"next" completes the current set and PATCHes itemsDone', () => {
+    byLabel('dalej').click();
+    fixture.detectChanges();
+
+    const req = httpMock.expectOne('/api/training/sessions/s1');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ itemsDone: ['i1'] });
+    req.flush({ ...SESSION, itemsDone: ['i1'] });
+
+    // now on item1's (0s) rest step
+    expect(el('training-player')?.className).toContain('lh-player--rest');
+    expect(el('training-player')?.textContent).toContain('Oddychaj');
+  });
+
+  it('advancing into a rep-based set shows the ✓ control instead of play/pause', () => {
+    byLabel('dalej').click();
+    fixture.detectChanges();
+    httpMock
+      .expectOne('/api/training/sessions/s1')
+      .flush({ ...SESSION, itemsDone: ['i1'] });
+
+    byLabel('dalej').click();
+    fixture.detectChanges();
+
+    expect(el('training-player')?.className).toContain('lh-player--reps');
+    expect(el('player-complete-set')).toBeTruthy();
+    expect(el('player-clock')?.textContent?.trim()).toBe('×8');
+  });
+
+  it('"back" from a rep-based set returns to the previous exercise, skipping its rest, and un-checks it', () => {
+    byLabel('dalej').click(); // i1 done -> rest
+    fixture.detectChanges();
+    httpMock
+      .expectOne('/api/training/sessions/s1')
+      .flush({ ...SESSION, itemsDone: ['i1'] });
+    byLabel('dalej').click(); // rest -> i2 (reps)
+    fixture.detectChanges();
+
+    byLabel('wstecz').click();
+    fixture.detectChanges();
+
+    const req = httpMock.expectOne('/api/training/sessions/s1');
+    expect(req.request.body).toEqual({ itemsDone: [] });
+    req.flush({ ...SESSION, itemsDone: [] });
+
+    expect(el('training-player')?.className).toContain('lh-player--work');
+    expect(el('player-clock')?.textContent?.trim()).toBe('0:10');
+  });
+
+  it('checking off the last rep-based set finishes the session and shows the completed screen', () => {
+    byLabel('dalej').click(); // i1 done -> rest
+    fixture.detectChanges();
+    httpMock
+      .expectOne('/api/training/sessions/s1')
+      .flush({ ...SESSION, itemsDone: ['i1'] });
+    byLabel('dalej').click(); // rest -> i2 (reps)
+    fixture.detectChanges();
+
+    (el('player-complete-set') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const req = httpMock.expectOne('/api/training/sessions/s1');
+    expect(req.request.body).toEqual({ itemsDone: ['i1', 'i2'] });
+    req.flush({ ...SESSION, itemsDone: ['i1', 'i2'], complete: true });
+
+    expect(el('training-player')).toBeFalsy();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Dzień zaliczony',
+    );
+  });
+});

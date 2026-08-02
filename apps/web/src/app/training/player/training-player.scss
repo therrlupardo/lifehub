@@ -1,0 +1,294 @@
+// Deliberately a single (dark) theme, independent of the app's light/dark
+// toggle — the player is read from the floor, evenings, at arm's length
+// (prototype 012 NOTES). Colors are the prototype's own palette, not the
+// app's AuroraPreset tokens.
+.lh-player {
+  --work-bg: #0c2e1c;
+  --work-hi: #5be49b;
+  --rest-bg: #141e3c;
+  --rest-hi: #8fa7f5;
+  --reps-bg: #33230c;
+  --reps-hi: #f0be62;
+  --text: #eaf0ec;
+  --muted: #89958e;
+
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: #0d1112;
+  color: var(--text);
+  font-family:
+    -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  transition: background 0.35s;
+
+  &--work {
+    background: var(--work-bg);
+  }
+  &--rest {
+    background: var(--rest-bg);
+  }
+  &--reps {
+    background: var(--reps-bg);
+  }
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: max(16px, env(safe-area-inset-top)) 18px 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  &__remain {
+    margin-left: auto;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__segbar {
+    display: flex;
+    gap: 3px;
+    padding: 10px 18px 0;
+
+    i {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+  }
+
+  &__seg--done {
+    background: currentColor !important;
+  }
+  &__seg--current {
+    background: currentColor !important;
+    opacity: 0.45;
+  }
+
+  &__main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 20px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  &__eyebrow {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  &--work &__eyebrow {
+    color: var(--work-hi);
+  }
+  &--rest &__eyebrow {
+    color: var(--rest-hi);
+  }
+  &--reps &__eyebrow {
+    color: var(--reps-hi);
+  }
+
+  &__name {
+    font-size: clamp(24px, 7vw, 34px);
+    font-weight: 750;
+    text-wrap: balance;
+    margin: 10px 0 2px;
+  }
+
+  &__clock {
+    font-family: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    font-size: min(30vw, 150px);
+    line-height: 1;
+  }
+
+  &--work &__clock {
+    color: var(--work-hi);
+  }
+  &--rest &__clock {
+    color: var(--rest-hi);
+  }
+  &--reps &__clock {
+    color: var(--reps-hi);
+  }
+
+  &__hint {
+    font-size: 14px;
+    margin-top: 14px;
+    color: var(--muted);
+  }
+
+  &__next {
+    font-size: 14px;
+    margin-top: 14px;
+    color: var(--muted);
+
+    b {
+      color: var(--text);
+    }
+  }
+
+  &__stepbar {
+    width: min(320px, 78%);
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.15);
+    margin-top: 22px;
+    overflow: hidden;
+
+    i {
+      display: block;
+      height: 100%;
+      background: currentColor;
+      transition: width 0.25s linear;
+    }
+  }
+
+  &--work &__stepbar {
+    color: var(--work-hi);
+  }
+  &--rest &__stepbar {
+    color: var(--rest-hi);
+  }
+
+  &__controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 26px;
+    padding: 6px 16px calc(22px + env(safe-area-inset-bottom));
+  }
+
+  &__cbtn {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    svg {
+      width: 26px;
+      height: 26px;
+      fill: var(--text);
+    }
+
+    &--primary {
+      width: 76px;
+      height: 76px;
+      background: rgba(0, 0, 0, 0.3);
+
+      svg {
+        width: 34px;
+        height: 34px;
+      }
+    }
+  }
+
+  &--work &__cbtn--primary {
+    border-color: var(--work-hi);
+    svg {
+      fill: var(--work-hi);
+    }
+  }
+  &--rest &__cbtn--primary {
+    border-color: var(--rest-hi);
+    svg {
+      fill: var(--rest-hi);
+    }
+  }
+  &--reps &__cbtn--primary {
+    border-color: var(--reps-hi);
+    svg {
+      fill: var(--reps-hi);
+    }
+  }
+
+  &__pauseveil {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(7, 10, 10, 0.82);
+    backdrop-filter: blur(3px);
+    cursor: pointer;
+  }
+
+  &__pause-text {
+    font-family: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif;
+    font-weight: 800;
+    font-size: 54px;
+  }
+
+  // ---- final ("Trening ukończony") screen ----
+
+  &__final {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 24px;
+    gap: 6px;
+  }
+
+  &__final-title {
+    margin: 0;
+    font-size: 26px;
+  }
+
+  &__final-sub {
+    color: var(--muted);
+    font-size: 14px;
+    margin: 6px 0 0;
+  }
+
+  &__final-list {
+    list-style: none;
+    margin: 14px 0;
+    padding: 0;
+    font-size: 15px;
+
+    li {
+      padding: 7px 0;
+      border-bottom: 1px solid #25302c;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--muted);
+    }
+  }
+
+  &__final-ok {
+    color: var(--work-hi);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+}
