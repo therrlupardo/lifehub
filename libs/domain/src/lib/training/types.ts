@@ -1,0 +1,82 @@
+/**
+ * Home-training module — broader than stretching (ticket 003). A training carries
+ * a `type`; goal strategies are parameterised by it, so a goal can measure the
+ * frequency streak on stretching alone (`training.qualifiedDays {type}`) or count
+ * sessions (`training.sessions {type}`).
+ */
+export type TrainingType = 'stretching' | 'strength' | 'hangboard';
+
+/**
+ * Pure content — no execution parameters (ticket 003). The "dose" (duration,
+ * reps, sets, rest) lives on the routine item, not here: the same plank is 45 s
+ * in one routine and 90 s in another.
+ */
+export interface Exercise {
+  id: string;
+  name: string;
+  description: string;
+  /** Image / graphic URLs. */
+  media: string[];
+}
+
+/**
+ * A dose of one exercise inside a routine. `durationS` XOR `reps` — an item is
+ * either timed or rep-based, never both (exactly one is non-null).
+ */
+export interface RoutineItem {
+  id: string;
+  exerciseId: string;
+  /** Position within the routine, 0-based. */
+  order: number;
+  sets: number;
+  /** Timed item: seconds per set. Null when the item is rep-based. */
+  durationS: number | null;
+  /** Rep-based item: reps per set. Null when the item is timed. */
+  reps: number | null;
+  /** Rest between sets, seconds. */
+  restS: number;
+  /** Optional load; may be negative (assisted / de-loaded). */
+  loadKg: number | null;
+}
+
+/** Reusable template: an ordered list of items with one training type. */
+export interface Routine {
+  id: string;
+  name: string;
+  type: TrainingType;
+  items: RoutineItem[];
+}
+
+/**
+ * A performed routine. Items are referenced, not copied (ticket 003): editing a
+ * routine later changes the meaning of old sessions — an accepted cost (single
+ * user, rare edits). The qualified DAY is the calendar date of `startedAt`.
+ */
+export interface TrainingSession {
+  id: string;
+  routineId: string;
+  /**
+   * Start moment; its DATE (not end) decides the qualified day. Full,
+   * timezone-aware Date — never a string, never zeroed to midnight.
+   */
+  startedAt: Date;
+  /** Ids of the RoutineItems checked off. */
+  itemsDone: string[];
+  notes: string | null;
+}
+
+/**
+ * A session is "complete" when every routine item is checked off — a derived
+ * property, not a stored flag (ticket 003). Binary rule: a partial session does
+ * not qualify the day. An empty routine can never be complete.
+ */
+export function isSessionComplete(
+  session: Pick<TrainingSession, 'itemsDone'>,
+  routine: Pick<Routine, 'items'>,
+): boolean {
+  if (routine.items.length === 0) {
+    return false;
+  }
+  const done = new Set(session.itemsDone);
+  return routine.items.every((item) => done.has(item.id));
+}
