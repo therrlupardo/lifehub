@@ -14,6 +14,7 @@ import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
+import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { TextareaModule } from 'primeng/textarea';
@@ -105,6 +106,7 @@ function initialDiscipline(): Discipline {
     SelectModule,
     SelectButtonModule,
     InputNumberModule,
+    InputTextModule,
     TextareaModule,
     CompetitionStep,
   ],
@@ -165,6 +167,7 @@ export class SessionEntry {
     positionCount: 20,
   });
   protected readonly levels = signal<number[]>([]);
+  protected readonly competitionName = signal('');
 
   protected readonly modeOptions = [
     { label: 'Trening', value: 'SCALE' as const },
@@ -306,7 +309,8 @@ export class SessionEntry {
   }
 
   protected canLeaveStep1(): boolean {
-    return this.mode() === 'COMP' ? true : this.model().scaleId !== null;
+    if (this.mode() === 'COMP') return this.competitionName().trim() !== '';
+    return this.model().scaleId !== null;
   }
 
   protected next(): void {
@@ -329,6 +333,7 @@ export class SessionEntry {
         date: toEventDate(model.date).toISOString(),
         discipline: 'BOULDER',
         format: 'COMPETITION',
+        name: this.competitionName().trim(),
         compConfig: cfg,
         durationMin: this.durationMin(model),
         kcal: model.kcal ?? undefined,
