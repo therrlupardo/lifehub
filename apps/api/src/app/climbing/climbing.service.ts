@@ -171,6 +171,7 @@ export class ClimbingService {
       durationMin: s.durationMin,
       kcal: s.kcal,
       notes: s.notes,
+      name: s.name ?? null,
     };
   }
 
@@ -254,6 +255,7 @@ export class ClimbingService {
         discipline: dto.discipline ?? undefined,
         format: SessionFormat.COMPETITION,
         compConfig: dto.compConfig as unknown as Prisma.InputJsonValue,
+        name: dto.name?.trim() ?? null,
         durationMin: dto.durationMin ?? null,
         kcal: dto.kcal ?? null,
         notes: dto.notes ?? null,

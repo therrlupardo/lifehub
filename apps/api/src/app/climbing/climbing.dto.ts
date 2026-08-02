@@ -59,6 +59,7 @@ export interface SessionListItemDto {
   durationMin: number | null;
   kcal: number | null;
   notes: string | null;
+  name: string | null;
 }
 
 /** One page of the session history, newest first, with an opaque cursor. */
@@ -79,6 +80,7 @@ export interface CreateSessionDto {
   notes?: string;
   entries?: SessionEntryDto[]; // HISTOGRAM
   competitionEntries?: CompetitionEntryDto[]; // COMPETITION
+  name?: string; // COMPETITION only
 }
 
 const isValidDate = (value: string): boolean =>
@@ -147,6 +149,8 @@ function validateHistogram(dto: CreateSessionDto): void {
 }
 
 function validateCompetition(dto: CreateSessionDto): void {
+  if (!dto.name?.trim())
+    throw new BadRequestException('COMPETITION session requires name');
   if (dto.scaleId)
     throw new BadRequestException('COMPETITION session must not carry scaleId');
   const cfg = dto.compConfig;
