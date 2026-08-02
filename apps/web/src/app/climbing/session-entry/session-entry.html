@@ -110,6 +110,18 @@
       } @if (mode() === 'COMP') {
       <div class="lh-comp-config" data-testid="comp-config">
         <div class="lh-field">
+          <span class="lh-field__label">Nazwa zawodów</span>
+          <input
+            pInputText
+            class="lh-session__control"
+            [ngModel]="competitionName()"
+            (ngModelChange)="competitionName.set($event)"
+            placeholder="np. MP 2026, Puchar Krakowa"
+            data-testid="competition-name-input"
+          />
+        </div>
+
+        <div class="lh-field">
           <span class="lh-field__label">Zony na drodze</span>
           <p-selectbutton
             [options]="zoneOptions"
@@ -404,7 +416,10 @@
         [label]="mode() === 'COMP' ? 'Zapisz sesję zawodów' : 'Zapisz sesję'"
         icon="pi pi-check"
         [loading]="submitting()"
-        [disabled]="mode() === 'SCALE' && totalAscents() === 0"
+        [disabled]="
+          (mode() === 'SCALE' && totalAscents() === 0) ||
+          (mode() === 'COMP' && competitionName().trim() === '')
+        "
         (click)="submit()"
         data-testid="save-button"
       />

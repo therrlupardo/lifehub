@@ -70,6 +70,7 @@ export interface CreateSessionRequest {
   date: string; // full ISO datetime — never zeroed (dates convention)
   discipline?: Discipline;
   format: SessionFormat;
+  name?: string; // COMPETITION only — required competition name
   scaleId?: string; // HISTOGRAM
   compConfig?: CompetitionConfig; // COMPETITION
   durationMin?: number;

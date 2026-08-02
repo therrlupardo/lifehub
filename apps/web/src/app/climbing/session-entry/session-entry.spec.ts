@@ -179,14 +179,30 @@ describe('SessionEntry', () => {
       expect(component.model().discipline).toBe('BOULDER');
     });
 
-    it('canLeaveStep1 is true in COMP mode without a scale chosen', async () => {
+    it('canLeaveStep1 is true in COMP mode without a scale chosen (name provided)', async () => {
       const fixture = await renderWithScales();
       const component = fixture.componentInstance as unknown as {
         setMode: (m: 'SCALE' | 'COMP') => void;
         canLeaveStep1: () => boolean;
+        competitionName: { set: (v: string) => void };
+      };
+      component.setMode('COMP');
+      component.competitionName.set('MP 2026');
+      fixture.detectChanges();
+      expect(component.canLeaveStep1()).toBe(true);
+    });
+
+    it('blocks leaving step 1 in COMP until a competition name is entered', async () => {
+      const fixture = await renderWithScales();
+      const component = fixture.componentInstance as unknown as {
+        setMode: (m: 'SCALE' | 'COMP') => void;
+        canLeaveStep1: () => boolean;
+        competitionName: { set: (v: string) => void };
       };
       component.setMode('COMP');
       fixture.detectChanges();
+      expect(component.canLeaveStep1()).toBe(false); // name empty
+      component.competitionName.set('MP 2026');
       expect(component.canLeaveStep1()).toBe(true);
     });
 
@@ -196,8 +212,10 @@ describe('SessionEntry', () => {
         setMode: (m: 'SCALE' | 'COMP') => void;
         levels: () => number[];
         config: () => { positionCount: number };
+        competitionName: { set: (v: string) => void };
       };
       component.setMode('COMP');
+      component.competitionName.set('MP 2026');
       fixture.detectChanges();
       click(fixture, 'next-button'); // → step 2
 
@@ -213,8 +231,10 @@ describe('SessionEntry', () => {
         setPositionCount: (n: number | null | undefined) => void;
         levels: () => number[];
         config: () => { positionCount: number };
+        competitionName: { set: (v: string) => void };
       };
       component.setMode('COMP');
+      component.competitionName.set('MP 2026');
       fixture.detectChanges();
       click(fixture, 'next-button'); // → step 2, seeds levels to positionCount
 
@@ -236,8 +256,10 @@ describe('SessionEntry', () => {
         setMode: (m: 'SCALE' | 'COMP') => void;
         onLevelChange: (c: { index: number; level: number }) => void;
         levels: () => number[];
+        competitionName: { set: (v: string) => void };
       };
       component.setMode('COMP');
+      component.competitionName.set('MP 2026');
       fixture.detectChanges();
       click(fixture, 'next-button'); // → step 2
 
@@ -251,8 +273,10 @@ describe('SessionEntry', () => {
         setMode: (m: 'SCALE' | 'COMP') => void;
         onLevelChange: (c: { index: number; level: number }) => void;
         config: () => { positionCount: number };
+        competitionName: { set: (v: string) => void };
       };
       component.setMode('COMP');
+      component.competitionName.set('MP 2026');
       fixture.detectChanges();
       click(fixture, 'next-button'); // → step 2
       component.onLevelChange({ index: 0, level: 3 }); // top (zoneCount=2 → topLevel=3)
@@ -273,8 +297,10 @@ describe('SessionEntry', () => {
         setMode: (m: 'SCALE' | 'COMP') => void;
         onLevelChange: (c: { index: number; level: number }) => void;
         config: () => { positionCount: number; zoneCount: number };
+        competitionName: { set: (v: string) => void };
       };
       component.setMode('COMP');
+      component.competitionName.set('MP 2026');
       fixture.detectChanges();
       click(fixture, 'next-button'); // → step 2
       component.onLevelChange({ index: 0, level: 3 }); // top, zoneCount 2
@@ -290,6 +316,7 @@ describe('SessionEntry', () => {
       const req = httpMock.expectOne('/api/climbing/sessions');
       const body = req.request.body;
       expect(body.format).toBe('COMPETITION');
+      expect(body.name).toBe('MP 2026');
       expect(body.compConfig).toEqual(component.config());
       expect(body.competitionEntries.length).toBe(
         component.config().positionCount,
