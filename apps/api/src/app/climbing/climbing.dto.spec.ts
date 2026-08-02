@@ -23,8 +23,12 @@ const competition = (
   competitionEntries: [
     { position: 1, zonesReached: 2, top: true, flash: false },
   ],
+  name: 'MP 2026',
   ...over,
 });
+
+/** A valid COMPETITION dto (compConfig + competitionEntries + name). */
+const validCompetitionDto = (): CreateSessionDto => competition();
 
 describe('validateCreateSession — HISTOGRAM', () => {
   it('accepts a well-formed histogram session', () => {
@@ -102,6 +106,26 @@ describe('validateCreateSession — COMPETITION', () => {
         }),
       ),
     ).toThrow(BadRequestException);
+  });
+
+  it('rejects a COMPETITION session without a name', () => {
+    const dto = validCompetitionDto();
+    delete (dto as { name?: string }).name;
+    expect(() => validateCreateSession(dto)).toThrow(
+      'COMPETITION session requires name',
+    );
+  });
+
+  it('rejects a COMPETITION session with a blank name', () => {
+    const dto = { ...validCompetitionDto(), name: '   ' };
+    expect(() => validateCreateSession(dto)).toThrow(
+      'COMPETITION session requires name',
+    );
+  });
+
+  it('accepts a COMPETITION session with a name', () => {
+    const dto = { ...validCompetitionDto(), name: 'MP 2026' };
+    expect(() => validateCreateSession(dto)).not.toThrow();
   });
 });
 

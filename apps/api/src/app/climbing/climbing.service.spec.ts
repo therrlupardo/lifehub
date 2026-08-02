@@ -90,11 +90,13 @@ describe('ClimbingService.createSession', () => {
       competitionEntries: [
         { position: 1, zonesReached: 2, top: true, flash: false },
       ],
+      name: 'MP 2026',
     });
 
     expect(result).toEqual({ id: 'comp1' });
     expect(findFirst).not.toHaveBeenCalled();
     expect(create.mock.calls[0][0].data.format).toBe(SessionFormat.COMPETITION);
+    expect(create.mock.calls[0][0].data.name).toBe('MP 2026');
   });
 });
 
@@ -142,6 +144,7 @@ describe('ClimbingService.listSessions', () => {
     durationMin: 90,
     kcal: 500,
     notes: 'nice',
+    name: null,
     entries: [
       { gradeId: 'g2', count: 6 },
       { gradeId: 'g1', count: 4 },
@@ -177,6 +180,7 @@ describe('ClimbingService.listSessions', () => {
       { label: 'Specjalne', count: 1, special: true },
     ]);
     expect(item.notes).toBe('nice');
+    expect(item.name).toBeNull();
   });
 
   it('omits the "Specjalne" bucket when it has no ascents', async () => {
@@ -204,6 +208,7 @@ describe('ClimbingService.listSessions', () => {
       scaleId: null,
       scale: null,
       entries: [],
+      name: 'MP 2026',
       competitionEntries: [{ top: true }, { top: false }, { top: true }],
     });
     const { service } = buildService([compRow]);
@@ -213,6 +218,7 @@ describe('ClimbingService.listSessions', () => {
     expect(items[0].scaleName).toBeNull();
     expect(items[0].histogram).toEqual([]);
     expect(items[0].totalAscents).toBe(2); // two tops
+    expect(items[0].name).toBe('MP 2026');
   });
 
   it('sets nextCursor to the last id when another page exists', async () => {
