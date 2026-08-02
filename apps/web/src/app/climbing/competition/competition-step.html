@@ -1,0 +1,51 @@
+<div class="lh-comp">
+  <div class="lh-comp__counters">
+    <div class="lh-comp__pill lh-comp__pill--top" data-testid="comp-pill-top">
+      <b>{{ counters().top }}</b>/{{ config().positionCount }} top
+    </div>
+    <div
+      class="lh-comp__pill lh-comp__pill--zones"
+      data-testid="comp-pill-zones"
+    >
+      <b>{{ counters().zones }}</b> zon
+    </div>
+    @if (config().flashTracked) {
+    <div
+      class="lh-comp__pill lh-comp__pill--flash"
+      data-testid="comp-pill-flash"
+    >
+      <b>{{ counters().flash }}</b> flash
+    </div>
+    }
+  </div>
+
+  <div class="lh-comp__list">
+    @for (level of levels(); track $index; let row = $index) {
+    <div
+      class="lh-comp__row"
+      [class.lh-comp__row--topped]="level >= topAt()"
+      [attr.data-testid]="'comp-row-' + (row + 1)"
+    >
+      <span class="lh-comp__pnum" [attr.data-testid]="'comp-pnum-' + (row + 1)"
+        >{{ row + 1 }}</span
+      >
+      <div class="lh-comp__bar">
+        @for (rung of rungs(); track rung.key; let li = $index) {
+        <button
+          type="button"
+          class="lh-comp__seg"
+          [class.lh-comp__seg--fill]="level >= li + 1"
+          [class.lh-comp__seg--zone]="rung.kind === 'zone'"
+          [class.lh-comp__seg--top]="rung.kind === 'top'"
+          [class.lh-comp__seg--flash]="rung.kind === 'flash'"
+          [attr.data-testid]="'comp-seg-' + (row + 1) + '-' + rung.key"
+          (click)="onTap(row, li + 1)"
+        >
+          {{ rung.short }}
+        </button>
+        }
+      </div>
+    </div>
+    }
+  </div>
+</div>
