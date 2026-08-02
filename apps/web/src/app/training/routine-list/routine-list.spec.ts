@@ -1,0 +1,92 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RoutineDto } from '../training.service';
+import { RoutineList } from './routine-list';
+
+const ROUTINES: RoutineDto[] = [
+  {
+    id: 'r1',
+    name: 'Wieczorne rozciąganie',
+    type: 'stretching',
+    items: [
+      {
+        id: 'i1',
+        order: 0,
+        sets: 2,
+        durationS: 45,
+        reps: null,
+        restS: 15,
+        loadKg: null,
+        exercise: { id: 'ex1', name: 'Kot-krowa', description: '', media: [] },
+      },
+    ],
+  },
+];
+
+describe('RoutineList', () => {
+  let httpMock: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [RoutineList],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+      ],
+    }).compileComponents();
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  function el(fixture: ComponentFixture<RoutineList>, testid: string) {
+    return (fixture.nativeElement as HTMLElement).querySelector(
+      `[data-testid="${testid}"]`,
+    );
+  }
+
+  async function load(
+    fixture: ComponentFixture<RoutineList>,
+    respond: (req: TestRequest) => void,
+  ): Promise<void> {
+    TestBed.tick();
+    respond(httpMock.expectOne('/api/training/routines'));
+    await fixture.whenStable();
+    TestBed.tick();
+  }
+
+  it('renders a card per routine with the exercise/set/minute summary', async () => {
+    const fixture = TestBed.createComponent(RoutineList);
+    await load(fixture, (req) => req.flush(ROUTINES));
+
+    const card = el(fixture, 'routine-card-r1');
+    expect(card).toBeTruthy();
+    expect(card?.textContent).toContain('Wieczorne rozciąganie');
+    expect(card?.textContent).toContain('Rozciąganie');
+    // 2 sets * (45s + 15s) = 120s = 2min
+    expect(card?.textContent).toContain('1 ćwiczeń · 2 serii · ~2 min');
+  });
+
+  it('shows an empty state when there are no routines', async () => {
+    const fixture = TestBed.createComponent(RoutineList);
+    await load(fixture, (req) => req.flush([]));
+
+    expect(el(fixture, 'routines-empty')).toBeTruthy();
+  });
+
+  it('shows an error state when the request fails', async () => {
+    const fixture = TestBed.createComponent(RoutineList);
+    await load(fixture, (req) =>
+      req.flush('boom', { status: 500, statusText: 'Server Error' }),
+    );
+
+    expect(el(fixture, 'routines-error')).toBeTruthy();
+  });
+});

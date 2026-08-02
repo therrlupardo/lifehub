@@ -1,0 +1,57 @@
+@if (session(); as s) {
+<lh-training-player [routine]="routine.value()!" [session]="s" />
+} @else {
+<div class="lh-session-start">
+  @if (routine.isLoading()) {
+  <p class="lh-session-start__state" data-testid="session-start-loading">
+    Ładowanie…
+  </p>
+  } @else if (routine.error()) {
+  <div class="lh-session-start__state" data-testid="session-start-error">
+    <p>Nie udało się wczytać rutyny.</p>
+    <button class="lh-session-start__retry" (click)="routine.reload()">
+      Spróbuj ponownie
+    </button>
+  </div>
+  } @else if (routine.value(); as r) {
+  <header class="lh-session-start__head">
+    <p class="lh-session-start__eyebrow">{{ typeLabel(r.type) }}</p>
+    <h1 class="lh-session-start__title">{{ r.name }}</h1>
+    @if (summary(); as s) {
+    <p class="lh-session-start__summary">
+      {{ s.exerciseCount }} ćwiczeń · {{ s.setCount }} serii · ~{{
+        s.minutes
+      }}
+      min
+    </p>
+    }
+  </header>
+
+  <ol class="lh-session-start__items">
+    @for (item of r.items; track item.id) {
+    <li class="lh-session-start__item">
+      <span>{{ item.exercise.name }}</span>
+      <span class="lh-session-start__dose"
+        >{{ item.sets }} × {{ doseLabel(item) }}</span
+      >
+    </li>
+    }
+  </ol>
+
+  @if (startError()) {
+  <p class="lh-session-start__error" data-testid="session-start-submit-error">
+    Nie udało się rozpocząć treningu. Spróbuj ponownie.
+  </p>
+  }
+
+  <button
+    class="lh-session-start__start"
+    [disabled]="starting()"
+    (click)="startSession()"
+    data-testid="start-session"
+  >
+    ▶ Rozpocznij trening
+  </button>
+  }
+</div>
+}

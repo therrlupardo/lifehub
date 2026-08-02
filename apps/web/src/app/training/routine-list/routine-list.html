@@ -1,0 +1,44 @@
+<div class="lh-routines">
+  <header class="lh-routines__head">
+    <h1 class="lh-routines__title">Trening w domu</h1>
+  </header>
+
+  @if (routines.isLoading()) {
+  <p class="lh-routines__state" data-testid="routines-loading">Ładowanie…</p>
+  } @else if (routines.error()) {
+  <div class="lh-routines__state" data-testid="routines-error">
+    <p>Nie udało się wczytać rutyn.</p>
+    <button class="lh-routines__retry" (click)="routines.reload()">
+      Spróbuj ponownie
+    </button>
+  </div>
+  } @else if (routines.value().length === 0) {
+  <p class="lh-routines__state" data-testid="routines-empty">
+    Brak rutyn treningowych.
+  </p>
+  } @else {
+  <ul class="lh-routines__list">
+    @for (routine of routines.value(); track routine.id) {
+    <li>
+      <a
+        class="lh-routines__card"
+        [routerLink]="['/training/routines', routine.id]"
+        [attr.data-testid]="'routine-card-' + routine.id"
+      >
+        <span class="lh-routines__body">
+          <b class="lh-routines__name">{{ routine.name }}</b>
+          <span class="lh-routines__type">{{ typeLabel(routine.type) }}</span>
+          <span class="lh-routines__summary">
+            {{ summary(routine).exerciseCount }} ćwiczeń ·
+            {{ summary(routine).setCount }} serii · ~{{
+              summary(routine).minutes
+            }}
+            min
+          </span>
+        </span>
+      </a>
+    </li>
+    }
+  </ul>
+  }
+</div>

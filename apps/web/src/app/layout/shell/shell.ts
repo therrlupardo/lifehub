@@ -56,6 +56,14 @@ export class Shell {
       link: '/climbing/history',
       exact: false,
     },
+    // Home-training module (Etap 2, ticket 003/012) — no dedicated icon set
+    // yet, so this falls back to a PrimeIcon like the Kokpit entry does.
+    {
+      label: 'Trening',
+      icon: 'pi pi-stopwatch',
+      link: '/training/routines',
+      exact: false,
+    },
   ];
 
   protected logout(): void {
