@@ -150,6 +150,7 @@ model ClimbingSession {
   durationMin Int?
   kcal        Int?
   notes       String?
+  name        String? // competition name (ticket: nazwa zawodów); NULL for HISTOGRAM
   createdAt   DateTime      @default(now())
 
   user               User               @relation(fields: [userId], references: [id])
