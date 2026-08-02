@@ -46,6 +46,15 @@
   // Inline feedback (errors / warnings) — not a theme surface token.
   --lh-danger: #dc2626;
 
+  // Competition result colours (level bar + result map, tickets #13/#19):
+  // zone/top/flash background plus their "-ink" readable text colour.
+  --lh-comp-zone: #f0a63a;
+  --lh-comp-zone-ink: #201503;
+  --lh-comp-top: #4caf7d;
+  --lh-comp-top-ink: #06210f;
+  --lh-comp-flash: hsl(265, 45%, 62%);
+  --lh-comp-flash-ink: #17082b;
+
   // Aurora background glow painted on the fixed backdrop layer (light). The
   // dominant blob is emerald so the glow harmonizes with the accent; the sky and
   // pink blobs stay as subtle secondary accents.
@@ -90,6 +99,13 @@
   --lh-surface-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
 
   --lh-danger: #f87171;
+
+  // Brightened slightly for contrast against the dark surfaces; ink stays the
+  // same near-black/near-white pairing since it's still overlaid on the same
+  // (now lighter) chip colour.
+  --lh-comp-zone: #f5b458;
+  --lh-comp-top: #5fc794;
+  --lh-comp-flash: hsl(265, 55%, 72%);
 
   --lh-aurora:
     radial-gradient(
