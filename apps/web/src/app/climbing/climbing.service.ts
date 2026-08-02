@@ -30,6 +30,7 @@ export interface SessionListItem {
   discipline: Discipline;
   format: ListedSessionFormat;
   scaleName: string | null;
+  name: string | null; // competition name; null for histogram
   totalAscents: number;
   histogram: HistogramBucket[];
   durationMin: number | null;

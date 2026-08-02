@@ -40,8 +40,9 @@
         <span class="lh-history__meta">
           <b class="lh-history__date">{{ fmtDate(s.date) }}</b>
           <span class="lh-history__tags">
-            {{ disciplineLabel(s) }} · {{ scaleLabel(s) }} @if (s.format ===
-            'COMPETITION') { · <em>zawody</em> }
+            {{ disciplineLabel(s) }} @if (s.format === 'COMPETITION') { ·
+            <em>{{ s.name || 'zawody' }}</em>
+            } @else { · {{ scaleLabel(s) }} }
           </span>
         </span>
         <span class="lh-history__stat">
