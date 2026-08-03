@@ -1,23 +1,26 @@
-// Deliberately a single (dark) theme, independent of the app's light/dark
-// toggle — the player is read from the floor, evenings, at arm's length
-// (prototype 012 NOTES). Colors are the prototype's own palette, not the
-// app's AuroraPreset tokens.
+// The player reads from the floor, evenings, at arm's length (prototype 012
+// NOTES), so it stays full-screen with a single strong phase colour rather
+// than the app's usual panelled layout. The phase colours themselves are NOT
+// hard-coded here — they're the theme-aware `--lh-player-*` custom
+// properties from `styles/_tokens.scss` (light vs `:root.lh-dark`, same
+// pattern as the climbing `--lh-comp-*` tokens), so the player follows the
+// app's light/dark toggle instead of ignoring it.
 .lh-player {
-  --work-bg: #0c2e1c;
-  --work-hi: #5be49b;
-  --rest-bg: #141e3c;
-  --rest-hi: #8fa7f5;
-  --reps-bg: #33230c;
-  --reps-hi: #f0be62;
-  --text: #eaf0ec;
-  --muted: #89958e;
+  --work-bg: var(--lh-player-work-bg);
+  --work-hi: var(--lh-player-work-hi);
+  --rest-bg: var(--lh-player-rest-bg);
+  --rest-hi: var(--lh-player-rest-hi);
+  --reps-bg: var(--lh-player-reps-bg);
+  --reps-hi: var(--lh-player-reps-hi);
+  --text: var(--lh-player-text);
+  --muted: var(--lh-player-muted);
 
   position: fixed;
   inset: 0;
   z-index: 100;
   display: flex;
   flex-direction: column;
-  background: #0d1112;
+  background: var(--lh-player-bg);
   color: var(--text);
   font-family:
     -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -109,7 +112,12 @@
   }
 
   &__clock {
-    font-family: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif;
+    font-family:
+      ui-rounded,
+      'SF Pro Rounded',
+      -apple-system,
+      system-ui,
+      sans-serif;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
@@ -187,10 +195,9 @@
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
 
-    svg {
-      width: 26px;
-      height: 26px;
-      fill: var(--text);
+    .pi {
+      font-size: 26px;
+      color: var(--text);
     }
 
     &--primary {
@@ -198,29 +205,28 @@
       height: 76px;
       background: rgba(0, 0, 0, 0.3);
 
-      svg {
-        width: 34px;
-        height: 34px;
+      .pi {
+        font-size: 34px;
       }
     }
   }
 
   &--work &__cbtn--primary {
     border-color: var(--work-hi);
-    svg {
-      fill: var(--work-hi);
+    .pi {
+      color: var(--work-hi);
     }
   }
   &--rest &__cbtn--primary {
     border-color: var(--rest-hi);
-    svg {
-      fill: var(--rest-hi);
+    .pi {
+      color: var(--rest-hi);
     }
   }
   &--reps &__cbtn--primary {
     border-color: var(--reps-hi);
-    svg {
-      fill: var(--reps-hi);
+    .pi {
+      color: var(--reps-hi);
     }
   }
 
@@ -239,7 +245,12 @@
   }
 
   &__pause-text {
-    font-family: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif;
+    font-family:
+      ui-rounded,
+      'SF Pro Rounded',
+      -apple-system,
+      system-ui,
+      sans-serif;
     font-weight: 800;
     font-size: 54px;
   }
@@ -274,7 +285,7 @@
 
     li {
       padding: 7px 0;
-      border-bottom: 1px solid #25302c;
+      border-bottom: 1px solid var(--lh-track);
       display: flex;
       justify-content: space-between;
       gap: 10px;

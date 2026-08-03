@@ -22,9 +22,9 @@
 <div class="lh-player" [class]="phaseClass()" data-testid="training-player">
   <div class="lh-player__head">
     <span>{{ routine().name }}</span>
-    <span class="lh-player__remain" data-testid="player-remaining">{{
-      totalRemainingLabel()
-    }}</span>
+    <span class="lh-player__remain" data-testid="player-remaining"
+      >{{ totalRemainingLabel() }}</span
+    >
   </div>
 
   <div class="lh-player__segbar" aria-hidden="true">
@@ -61,7 +61,8 @@
       currentStep()?.item?.sets }} }
     </div>
     <div class="lh-player__name">
-      @if (isRest()) { Oddychaj } @else { {{ currentStep()?.item?.exercise?.name }} }
+      @if (isRest()) { Oddychaj } @else { {{ currentStep()?.item?.exercise?.name
+      }} }
     </div>
     <div class="lh-player__clock" data-testid="player-clock">
       {{ remainingLabel() }}
@@ -71,8 +72,7 @@
     </div>
     @if (isRest() && upcomingLabel(); as next) {
     <div class="lh-player__next">Następne: <b>{{ next }}</b></div>
-    }
-    }
+    } }
   </div>
 
   <div class="lh-player__controls">
@@ -82,7 +82,7 @@
       (click)="back()"
       aria-label="wstecz"
     >
-      <svg viewBox="0 0 24 24"><path d="M7 6h2v12H7zM19 6l-8.5 6L19 18z" /></svg>
+      <i class="pi pi-step-backward" aria-hidden="true"></i>
     </button>
 
     @if (isRepBased()) {
@@ -93,9 +93,7 @@
       aria-label="seria zrobiona"
       data-testid="player-complete-set"
     >
-      <svg viewBox="0 0 24 24">
-        <path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" />
-      </svg>
+      <i class="pi pi-check" aria-hidden="true"></i>
     </button>
     } @else {
     <button
@@ -106,9 +104,9 @@
       data-testid="player-pause"
     >
       @if (running()) {
-      <svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z" /></svg>
+      <i class="pi pi-pause" aria-hidden="true"></i>
       } @else {
-      <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+      <i class="pi pi-play" aria-hidden="true"></i>
       }
     </button>
     }
@@ -119,7 +117,7 @@
       (click)="completeSet()"
       aria-label="dalej"
     >
-      <svg viewBox="0 0 24 24"><path d="M15 6h2v12h-2zM5 6l8.5 6L5 18z" /></svg>
+      <i class="pi pi-step-forward" aria-hidden="true"></i>
     </button>
   </div>
 
