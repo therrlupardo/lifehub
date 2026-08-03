@@ -1,13 +1,19 @@
 import {
   Component,
+  computed,
   inject,
   input,
   OnDestroy,
   OnInit,
+  signal,
   ViewEncapsulation,
 } from '@angular/core';
 import type { TrainingType } from '@lifehub/domain';
-import { RoutineDto, TrainingService, TrainingSessionDto } from '../training.service';
+import {
+  RoutineDto,
+  TrainingService,
+  TrainingSessionDto,
+} from '../training.service';
 import { AudioCueService } from './audio-cue.service';
 import {
   PlayerCue,
@@ -32,13 +38,19 @@ const TYPE_LABEL: Record<TrainingType, string> = {
  * phase color (green = exercise, indigo = rest, amber = rep-based set), huge
  * countdown, 3 icon-only round controls, and a screen tap that pauses (or, on
  * a rep-based set, completes it). Drives a plain `TrainingPlayerEngine` from a
- * `requestAnimationFrame` loop; zone.js patches `requestAnimationFrame`, so
- * every tick already triggers change detection — no extra signal plumbing
- * needed to keep the huge clock live.
+ * `requestAnimationFrame` loop.
  *
- * PWA technicals (all feature-detected, degrade silently): Wake Lock on
- * start/leave, WebAudio cues on interval boundaries (primed by the caller on
- * the "Start" gesture — see `AudioCueService`), and `navigator.vibrate`.
+ * The engine itself is a plain, non-reactive class (mutated in place by
+ * `tick()`/`next()`/`back()`), so every template-facing derivation below is a
+ * `computed()` gated on a `frame` signal that the rAF loop bumps once per
+ * tick — that's what actually makes these values reactive (a `computed()`
+ * with no signal read would just compute once and cache forever), and it
+ * keeps the huge clock live under zoneless change detection too.
+ *
+ * PWA technicals (all feature-detected, degrade silently — see the G3 debug
+ * logs at each fallback): Wake Lock on start/leave, WebAudio cues on interval
+ * boundaries (primed by the caller on the "Start" gesture — see
+ * `AudioCueService`), and `navigator.vibrate`.
  */
 @Component({
   selector: 'lh-training-player',
@@ -56,10 +68,14 @@ export class TrainingPlayer implements OnInit, OnDestroy {
 
   protected engine!: TrainingPlayerEngine;
 
+  /** Bumped once per rAF tick so the `computed()`s below re-evaluate — see
+   * the class doc comment for why this is needed at all. */
+  private readonly frame = signal(0);
+
   private rafId: number | null = null;
   private lastFrameTime: number | null = null;
   private wakeLock: WakeLockSentinelLike | null = null;
-  private lastPatchedItemsDone = '[]';
+  private readonly lastPatchedItemsDone = signal('[]');
 
   ngOnInit(): void {
     this.engine = new TrainingPlayerEngine(this.routine().items);
@@ -79,6 +95,7 @@ export class TrainingPlayer implements OnInit, OnDestroy {
       this.handleCues(this.engine.tick(delta));
     }
     this.lastFrameTime = now;
+    this.frame.update((n) => n + 1);
     if (!this.engine.finished) {
       this.rafId = requestAnimationFrame(this.loop);
     } else {
@@ -88,31 +105,39 @@ export class TrainingPlayer implements OnInit, OnDestroy {
 
   private handleCues(cues: PlayerCue[]): void {
     for (const cue of cues) {
-      if (cue.type === 'countdown') {
-        this.audioCue.beep(880, 0.09, 0.15);
-        this.vibrate(40);
-      } else if (cue.type === 'phase') {
-        if (cue.kind === 'work') {
-          this.audioCue.beep(760, 0.1, 0.2);
-          this.vibrate([40, 40, 80]);
-        } else {
-          this.audioCue.beep(440, 0.16, 0.2);
-          this.vibrate(60);
-        }
-      } else if (cue.type === 'finished') {
-        this.audioCue.beep(660, 0.12);
-        this.vibrate([80, 60, 80, 60, 200]);
+      switch (cue.type) {
+        case 'countdown':
+          this.audioCue.beep(880, 0.09, 0.15);
+          this.vibrate(40);
+          break;
+        case 'phase':
+          if (cue.kind === 'work') {
+            this.audioCue.beep(760, 0.1, 0.2);
+            this.vibrate([40, 40, 80]);
+          } else {
+            this.audioCue.beep(440, 0.16, 0.2);
+            this.vibrate(60);
+          }
+          break;
+        case 'finished':
+          this.audioCue.beep(660, 0.12);
+          this.vibrate([80, 60, 80, 60, 200]);
+          break;
       }
     }
     if (cues.length > 0) this.syncItemsDone();
+    this.frame.update((n) => n + 1);
   }
 
   private vibrate(pattern: number | number[]): void {
     if (typeof navigator === 'undefined' || !('vibrate' in navigator)) return; // iOS: no Vibration API
     try {
       navigator.vibrate(pattern);
-    } catch {
-      // degrade silently
+    } catch (err) {
+      console.debug(
+        '[training] navigator.vibrate failed — degrading silently',
+        err,
+      );
     }
   }
 
@@ -120,10 +145,19 @@ export class TrainingPlayer implements OnInit, OnDestroy {
     const nav = navigator as Navigator & {
       wakeLock?: { request(type: 'screen'): Promise<WakeLockSentinelLike> };
     };
-    if (!nav.wakeLock) return;
+    if (!nav.wakeLock) {
+      console.debug(
+        '[training] Wake Lock API unavailable — screen may sleep mid-session',
+      );
+      return;
+    }
     try {
       this.wakeLock = await nav.wakeLock.request('screen');
-    } catch {
+    } catch (err) {
+      console.debug(
+        '[training] wake lock request failed — degrading silently',
+        err,
+      );
       this.wakeLock = null;
     }
   }
@@ -131,8 +165,11 @@ export class TrainingPlayer implements OnInit, OnDestroy {
   private async releaseWakeLock(): Promise<void> {
     try {
       await this.wakeLock?.release();
-    } catch {
-      // already released / degrade silently
+    } catch (err) {
+      console.debug(
+        '[training] wake lock already released — degrading silently',
+        err,
+      );
     }
     this.wakeLock = null;
   }
@@ -142,8 +179,8 @@ export class TrainingPlayer implements OnInit, OnDestroy {
   private syncItemsDone(): void {
     const ids = this.engine.itemsDone();
     const key = JSON.stringify(ids);
-    if (key === this.lastPatchedItemsDone) return;
-    this.lastPatchedItemsDone = key;
+    if (key === this.lastPatchedItemsDone()) return;
+    this.lastPatchedItemsDone.set(key);
     const sessionId = this.session().id;
     console.info(
       `[training] patching session ${sessionId} itemsDone=${ids.length}`,
@@ -154,83 +191,94 @@ export class TrainingPlayer implements OnInit, OnDestroy {
     });
   }
 
-  // ---- template helpers -------------------------------------------------
+  // region template helpers
 
-  protected currentStep(): PlayerStep | undefined {
+  protected readonly currentStep = computed<PlayerStep | undefined>(() => {
+    this.frame();
     return this.engine?.currentStep;
-  }
+  });
 
-  protected isRest(): boolean {
-    return this.currentStep()?.kind === 'rest';
-  }
+  protected readonly isRest = computed(
+    () => this.currentStep()?.kind === 'rest',
+  );
 
-  protected isRepBased(): boolean {
+  protected readonly isRepBased = computed(() => {
+    this.frame();
     return this.engine?.isRepBased ?? false;
-  }
+  });
 
-  protected running(): boolean {
+  protected readonly running = computed(() => {
+    this.frame();
     return this.engine?.running ?? false;
-  }
+  });
 
-  protected finished(): boolean {
+  protected readonly finished = computed(() => {
+    this.frame();
     return this.engine?.finished ?? false;
-  }
+  });
 
   protected typeLabel(): string {
     return TYPE_LABEL[this.routine().type];
   }
 
   /** Full-screen phase colors: green = exercise, indigo = rest, amber = rep-based set. */
-  protected phaseClass(): string {
-    const st = this.currentStep();
-    if (!st) return '';
-    if (st.kind === 'rest') return 'lh-player--rest';
-    return st.durationMs == null ? 'lh-player--reps' : 'lh-player--work';
-  }
+  protected readonly phaseClass = computed(() => {
+    const step = this.currentStep();
+    if (!step) return '';
+    if (step.kind === 'rest') return 'lh-player--rest';
+    return step.durationMs == null ? 'lh-player--reps' : 'lh-player--work';
+  });
 
-  protected remainingLabel(): string {
-    return this.fmt(this.engine?.remainingMs ?? 0);
-  }
+  protected readonly remainingLabel = computed(() => {
+    this.frame();
+    return formatClock(this.engine?.remainingMs ?? 0);
+  });
 
-  protected totalRemainingLabel(): string {
-    return `−${this.fmt(this.engine?.totalRemainingMs() ?? 0)}`;
-  }
+  protected readonly totalRemainingLabel = computed(() => {
+    this.frame();
+    return `−${formatClock(this.engine?.totalRemainingMs() ?? 0)}`;
+  });
 
   /** 0-100% progress within the current timed step; 0 for rep-based sets. */
-  protected stepPercent(): number {
-    const st = this.currentStep();
-    if (!st || st.durationMs == null) return 0;
+  protected readonly stepPercent = computed(() => {
+    this.frame();
+    const step = this.currentStep();
+    if (!step || step.durationMs == null) return 0;
     const remaining = Math.max(0, this.engine.remainingMs ?? 0);
-    return Math.round(100 * (1 - remaining / st.durationMs));
-  }
+    return Math.round(100 * (1 - remaining / step.durationMs));
+  });
 
   /** One entry per SET across the whole routine (segment = set, per the spec). */
-  protected segments(): { done: boolean; current: boolean }[] {
+  protected readonly segments = computed(() => {
+    this.frame();
     if (!this.engine) return [];
+    const current = this.currentStep();
     return this.engine.steps
-      .filter((s) => s.kind === 'work')
-      .map((s) => ({
-        done: s.done,
-        current: s === this.currentStep(),
+      .filter((step) => step.kind === 'work')
+      .map((step) => ({
+        done: step.done,
+        current: step === current,
       }));
-  }
+  });
 
-  protected upcomingLabel(): string | null {
+  protected readonly upcomingLabel = computed(() => {
+    this.frame();
     const next = this.engine?.upcomingWork();
     if (!next) return null;
     return `${next.item.exercise.name} · seria ${next.set}/${next.item.sets}`;
-  }
+  });
 
-  protected finishedItemSummary(): { name: string; done: number; total: number }[] {
+  protected readonly finishedItemSummary = computed(() => {
+    this.frame();
     if (!this.engine) return [];
     return this.routine().items.map((item) => {
       const total = item.sets;
       const done = this.engine.steps.filter(
-        (s) => s.kind === 'work' && s.item.id === item.id && s.done,
+        (step) => step.kind === 'work' && step.item.id === item.id && step.done,
       ).length;
       return { name: item.exercise.name, done, total };
     });
-  }
+  });
 
   protected onScreenTap(): void {
     if (this.isRepBased()) this.completeSet();
@@ -239,6 +287,7 @@ export class TrainingPlayer implements OnInit, OnDestroy {
 
   protected togglePause(): void {
     this.engine?.togglePause();
+    this.frame.update((n) => n + 1);
   }
 
   /** "Dalej" completes the current set (early-finish shortcut) — it never
@@ -253,10 +302,14 @@ export class TrainingPlayer implements OnInit, OnDestroy {
     this.handleCues(this.engine.back());
   }
 
-  private fmt(ms: number): string {
-    const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
-    const m = Math.floor(totalSeconds / 60);
-    const s = totalSeconds % 60;
-    return `${m}:${String(s).padStart(2, '0')}`;
-  }
+  // endregion
+}
+
+/** mm:ss clock for a millisecond duration, e.g. `125_000` -> `"2:05"`. Module-local:
+ * only this component's remaining/total labels render a clock this way. */
+function formatClock(ms: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }

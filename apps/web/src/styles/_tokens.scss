@@ -55,6 +55,21 @@
   --lh-comp-flash: hsl(265, 45%, 62%);
   --lh-comp-flash-ink: #17082b;
 
+  // Training player full-screen phase colours (prototype 012 "wielki zegar"):
+  // background + accent per phase (work = exercise, rest, reps = rep-based
+  // set). Theme-aware like the competition colours above, rather than
+  // hard-coded hex baked into the component — light gets soft tinted panels,
+  // dark keeps the near-black arm's-length palette the prototype shipped with.
+  --lh-player-bg: #f6f7fb;
+  --lh-player-text: #1a1e26;
+  --lh-player-muted: #5b6473;
+  --lh-player-work-bg: #d9f5e6;
+  --lh-player-work-hi: #1f9d5c;
+  --lh-player-rest-bg: #dde3fb;
+  --lh-player-rest-hi: #4a5fc7;
+  --lh-player-reps-bg: #fbe9cf;
+  --lh-player-reps-hi: #b5790a;
+
   // Aurora background glow painted on the fixed backdrop layer (light). The
   // dominant blob is emerald so the glow harmonizes with the accent; the sky and
   // pink blobs stay as subtle secondary accents.
@@ -106,6 +121,16 @@
   --lh-comp-zone: #f5b458;
   --lh-comp-top: #5fc794;
   --lh-comp-flash: hsl(265, 55%, 72%);
+
+  --lh-player-bg: #0d1112;
+  --lh-player-text: #eaf0ec;
+  --lh-player-muted: #89958e;
+  --lh-player-work-bg: #0c2e1c;
+  --lh-player-work-hi: #5be49b;
+  --lh-player-rest-bg: #141e3c;
+  --lh-player-rest-hi: #8fa7f5;
+  --lh-player-reps-bg: #33230c;
+  --lh-player-reps-hi: #f0be62;
 
   --lh-aurora:
     radial-gradient(
