@@ -1,0 +1,12 @@
+git fetch origin main --quiet 2>/dev/null
+
+if git rev-parse --verify origin/main >/dev/null 2>&1; then
+  pnpm nx format:check --base=origin/main
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "Formatting check failed. Run 'pnpm nx format:write' and commit the result before pushing."
+    exit "$status"
+  fi
+else
+  echo "Warning: origin/main not available, skipping format:check."
+fi
