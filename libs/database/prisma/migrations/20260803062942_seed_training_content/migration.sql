@@ -1,36 +1,14 @@
 -- Seed content for the home-training module (ticket 003, review follow-up).
 --
 -- Moves the exercise library + starter routines out of TypeScript boot code
--- and into the database, per review comment R1. Routines are per-user
--- (`Routine.userId` is NOT NULL, ADR 0001), but this migration runs BEFORE
--- app boot, so it also provisions the single owner `User` row with a FIXED
--- id. `OwnerService.ensureOwner()` upserts by that SAME id
--- ('00000000-0000-0000-0000-000000000001', see
--- apps/api/src/app/user/owner.constants.ts::OWNER_ID) so runtime and
--- migration agree on one row.
+-- and into the database, per review comment R1. Both exercises and routines
+-- are global/shared content here: `Routine.userId` is OPTIONAL (see
+-- `add_training`'s migration) — these starter routines are seeded with
+-- `userId = NULL`, the same as any other shared template, so this migration
+-- has no dependency on a runtime-provisioned owner user at all.
 --
 -- All ids below are fixed literals so routine items can reference exercises
 -- deterministically and this migration is idempotent on retry.
-
--- Reconcile a pre-existing single owner (installs from before OWNER_ID existed,
--- e.g. a shared/local dev DB) onto the fixed id, instead of inserting a second,
--- disconnected owner. Every User-referencing FK (Goal, ManualEntry, GradeScale,
--- ClimbingSession, Routine, TrainingSession — see their migrations) is
--- `ON UPDATE CASCADE`, so updating the id here cascades to all dependent rows
--- automatically: no orphaned data, no manual per-table repointing needed.
--- Guarded to fire only when there is exactly one User and it isn't already
--- OWNER_ID; a fresh DB has zero User rows and this is a no-op, falling through
--- to the INSERT below. (Multiple pre-existing owners — not expected pre-MVP,
--- single-user only — are left untouched; that scenario needs a manual fix.)
-UPDATE "User" SET "id" = '00000000-0000-0000-0000-000000000001'
-WHERE "id" <> '00000000-0000-0000-0000-000000000001'
-  AND (SELECT count(*) FROM "User") = 1;
-
--- Owner user (fixed id, matches OWNER_ID in apps/api/src/app/user/owner.constants.ts).
--- Fresh-DB case: no owner exists yet.
-INSERT INTO "User" ("id")
-VALUES ('00000000-0000-0000-0000-000000000001')
-ON CONFLICT ("id") DO NOTHING;
 
 -- Exercises (global content, no userId)
 INSERT INTO "Exercise" ("id", "name", "description", "media") VALUES
@@ -65,7 +43,7 @@ ON CONFLICT ("id") DO NOTHING;
 
 -- Routine 1: Emil's Sub-max daily fingerboard routine (hangboard), 20s rest between each
 INSERT INTO "Routine" ("id", "userId", "name", "type") VALUES
-('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'Emil''s Sub-max daily fingerboard routine', 'hangboard')
+('20000000-0000-0000-0000-000000000001', NULL, 'Emil''s Sub-max daily fingerboard routine', 'hangboard')
 ON CONFLICT ("id") DO NOTHING;
 
 INSERT INTO "RoutineItem" ("id", "routineId", "exerciseId", "order", "sets", "durationS", "reps", "restS") VALUES
@@ -80,7 +58,7 @@ ON CONFLICT ("id") DO NOTHING;
 
 -- Routine 2: Wake Up stretching, 5s rest between each
 INSERT INTO "Routine" ("id", "userId", "name", "type") VALUES
-('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 'Wake Up stretching', 'stretching')
+('20000000-0000-0000-0000-000000000002', NULL, 'Wake Up stretching', 'stretching')
 ON CONFLICT ("id") DO NOTHING;
 
 INSERT INTO "RoutineItem" ("id", "routineId", "exerciseId", "order", "sets", "durationS", "reps", "restS") VALUES
@@ -96,7 +74,7 @@ ON CONFLICT ("id") DO NOTHING;
 
 -- Routine 3: Full body stretching, 5s rest between each
 INSERT INTO "Routine" ("id", "userId", "name", "type") VALUES
-('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000001', 'Full body stretching', 'stretching')
+('20000000-0000-0000-0000-000000000003', NULL, 'Full body stretching', 'stretching')
 ON CONFLICT ("id") DO NOTHING;
 
 INSERT INTO "RoutineItem" ("id", "routineId", "exerciseId", "order", "sets", "durationS", "reps", "restS") VALUES

@@ -23,8 +23,10 @@ const ROUTINE_INCLUDE = {
   items: { include: { exercise: true }, orderBy: { order: 'asc' as const } },
 };
 
-/** Home-training routines, exercises and sessions. Always scoped by `userId` for
- * per-user models (ADR 0001); `Exercise` is global reference content. */
+/** Home-training routines, exercises and sessions. `Exercise` is global
+ * reference content; `Routine.userId` is optional — a routine may be a
+ * shared template (`userId: null`) or a user's own; `TrainingSession` is
+ * always scoped to the user who performed it (ADR 0001). */
 @Injectable()
 export class TrainingService {
   private readonly logger = new Logger(TrainingService.name);
@@ -46,11 +48,12 @@ export class TrainingService {
     }));
   }
 
-  /** Lists the user's routines, each enriched with ordered, exercise-enriched items. */
+  /** Lists the user's routines plus shared templates (`userId: null`), each
+   * enriched with ordered, exercise-enriched items. */
   async listRoutines(userId: string): Promise<RoutineDto[]> {
     this.logger.log(`Listing routines for user ${userId}`);
     const routines = await this.prisma.routine.findMany({
-      where: { userId },
+      where: { OR: [{ userId: null }, { userId }] },
       include: ROUTINE_INCLUDE,
       orderBy: { createdAt: 'asc' },
     });

@@ -79,7 +79,9 @@ describe('TrainingService.listRoutines', () => {
       },
     ]);
     expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: 'u1' } }),
+      expect.objectContaining({
+        where: { OR: [{ userId: null }, { userId: 'u1' }] },
+      }),
     );
   });
 });
