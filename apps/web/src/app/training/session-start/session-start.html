@@ -19,9 +19,7 @@
     <h1 class="lh-session-start__title">{{ r.name }}</h1>
     @if (summary(); as s) {
     <p class="lh-session-start__summary">
-      {{ s.exerciseCount }} ćwiczeń · {{ s.setCount }} serii · ~{{
-        s.minutes
-      }}
+      {{ s.exerciseCount }} ćwiczeń · {{ s.setCount }} serii · ~{{ s.minutes }}
       min
     </p>
     }
@@ -32,7 +30,7 @@
     <li class="lh-session-start__item">
       <span>{{ item.exercise.name }}</span>
       <span class="lh-session-start__dose"
-        >{{ item.sets }} × {{ doseLabel(item) }}</span
+        >{{ item.sets }} × {{ item | doseLabel }}</span
       >
     </li>
     }
