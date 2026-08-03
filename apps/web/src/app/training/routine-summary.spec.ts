@@ -27,7 +27,9 @@ describe('routineSummary', () => {
 
   it('estimates minutes from timed items (duration + rest per set)', () => {
     // 2 sets * (45s + 15s) = 120s = 2min
-    const summary = routineSummary([item({ sets: 2, durationS: 45, restS: 15 })]);
+    const summary = routineSummary([
+      item({ sets: 2, durationS: 45, restS: 15 }),
+    ]);
     expect(summary.minutes).toBe(2);
   });
 
