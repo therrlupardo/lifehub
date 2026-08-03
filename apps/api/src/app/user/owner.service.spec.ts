@@ -1,43 +1,46 @@
 import { PrismaService } from '@lifehub/database';
 import { OwnerService } from './owner.service';
+import { OWNER_ID } from './owner.constants';
 
 describe('OwnerService', () => {
-  const buildPrisma = (findFirstResult: { id: string } | null) => {
+  const buildPrisma = (upsertResult: { id: string }) => {
     return {
       user: {
-        findFirst: jest.fn().mockResolvedValue(findFirstResult),
-        create: jest.fn().mockResolvedValue({ id: 'owner-1' }),
+        upsert: jest.fn().mockResolvedValue(upsertResult),
       },
     } as unknown as PrismaService;
   };
 
   describe('ensureOwner', () => {
-    it('creates the owner when none exists', async () => {
-      const prisma = buildPrisma(null);
+    it('provisions the owner by the fixed id when none exists', async () => {
+      const prisma = buildPrisma({ id: OWNER_ID });
       const service = new OwnerService(prisma);
 
       const id = await service.ensureOwner();
 
-      expect(id).toBe('owner-1');
-      expect(prisma.user.create).toHaveBeenCalledTimes(1);
-      expect(service.getOwnerId()).toBe('owner-1');
+      expect(id).toBe(OWNER_ID);
+      expect(prisma.user.upsert).toHaveBeenCalledWith({
+        where: { id: OWNER_ID },
+        update: {},
+        create: { id: OWNER_ID },
+      });
+      expect(service.getOwnerId()).toBe(OWNER_ID);
     });
 
-    it('reuses the existing owner (idempotent)', async () => {
-      const prisma = buildPrisma({ id: 'existing' });
+    it('reuses the existing owner row (idempotent)', async () => {
+      const prisma = buildPrisma({ id: OWNER_ID });
       const service = new OwnerService(prisma);
 
       const id = await service.ensureOwner();
 
-      expect(id).toBe('existing');
-      expect(prisma.user.create).not.toHaveBeenCalled();
-      expect(service.getOwnerId()).toBe('existing');
+      expect(id).toBe(OWNER_ID);
+      expect(service.getOwnerId()).toBe(OWNER_ID);
     });
   });
 
   describe('getOwnerId', () => {
     it('throws before the owner has been provisioned', () => {
-      const prisma = buildPrisma(null);
+      const prisma = buildPrisma({ id: OWNER_ID });
       const service = new OwnerService(prisma);
 
       expect(() => service.getOwnerId()).toThrow('Owner not provisioned yet');

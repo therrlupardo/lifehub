@@ -1,10 +1,15 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '@lifehub/database';
+import { OWNER_ID } from './owner.constants';
 
 /**
  * Provisions and exposes the single `owner` user row — the foundation of
  * per-user data isolation (issue #34). The MVP has exactly one user; every
  * per-user model will carry a `userId` pointing at this owner.
+ *
+ * Provisions by a FIXED id (`OWNER_ID`) rather than "create if none exists",
+ * so this stays idempotent against migrations that seed per-user content
+ * (e.g. `seed_training_content`) ahead of boot — both agree on the same row.
  */
 @Injectable()
 export class OwnerService implements OnModuleInit {
@@ -14,8 +19,11 @@ export class OwnerService implements OnModuleInit {
 
   /** Idempotently ensures the single owner row exists and returns its id. */
   async ensureOwner(): Promise<string> {
-    const existing = await this.prisma.user.findFirst();
-    const owner = existing ?? (await this.prisma.user.create({ data: {} }));
+    const owner = await this.prisma.user.upsert({
+      where: { id: OWNER_ID },
+      update: {},
+      create: { id: OWNER_ID },
+    });
     this.ownerId = owner.id;
     return owner.id;
   }
