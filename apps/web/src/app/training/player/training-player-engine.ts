@@ -3,7 +3,9 @@ import type { RoutineItemDto } from '../training.service';
 /** Seconds attributed to a single rep for the total-time estimate only. */
 const SEC_PER_REP = 3;
 
-export type StepKind = 'work' | 'rest';
+/** Not exported: only used within this file — `PlayerStep`/`PlayerCue` (which
+ * embed it structurally) are the actual public surface. */
+type StepKind = 'work' | 'rest';
 
 /** One tick of the session: either one set of an exercise, or the rest that
  * follows it. Rep-based work steps carry `durationMs: null` — they only
