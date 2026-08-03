@@ -15,15 +15,24 @@ const routine = (itemIds: string[]): Pick<Routine, 'items'> => ({
 
 describe('isSessionComplete', () => {
   it('is complete when every item is checked off', () => {
-    expect(isSessionComplete({ itemsDone: ['a', 'b'] }, routine(['a', 'b']))).toBe(true);
+    expect(
+      isSessionComplete({ itemsDone: ['a', 'b'] }, routine(['a', 'b'])),
+    ).toBe(true);
   });
 
   it('is incomplete when an item is missing', () => {
-    expect(isSessionComplete({ itemsDone: ['a'] }, routine(['a', 'b']))).toBe(false);
+    expect(isSessionComplete({ itemsDone: ['a'] }, routine(['a', 'b']))).toBe(
+      false,
+    );
   });
 
   it('ignores checked ids that are not in the routine', () => {
-    expect(isSessionComplete({ itemsDone: ['a', 'b', 'ghost'] }, routine(['a', 'b']))).toBe(true);
+    expect(
+      isSessionComplete(
+        { itemsDone: ['a', 'b', 'ghost'] },
+        routine(['a', 'b']),
+      ),
+    ).toBe(true);
   });
 
   it('an empty routine is never complete', () => {
