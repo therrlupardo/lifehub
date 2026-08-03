@@ -42,10 +42,12 @@ const TYPE_LABEL: Record<TrainingType, string> = {
  *
  * The engine itself is a plain, non-reactive class (mutated in place by
  * `tick()`/`next()`/`back()`), so every template-facing derivation below is a
- * `computed()` gated on a `frame` signal that the rAF loop bumps once per
- * tick — that's what actually makes these values reactive (a `computed()`
- * with no signal read would just compute once and cache forever), and it
- * keeps the huge clock live under zoneless change detection too.
+ * `computed()` gated on a `frame` signal that `handleCues()` bumps exactly
+ * once per handled tick (and once per user action like `back()`/
+ * `completeSet()`/`togglePause()`) — that's what actually makes these values
+ * reactive (a `computed()` with no signal read would just compute once and
+ * cache forever), and it keeps the huge clock live under zoneless change
+ * detection too.
  *
  * PWA technicals (all feature-detected, degrade silently — see the G3 debug
  * logs at each fallback): Wake Lock on start/leave, WebAudio cues on interval
@@ -68,8 +70,8 @@ export class TrainingPlayer implements OnInit, OnDestroy {
 
   protected engine!: TrainingPlayerEngine;
 
-  /** Bumped once per rAF tick so the `computed()`s below re-evaluate — see
-   * the class doc comment for why this is needed at all. */
+  /** Bumped by `handleCues()` and `togglePause()` so the `computed()`s below
+   * re-evaluate — see the class doc comment for why this is needed at all. */
   private readonly frame = signal(0);
 
   private rafId: number | null = null;
@@ -95,7 +97,6 @@ export class TrainingPlayer implements OnInit, OnDestroy {
       this.handleCues(this.engine.tick(delta));
     }
     this.lastFrameTime = now;
-    this.frame.update((n) => n + 1);
     if (!this.engine.finished) {
       this.rafId = requestAnimationFrame(this.loop);
     } else {
