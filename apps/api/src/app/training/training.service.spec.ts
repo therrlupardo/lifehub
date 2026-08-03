@@ -96,11 +96,34 @@ describe('TrainingService.getRoutine', () => {
 
     expect(result.id).toBe('r1');
     expect(findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'r1', userId: 'u1' } }),
+      expect.objectContaining({
+        where: { id: 'r1', OR: [{ userId: null }, { userId: 'u1' }] },
+      }),
     );
   });
 
-  it('throws NotFound when the routine is not owned by the user', async () => {
+  it('returns a shared (null-userId) routine by id', async () => {
+    // A real DB would only return this row for `findFirst` because the
+    // `OR: [{ userId: null }, ...]` clause matches it — assert the service
+    // queries with a clause that admits a null-userId routine, and that a
+    // routine with userId: null still maps to a DTO successfully.
+    const findFirst = jest
+      .fn()
+      .mockResolvedValue({ ...routineRow(), userId: null });
+    const prisma = { routine: { findFirst } } as unknown as PrismaService;
+    const service = new TrainingService(prisma);
+
+    const result = await service.getRoutine('u1', 'r1');
+
+    expect(result.id).toBe('r1');
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'r1', OR: [{ userId: null }, { userId: 'u1' }] },
+      }),
+    );
+  });
+
+  it('throws NotFound when the routine is neither shared nor owned by the user', async () => {
     const prisma = {
       routine: { findFirst: jest.fn().mockResolvedValue(null) },
     } as unknown as PrismaService;
@@ -142,9 +165,49 @@ describe('TrainingService.createSession', () => {
     expect(create.mock.calls[0][0].data.startedAt).toEqual(
       new Date('2026-08-02T18:30:00+02:00'),
     );
+    expect(routineFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 'r1',
+          OR: [{ userId: null }, { userId: 'u1' }],
+        },
+      }),
+    );
   });
 
-  it('throws NotFound when the routine is not owned by the user', async () => {
+  it('starts a session from a shared (null-userId) routine, owned by the current user', async () => {
+    const routineFindFirst = jest
+      .fn()
+      .mockResolvedValue({ items: [{ id: 'i1' }] });
+    const create = jest.fn().mockResolvedValue({
+      id: 's2',
+      routineId: 'shared-routine',
+      startedAt: new Date('2026-08-02T18:30:00+02:00'),
+      itemsDone: [],
+      notes: null,
+    });
+    const prisma = {
+      routine: { findFirst: routineFindFirst },
+      trainingSession: { create },
+    } as unknown as PrismaService;
+    const service = new TrainingService(prisma);
+
+    const result = await service.createSession('u1', {
+      routineId: 'shared-routine',
+      startedAt: '2026-08-02T18:30:00+02:00',
+    });
+
+    expect(result.id).toBe('s2');
+    // The session itself is always owned by the current runtime user, even
+    // though the routine it was started from is a shared template.
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: 'u1' }),
+      }),
+    );
+  });
+
+  it('throws NotFound when the routine is neither shared nor owned by the user', async () => {
     const prisma = {
       routine: { findFirst: jest.fn().mockResolvedValue(null) },
       trainingSession: { create: jest.fn() },
