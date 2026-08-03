@@ -216,15 +216,18 @@ model Exercise {
 }
 
 /// Reusable training template: an ordered list of items with one training
-/// type (ticket 003). Owned per-user.
+/// type (ticket 003). `userId` is OPTIONAL — a routine may be a shared
+/// template (`userId: null`, e.g. seeded starter content) or a user's own
+/// custom routine. Contrast with `TrainingSession`, which is always owned by
+/// the user who performed it.
 model Routine {
   id        String       @id @default(uuid())
-  userId    String
+  userId    String?
   name      String
   type      TrainingType
   createdAt DateTime     @default(now())
 
-  user     User              @relation(fields: [userId], references: [id])
+  user     User?             @relation(fields: [userId], references: [id])
   items    RoutineItem[]
   sessions TrainingSession[]
 
