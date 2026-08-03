@@ -6,9 +6,7 @@ import {
   validateUpdateSession,
 } from './training.dto';
 
-const createDto = (
-  over: Partial<CreateSessionDto> = {},
-): CreateSessionDto => ({
+const createDto = (over: Partial<CreateSessionDto> = {}): CreateSessionDto => ({
   routineId: 'routine1',
   startedAt: '2026-08-02T18:30:00+02:00',
   ...over,
@@ -20,9 +18,9 @@ describe('validateCreateSession', () => {
   });
 
   it('rejects a missing routineId', () => {
-    expect(() =>
-      validateCreateSession(createDto({ routineId: '' })),
-    ).toThrow(BadRequestException);
+    expect(() => validateCreateSession(createDto({ routineId: '' }))).toThrow(
+      BadRequestException,
+    );
   });
 
   it('rejects a blank routineId', () => {

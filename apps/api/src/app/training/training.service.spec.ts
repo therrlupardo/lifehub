@@ -4,9 +4,11 @@ import { TrainingService } from './training.service';
 
 describe('TrainingService.listExercises', () => {
   it('maps exercises to the API shape', async () => {
-    const findMany = jest.fn().mockResolvedValue([
-      { id: 'e1', name: 'Plank', description: 'Hold a plank.', media: [] },
-    ]);
+    const findMany = jest
+      .fn()
+      .mockResolvedValue([
+        { id: 'e1', name: 'Plank', description: 'Hold a plank.', media: [] },
+      ]);
     const prisma = {
       exercise: { findMany },
     } as unknown as PrismaService;
