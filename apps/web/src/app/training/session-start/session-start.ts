@@ -1,12 +1,23 @@
 import { toSignal } from '@angular/core/rxjs-interop';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal, ViewEncapsulation } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  signal,
+  ViewEncapsulation,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import type { TrainingType } from '@lifehub/domain';
+import { DoseLabelPipe } from '../../shared/dose-label/dose-label.pipe';
 import { AudioCueService } from '../player/audio-cue.service';
 import { TrainingPlayer } from '../player/training-player';
 import { routineSummary } from '../routine-summary';
-import { RoutineDto, TrainingService, TrainingSessionDto } from '../training.service';
+import {
+  RoutineDto,
+  TrainingService,
+  TrainingSessionDto,
+} from '../training.service';
 
 const TYPE_LABEL: Record<TrainingType, string> = {
   stretching: 'Rozciąganie',
@@ -27,7 +38,7 @@ const TYPE_LABEL: Record<TrainingType, string> = {
  */
 @Component({
   selector: 'lh-session-start',
-  imports: [TrainingPlayer],
+  imports: [TrainingPlayer, DoseLabelPipe],
   templateUrl: './session-start.html',
   styleUrl: './session-start.scss',
   encapsulation: ViewEncapsulation.None,
@@ -40,10 +51,9 @@ export class SessionStart {
   /** Set once the session is created; switches the view to the player. */
   protected readonly session = signal<TrainingSessionDto | null>(null);
 
-  private readonly routineId = toSignal(
-    this.route.paramMap,
-    { initialValue: this.route.snapshot.paramMap },
-  );
+  private readonly routineId = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
 
   protected readonly routine = httpResource<RoutineDto>(() => {
     const id = this.routineId().get('id');
@@ -60,10 +70,6 @@ export class SessionStart {
 
   protected typeLabel(type: TrainingType): string {
     return TYPE_LABEL[type];
-  }
-
-  protected doseLabel(item: RoutineDto['items'][number]): string {
-    return item.durationS != null ? `${item.durationS} s` : `${item.reps} powt.`;
   }
 
   /** Creates the session, then swaps this screen for the player.
