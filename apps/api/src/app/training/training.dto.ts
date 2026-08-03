@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { isValidDate } from '../common/date.util';
 
 /** Request body for creating a training session. */
 export interface CreateSessionDto {
@@ -11,9 +12,6 @@ export interface UpdateSessionDto {
   itemsDone?: string[];
   notes?: string;
 }
-
-const isValidDate = (value: string): boolean =>
-  !Number.isNaN(new Date(value ?? '').getTime());
 
 /** Validates a session creation request. */
 export function validateCreateSession(dto: CreateSessionDto): void {

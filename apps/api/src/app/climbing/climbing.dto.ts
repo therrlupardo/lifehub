@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Discipline, SessionFormat } from '@lifehub/database';
+import { isValidDate } from '../common/date.util';
 
 /** A rung when creating a custom scale. */
 export interface CreateGradeDto {
@@ -82,9 +83,6 @@ export interface CreateSessionDto {
   competitionEntries?: CompetitionEntryDto[]; // COMPETITION
   name?: string; // COMPETITION only
 }
-
-const isValidDate = (value: string): boolean =>
-  !Number.isNaN(new Date(value ?? '').getTime());
 
 const isPositiveInt = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) > 0;
