@@ -12,7 +12,22 @@
 -- All ids below are fixed literals so routine items can reference exercises
 -- deterministically and this migration is idempotent on retry.
 
--- Owner user (fixed id, matches OWNER_ID in apps/api/src/app/user/owner.constants.ts)
+-- Reconcile a pre-existing single owner (installs from before OWNER_ID existed,
+-- e.g. a shared/local dev DB) onto the fixed id, instead of inserting a second,
+-- disconnected owner. Every User-referencing FK (Goal, ManualEntry, GradeScale,
+-- ClimbingSession, Routine, TrainingSession — see their migrations) is
+-- `ON UPDATE CASCADE`, so updating the id here cascades to all dependent rows
+-- automatically: no orphaned data, no manual per-table repointing needed.
+-- Guarded to fire only when there is exactly one User and it isn't already
+-- OWNER_ID; a fresh DB has zero User rows and this is a no-op, falling through
+-- to the INSERT below. (Multiple pre-existing owners — not expected pre-MVP,
+-- single-user only — are left untouched; that scenario needs a manual fix.)
+UPDATE "User" SET "id" = '00000000-0000-0000-0000-000000000001'
+WHERE "id" <> '00000000-0000-0000-0000-000000000001'
+  AND (SELECT count(*) FROM "User") = 1;
+
+-- Owner user (fixed id, matches OWNER_ID in apps/api/src/app/user/owner.constants.ts).
+-- Fresh-DB case: no owner exists yet.
 INSERT INTO "User" ("id")
 VALUES ('00000000-0000-0000-0000-000000000001')
 ON CONFLICT ("id") DO NOTHING;
