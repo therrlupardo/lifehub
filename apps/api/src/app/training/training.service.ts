@@ -61,11 +61,11 @@ export class TrainingService {
     return routines.map((r) => this.toRoutineDto(r));
   }
 
-  /** Fetches a single routine, enriched, owner-scoped. */
+  /** Fetches a single routine, enriched — either a shared template or owned by the user. */
   async getRoutine(userId: string, id: string): Promise<RoutineDto> {
     this.logger.log(`Fetching routine ${id}`);
     const routine = await this.prisma.routine.findFirst({
-      where: { id, userId },
+      where: { id, OR: [{ userId: null }, { userId }] },
       include: ROUTINE_INCLUDE,
     });
     if (!routine) {
@@ -74,13 +74,13 @@ export class TrainingService {
     return this.toRoutineDto(routine);
   }
 
-  /** Creates a training session for one of the user's routines. */
+  /** Creates a training session for a shared or the user's own routine. */
   async createSession(
     userId: string,
     dto: CreateSessionDto,
   ): Promise<TrainingSessionDto> {
     const routine = await this.prisma.routine.findFirst({
-      where: { id: dto.routineId, userId },
+      where: { id: dto.routineId, OR: [{ userId: null }, { userId }] },
       select: { items: { select: { id: true } } },
     });
     if (!routine) {
