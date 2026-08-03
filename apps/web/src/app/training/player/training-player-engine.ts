@@ -24,13 +24,15 @@ export type PlayerCue =
   | { type: 'phase'; kind: StepKind }
   | { type: 'finished' };
 
+/** Not exported: only ever called while building steps for this engine. */
 function fullStepMs(item: RoutineItemDto, kind: StepKind): number | null {
   if (kind === 'rest') return item.restS * 1000;
   if (item.durationS != null) return item.durationS * 1000;
   return null; // rep-based work: no timer
 }
 
-/** Estimated ms for a work step, timed or rep-based — used for total-remaining only. */
+/** Estimated ms for a work step, timed or rep-based — used for total-remaining only.
+ * Not exported: only ever called from this engine's own remaining-time math. */
 function estimatedWorkMs(item: RoutineItemDto): number {
   return item.durationS != null
     ? item.durationS * 1000
@@ -39,8 +41,9 @@ function estimatedWorkMs(item: RoutineItemDto): number {
 
 /** Builds the ordered step list from a routine's items: work/rest per set,
  * with no trailing rest after the very last set. Mirrors prototype 012's
- * `buildSteps`. */
-export function buildSteps(items: RoutineItemDto[]): PlayerStep[] {
+ * `buildSteps`. Not exported: only the engine's constructor calls it — go
+ * through `new TrainingPlayerEngine(items).steps` to inspect the result. */
+function buildSteps(items: RoutineItemDto[]): PlayerStep[] {
   const steps: PlayerStep[] = [];
   items.forEach((item, itemIndex) => {
     for (let set = 1; set <= item.sets; set++) {
@@ -171,10 +174,13 @@ export class TrainingPlayerEngine {
       cur == null
         ? 0
         : (this.remainingMs ??
-          (cur.kind === 'work' ? estimatedWorkMs(cur.item) : cur.durationMs ?? 0));
+          (cur.kind === 'work'
+            ? estimatedWorkMs(cur.item)
+            : (cur.durationMs ?? 0)));
     for (let i = this.index + 1; i < this.steps.length; i++) {
       const st = this.steps[i];
-      total += st.kind === 'work' ? estimatedWorkMs(st.item) : st.durationMs ?? 0;
+      total +=
+        st.kind === 'work' ? estimatedWorkMs(st.item) : (st.durationMs ?? 0);
     }
     return total;
   }

@@ -1,5 +1,5 @@
 import type { RoutineItemDto } from '../training.service';
-import { buildSteps, TrainingPlayerEngine } from './training-player-engine';
+import { TrainingPlayerEngine } from './training-player-engine';
 
 function item(overrides: Partial<RoutineItemDto> = {}): RoutineItemDto {
   return {
@@ -15,19 +15,21 @@ function item(overrides: Partial<RoutineItemDto> = {}): RoutineItemDto {
   };
 }
 
-describe('buildSteps', () => {
+// `buildSteps` is module-local (not exported) — it's exercised here through
+// the engine's public `steps` array rather than imported directly.
+describe('TrainingPlayerEngine steps', () => {
   it('interleaves work/rest per set and drops the trailing rest', () => {
-    const steps = buildSteps([item({ sets: 2 })]);
-    expect(steps.map((s) => s.kind)).toEqual(['work', 'rest', 'work']);
-    expect(steps.map((s) => s.set)).toEqual([1, 1, 2]);
+    const engine = new TrainingPlayerEngine([item({ sets: 2 })]);
+    expect(engine.steps.map((s) => s.kind)).toEqual(['work', 'rest', 'work']);
+    expect(engine.steps.map((s) => s.set)).toEqual([1, 1, 2]);
   });
 
   it('concatenates steps across items in order', () => {
-    const steps = buildSteps([
+    const engine = new TrainingPlayerEngine([
       item({ id: 'a', sets: 1 }),
       item({ id: 'b', sets: 1 }),
     ]);
-    expect(steps.map((s) => s.item.id)).toEqual(['a', 'a', 'b']);
+    expect(engine.steps.map((s) => s.item.id)).toEqual(['a', 'a', 'b']);
   });
 });
 
@@ -102,7 +104,9 @@ describe('TrainingPlayerEngine', () => {
   });
 
   it('itemsDone only reports an item once every one of its sets is checked off', () => {
-    const engine = new TrainingPlayerEngine([item({ id: 'a', sets: 2, durationS: 5 })]);
+    const engine = new TrainingPlayerEngine([
+      item({ id: 'a', sets: 2, durationS: 5 }),
+    ]);
     engine.start();
     engine.next(); // set 1 done, rest entered
     expect(engine.itemsDone()).toEqual([]);
@@ -112,7 +116,9 @@ describe('TrainingPlayerEngine', () => {
   });
 
   it('totalRemainingMs sums the current step plus every step after it', () => {
-    const engine = new TrainingPlayerEngine([item({ sets: 2, durationS: 10, restS: 5 })]);
+    const engine = new TrainingPlayerEngine([
+      item({ sets: 2, durationS: 10, restS: 5 }),
+    ]);
     engine.start();
     // steps: work(10s) rest(5s) work(10s) -> total 25s at the very start
     expect(engine.totalRemainingMs()).toBe(25_000);
