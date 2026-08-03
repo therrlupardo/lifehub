@@ -17,11 +17,17 @@ export class AudioCueService {
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext;
-    if (!Ctor) return; // no WebAudio support — degrade silently
+    if (!Ctor) {
+      console.debug(
+        '[training] AudioContext unavailable — audio cues disabled',
+      );
+      return; // no WebAudio support — degrade silently
+    }
     if (!this.ctx) {
       try {
         this.ctx = new Ctor();
-      } catch {
+      } catch (err) {
+        console.debug('[training] failed to create AudioContext', err);
         this.ctx = null;
         return;
       }
@@ -32,7 +38,10 @@ export class AudioCueService {
   /** Plays a short sine tone; a no-op if the context was never initialised. */
   beep(freq: number, durationS: number, gain = 0.2): void {
     const ctx = this.ctx;
-    if (!ctx) return;
+    if (!ctx) {
+      console.debug('[training] beep skipped — AudioContext not initialised');
+      return;
+    }
     const osc = ctx.createOscillator();
     const gainNode = ctx.createGain();
     osc.frequency.value = freq;
