@@ -29,7 +29,12 @@ export class ClimbingSessionsSource implements ContributionSource {
     this.logger.log(
       `Fetched ${sessions.length} climbing sessions for user ${ctx.userId}`,
     );
-    return sessions.map((s) => ({ eventDate: s.date, value: 1, ref: s.id }));
+    return sessions.map((session) => ({
+      eventDate: session.date,
+      value: 1,
+      ref: session.id,
+      sessionId: session.id,
+    }));
   }
 }
 

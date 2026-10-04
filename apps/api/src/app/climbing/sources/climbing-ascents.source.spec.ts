@@ -50,9 +50,9 @@ describe('ClimbingAscentsSource', () => {
       select: expect.any(Object),
     });
     expect(contribs).toEqual([
-      { eventDate: may, value: 3, ref: 'e1' },
-      { eventDate: may, value: 2, ref: 'e2' },
-      { eventDate: june, value: 1, ref: 'c1' }, // top counts, gradeless
+      { eventDate: may, value: 3, ref: 'e1', sessionId: 's1' },
+      { eventDate: may, value: 2, ref: 'e2', sessionId: 's1' },
+      { eventDate: june, value: 1, ref: 'c1', sessionId: 's2' }, // top counts, gradeless
     ]);
   });
 
@@ -100,7 +100,9 @@ describe('ClimbingAscentsSource', () => {
       blocks: { some: { scaleId: 'scaleA' } },
     });
     expect(query.select.blocks.where).toEqual({ scaleId: 'scaleA' });
-    expect(contribs).toEqual([{ eventDate: may, value: 3, ref: 'e1' }]);
+    expect(contribs).toEqual([
+      { eventDate: may, value: 3, ref: 'e1', sessionId: 's1' },
+    ]);
   });
 
   it('with a discipline, counts only the matching block of a combined session (#67)', async () => {
@@ -135,7 +137,9 @@ describe('ClimbingAscentsSource', () => {
       ],
     });
     expect(query.select.blocks.where).toEqual({ discipline: Discipline.ROPE });
-    expect(contribs).toEqual([{ eventDate: may, value: 5, ref: 'r1' }]);
+    expect(contribs).toEqual([
+      { eventDate: may, value: 5, ref: 'r1', sessionId: 's1' },
+    ]);
   });
 
   it('returns nothing when minGradeId does not resolve', async () => {

@@ -27,8 +27,8 @@ describe('ClimbingSessionsSource', () => {
       select: { id: true, date: true },
     });
     expect(contribs).toEqual([
-      { eventDate: may, value: 1, ref: 's1' },
-      { eventDate: june, value: 1, ref: 's2' },
+      { eventDate: may, value: 1, ref: 's1', sessionId: 's1' },
+      { eventDate: june, value: 1, ref: 's2', sessionId: 's2' },
     ]);
   });
 
