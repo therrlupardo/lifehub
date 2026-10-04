@@ -8,11 +8,15 @@
 import 'dotenv/config';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app/app.module';
+import { TRUSTED_PROXIES } from './app/auth/login-throttle';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Behind nginx (+ cloudflared): resolve req.ip from X-Forwarded-For.
+  app.set('trust proxy', TRUSTED_PROXIES);
   app.use(cookieParser());
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
