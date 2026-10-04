@@ -27,6 +27,7 @@ const item = (over: Partial<SessionListItem> = {}): SessionListItem => ({
       ],
     },
   ],
+  competition: null,
   durationMin: 90,
   kcal: 500,
   notes: 'nice one',
@@ -200,6 +201,48 @@ describe('History (#44)', () => {
     const tags = el.querySelector('.lh-history__tags')?.textContent ?? '';
     expect(tags).toContain('MP 2026');
     expect(tags).not.toContain('zawody');
+  });
+
+  it('shows a competition as a route map, and the read-only route list once expanded', () => {
+    const comp = item({
+      format: 'COMPETITION',
+      name: 'MP 2026',
+      blocks: [],
+      totalAscents: 2,
+      competition: {
+        config: { zoneCount: 2, flashTracked: true, positionCount: 3 },
+        entries: [
+          { position: 1, zonesReached: 2, top: true, flash: true },
+          { position: 2, zonesReached: 1, top: false, flash: false },
+          { position: 3, zonesReached: 0, top: false, flash: false },
+        ],
+      },
+    });
+    const fixture = flushFirstPage({ items: [comp], nextCursor: null });
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Collapsed: one square per route, coloured by its result.
+    const squares = el.querySelectorAll('.lh-comp-map__sq');
+    expect(squares.length).toBe(3);
+    expect(squares[0].classList).toContain('lh-comp-map__sq--flash');
+    expect(squares[1].classList).toContain('lh-comp-map__sq--zone');
+    expect(squares[2].className).not.toMatch(/--(zone|top|flash)/);
+    expect(el.querySelector('button.lh-comp-map__sq')).toBeNull();
+
+    // Expanded: the step-2 route list, inert, with the summary pills.
+    el.querySelector<HTMLButtonElement>('.lh-history__row')?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.lh-comp-map')).toBeNull();
+    expect(el.querySelectorAll('.lh-comp__row').length).toBe(3);
+    const segs = el.querySelectorAll<HTMLButtonElement>('.lh-comp__seg');
+    expect([...segs].every((b) => b.disabled)).toBe(true);
+    expect(
+      el.querySelectorAll('[data-testid^="comp-row-1"] .lh-comp__seg--fill')
+        .length,
+    ).toBe(4); // Z1, Z2, Top, Flash
+    expect(
+      el.querySelector('[data-testid="comp-pill-top"]')?.textContent,
+    ).toContain('1/3');
   });
 
   it('falls back to "zawody" when a competition row has no name', () => {

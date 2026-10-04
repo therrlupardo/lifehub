@@ -403,19 +403,12 @@
         <p class="lh-muted">Brak przejść — wróć i dodaj drogi.</p>
         } } @case ('COMP') {
         <span class="lh-field__label">Mapa dróg</span>
-        <div class="lh-comp-map" data-testid="comp-map">
-          @for (sq of compSquares(); track sq.position) {
-          <button
-            type="button"
-            class="lh-comp-map__sq"
-            [class]="sq.kind ? 'lh-comp-map__sq--' + sq.kind : ''"
-            [attr.data-testid]="'comp-square-' + sq.position"
-            (click)="goTo(2)"
-          >
-            {{ sq.position }}
-          </button>
-          }
-        </div>
+        <lh-competition-map
+          [config]="config()"
+          [levels]="levels()"
+          [interactive]="true"
+          (squareClick)="goTo(2)"
+        />
         <div class="lh-comp-map__legend">
           <span class="lh-comp-map__legend-item lh-comp-map__legend-item--zone"
             >Zona</span

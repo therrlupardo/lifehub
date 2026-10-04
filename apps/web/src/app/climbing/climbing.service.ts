@@ -31,6 +31,12 @@ export interface SessionBlockSummary {
   histogram: HistogramBucket[];
 }
 
+/** A competition's format and per-route results (ordered by position). */
+export interface CompetitionSummary {
+  config: CompetitionConfig;
+  entries: CompetitionEntryInput[];
+}
+
 /**
  * A session as shown in the history list — enriched by the API (#44). A
  * combined boulder + rope training (#67) has two `disciplines` and two `blocks`;
@@ -44,6 +50,7 @@ export interface SessionListItem {
   name: string | null; // competition name; null for histogram
   totalAscents: number;
   blocks: SessionBlockSummary[];
+  competition: CompetitionSummary | null; // COMPETITION only
   durationMin: number | null;
   kcal: number | null;
   notes: string | null;

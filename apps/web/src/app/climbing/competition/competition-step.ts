@@ -16,6 +16,7 @@ import {
  * Step 2 of the competition session flow: live counters + one "level bar" row
  * per route. Purely presentational — the parent owns the `levels` signal and
  * applies the delta emitted through `levelChange` (prototype 019, variant A).
+ * With `readonly` it shows a saved result (history list, #44) without editing.
  */
 @Component({
   selector: 'lh-competition-step',
@@ -27,6 +28,8 @@ import {
 export class CompetitionStep {
   readonly config = input.required<CompetitionConfig>();
   readonly levels = input.required<number[]>();
+  /** Display only: segments are inert and no `levelChange` is emitted. */
+  readonly readonly = input(false);
 
   readonly levelChange = output<{ index: number; level: number }>();
 
@@ -41,6 +44,7 @@ export class CompetitionStep {
    * down by one (undo), otherwise it fills the bar up to that rung.
    */
   protected onTap(index: number, lvl: number): void {
+    if (this.readonly()) return;
     const current = this.levels()[index];
     this.levelChange.emit({ index, level: current === lvl ? lvl - 1 : lvl });
   }

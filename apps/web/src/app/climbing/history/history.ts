@@ -10,6 +10,9 @@ import {
 import { inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon } from '../../shared/icon/icon';
+import { entryToLevel } from '../competition/competition-ladder';
+import { CompetitionMap } from '../competition/competition-map';
+import { CompetitionStep } from '../competition/competition-step';
 import {
   ClimbingService,
   type Discipline,
@@ -30,12 +33,13 @@ const DISCIPLINE_LABEL: Record<Discipline, string> = {
  * total + compact histogram, computed by the API) and expands in place to the
  * full per-grade breakdown, metadata and note. A combined boulder + rope
  * training (#67) is labelled "Boulder + lina" and stacks one captioned
- * mini-histogram per discipline block. Pages load on scroll via an
+ * mini-histogram per discipline block. A competition shows its route map
+ * collapsed and the full read-only route list once expanded. Pages load on scroll via an
  * IntersectionObserver sentinel. Folded from prototype variant A.
  */
 @Component({
   selector: 'lh-climbing-history',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, CompetitionMap, CompetitionStep],
   templateUrl: './history.html',
   styleUrl: './history.scss',
   encapsulation: ViewEncapsulation.None,
@@ -59,6 +63,8 @@ export class History implements OnDestroy {
   protected readonly year = new Date().getFullYear();
 
   private cursor: string | null = null;
+  /** Per-route ladder levels of a competition, computed once per item. */
+  private readonly levelsCache = new WeakMap<SessionListItem, number[]>();
   private readonly open = signal<string | null>(null);
 
   constructor() {
@@ -125,6 +131,18 @@ export class History implements OnDestroy {
   }
   protected toggle(id: string): void {
     this.open.update((cur) => (cur === id ? null : id));
+  }
+
+  /** A competition's routes as ladder levels (0 = nothing), by position. */
+  protected compLevels(s: SessionListItem): number[] {
+    const comp = s.competition;
+    if (!comp) return [];
+    let levels = this.levelsCache.get(s);
+    if (!levels) {
+      levels = comp.entries.map((e) => entryToLevel(e, comp.config));
+      this.levelsCache.set(s, levels);
+    }
+    return levels;
   }
 
   /** A boulder + rope training in one session (#67). */
