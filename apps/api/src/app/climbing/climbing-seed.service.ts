@@ -21,6 +21,11 @@ const SCALE_SEEDS: ScaleSeed[] = [
     labels: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
   },
   {
+    name: 'Delta',
+    discipline: Discipline.BOULDER,
+    labels: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
+  },
+  {
     name: 'Font',
     discipline: Discipline.BOULDER,
     labels: [

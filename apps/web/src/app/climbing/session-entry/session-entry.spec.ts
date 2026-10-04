@@ -301,6 +301,36 @@ describe('SessionEntry', () => {
       expect(c.model().scaleIds['ROPE']).toBe('scale-r');
     });
 
+    it('defaults boulder to the Delta scale when nothing is remembered', async () => {
+      const delta: GradeScale = {
+        id: 'scale-delta',
+        name: 'Delta',
+        discipline: 'BOULDER',
+        grades: [{ id: 'd1', scaleId: 'scale-delta', rank: 1, label: '1' }],
+      };
+      const fixture = await renderWithScales([SCALE, delta, ROPE_SCALE]);
+      const c = fixture.componentInstance as unknown as Combo;
+
+      expect(c.model().scaleIds).toEqual({
+        BOULDER: 'scale-delta',
+        ROPE: 'scale-r',
+      });
+    });
+
+    it('a remembered boulder scale still wins over the Delta default', async () => {
+      localStorage.setItem('lh.climbing.lastScaleId.BOULDER', 'scale-1');
+      const delta: GradeScale = {
+        id: 'scale-delta',
+        name: 'Delta',
+        discipline: 'BOULDER',
+        grades: [],
+      };
+      const fixture = await renderWithScales([SCALE, delta]);
+      const c = fixture.componentInstance as unknown as Combo;
+
+      expect(c.model().scaleIds['BOULDER']).toBe('scale-1');
+    });
+
     it('switching to COMP falls back to Boulder', async () => {
       const fixture = await renderWithScales([SCALE, ROPE_SCALE]);
       const c = pickCombo(fixture);

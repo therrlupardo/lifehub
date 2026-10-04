@@ -49,6 +49,11 @@ const DISCIPLINE_LABEL: Record<Discipline, string> = {
   ROPE: 'Lina',
 };
 
+/** Scale preselected for a discipline when nothing was remembered yet. */
+const DEFAULT_SCALE_NAME: Partial<Record<Discipline, string>> = {
+  BOULDER: 'Delta',
+};
+
 /** Step-1 discipline pick — one discipline, or a combined training (#67). */
 type DisciplineChoice = Discipline | 'COMBO';
 
@@ -118,8 +123,9 @@ function initialDiscipline(): DisciplineChoice {
 
 /**
  * The scale to preselect for a discipline: the one last used for it, else the
- * pre-#67 remembered scale if it fits the discipline, else the first scale
- * hinted for it, else the first scale at all.
+ * pre-#67 remembered scale if it fits the discipline, else the discipline's
+ * default scale (Delta for boulder), else the first scale hinted for it, else
+ * the first scale at all.
  */
 function seedScale(list: GradeScale[], d: Discipline): string {
   const fits = (s: GradeScale) => s.discipline === null || s.discipline === d;
@@ -128,6 +134,7 @@ function seedScale(list: GradeScale[], d: Discipline): string {
   return (
     byId(localStorage.getItem(lastScaleKey(d)))?.id ??
     (legacy && fits(legacy) ? legacy.id : undefined) ??
+    list.find((s) => s.name === DEFAULT_SCALE_NAME[d])?.id ??
     list.find((s) => s.discipline === d)?.id ??
     list[0].id
   );
