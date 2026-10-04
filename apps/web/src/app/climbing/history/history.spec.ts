@@ -125,7 +125,7 @@ describe('History (#44)', () => {
 
     expect(
       el.querySelector('[data-testid="combo-badge"]')?.textContent?.trim(),
-    ).toBe('Bulder + lina');
+    ).toBe('Boulder + lina');
     expect(el.querySelector('.lh-history__tags')?.textContent).toContain(
       'Murall · Francuska',
     );
@@ -143,7 +143,7 @@ describe('History (#44)', () => {
       h.textContent?.replace(/\s+/g, ' ').trim(),
     );
     expect(heads).toEqual([
-      'Bulder · Murall · 9 przejść',
+      'Boulder · Murall · 9 przejść',
       'Lina · Francuska · 5 przejść',
     ]);
     expect(el.querySelectorAll('.lh-history__facts').length).toBe(1);
@@ -155,7 +155,7 @@ describe('History (#44)', () => {
 
     expect(el.querySelector('[data-testid="combo-badge"]')).toBeNull();
     const tags = el.querySelector('.lh-history__tags')?.textContent ?? '';
-    expect(tags.replace(/\s+/g, ' ').trim()).toBe('Bulder · Font');
+    expect(tags.replace(/\s+/g, ' ').trim()).toBe('Boulder · Font');
   });
 
   it('shows the empty state when there are no sessions', () => {
