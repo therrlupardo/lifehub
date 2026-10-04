@@ -3,6 +3,8 @@ import { CONTRIBUTION_SOURCES } from './contribution-source';
 import { ContributionSourceRegistry } from './contribution-source.registry';
 import { ManualSource } from './sources/manual.source';
 import { ManualEntryService } from './manual-entry.service';
+import { GoalContributionsService } from './goal-contributions.service';
+import { OwnedGoalLookup } from './owned-goal.lookup';
 import { GoalsService } from './goals.service';
 import { GoalsController } from './goals.controller';
 import { GoalEntriesController } from './goal-entries.controller';
@@ -17,6 +19,8 @@ import { ClimbingMaxGradeSource } from '../climbing/sources/climbing-max-grade.s
   providers: [
     ManualSource,
     ManualEntryService,
+    GoalContributionsService,
+    OwnedGoalLookup,
     GoalsService,
     ContributionSourceRegistry,
     // Strategy list injected into the registry. Modules own their sources and

@@ -1,14 +1,18 @@
 import {
-  BadRequestException,
   Body,
   Controller,
+  Delete,
+  Get,
+  HttpCode,
   Param,
+  Patch,
   Post,
 } from '@nestjs/common';
+import type { ContributionView, ManualEntryView } from '@lifehub/domain';
 import { CurrentUser } from '../auth/current-user.decorator';
-import { GoalsService } from './goals.service';
 import { ManualEntryService } from './manual-entry.service';
-import { CreateEntryDto, validateCreateEntry } from './goal-entries.dto';
+import { GoalContributionsService } from './goal-contributions.service';
+import type { CreateEntryDto } from './goal-entries.dto';
 
 /**
  * Per-goal history: manual entries and contributions (#48, #49). Lives apart
@@ -17,9 +21,20 @@ import { CreateEntryDto, validateCreateEntry } from './goal-entries.dto';
 @Controller('goals/:id')
 export class GoalEntriesController {
   constructor(
-    private readonly goals: GoalsService,
     private readonly entries: ManualEntryService,
+    private readonly contributions: GoalContributionsService,
   ) {}
+
+  // region manual entries
+
+  /** Entries of a manual goal, newest first. */
+  @Get('entries')
+  listEntries(
+    @CurrentUser() userId: string,
+    @Param('id') id: string,
+  ): Promise<ManualEntryView[]> {
+    return this.entries.list(userId, id);
+  }
 
   /** Add a manual entry — only for goals whose source is `manual`. */
   @Post('entries')
@@ -28,14 +43,38 @@ export class GoalEntriesController {
     @Param('id') id: string,
     @Body() dto: CreateEntryDto,
   ): Promise<{ id: string }> {
-    validateCreateEntry(dto);
-    const sourceKey = await this.goals.findSourceKey(userId, id);
-    if (sourceKey !== 'manual') {
-      throw new BadRequestException(
-        'Manual entries are only allowed for goals with the manual source',
-      );
-    }
-    const entry = await this.entries.create(userId, id, dto);
+    const entry = await this.entries.create(userId, id, dto, new Date());
     return { id: entry.id };
+  }
+
+  @Patch('entries/:entryId')
+  updateEntry(
+    @CurrentUser() userId: string,
+    @Param('id') id: string,
+    @Param('entryId') entryId: string,
+    @Body() dto: CreateEntryDto,
+  ): Promise<ManualEntryView> {
+    return this.entries.update(userId, id, entryId, dto, new Date());
+  }
+
+  @Delete('entries/:entryId')
+  @HttpCode(204)
+  async removeEntry(
+    @CurrentUser() userId: string,
+    @Param('id') id: string,
+    @Param('entryId') entryId: string,
+  ): Promise<void> {
+    await this.entries.remove(userId, id, entryId, new Date());
+  }
+
+  // endregion
+
+  /** The goal's contributions within its year, newest first. */
+  @Get('contributions')
+  listContributions(
+    @CurrentUser() userId: string,
+    @Param('id') id: string,
+  ): Promise<ContributionView[]> {
+    return this.contributions.list(userId, id);
   }
 }

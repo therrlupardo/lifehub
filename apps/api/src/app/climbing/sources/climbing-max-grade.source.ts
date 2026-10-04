@@ -30,7 +30,7 @@ export class ClimbingMaxGradeSource implements ContributionSource {
     const blocks = await this.prisma.sessionBlock.findMany({
       where: { scaleId, session: { userId: ctx.userId } },
       select: {
-        session: { select: { date: true } },
+        session: { select: { id: true, date: true } },
         entries: {
           where: { gradeId: { not: null } },
           select: { id: true, grade: { select: { rank: true } } },
@@ -46,6 +46,7 @@ export class ClimbingMaxGradeSource implements ContributionSource {
             eventDate: block.session.date,
             value: entry.grade.rank,
             ref: entry.id,
+            sessionId: block.session.id,
           });
         }
       }

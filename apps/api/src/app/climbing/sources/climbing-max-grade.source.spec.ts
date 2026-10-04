@@ -7,7 +7,7 @@ describe('ClimbingMaxGradeSource', () => {
   it('emits one rank contribution per graded entry, pinned to the scale', async () => {
     const findMany = jest.fn().mockResolvedValue([
       {
-        session: { date: may },
+        session: { id: 's1', date: may },
         entries: [
           { id: 'e1', grade: { rank: 6 } },
           { id: 'e2', grade: { rank: 8 } },
@@ -30,7 +30,7 @@ describe('ClimbingMaxGradeSource', () => {
     expect(findMany).toHaveBeenCalledWith({
       where: { scaleId: 'scaleA', session: { userId: 'u1' } },
       select: {
-        session: { select: { date: true } },
+        session: { select: { id: true, date: true } },
         entries: {
           where: { gradeId: { not: null } },
           select: { id: true, grade: { select: { rank: true } } },
@@ -38,8 +38,8 @@ describe('ClimbingMaxGradeSource', () => {
       },
     });
     expect(contribs).toEqual([
-      { eventDate: may, value: 6, ref: 'e1' },
-      { eventDate: may, value: 8, ref: 'e2' },
+      { eventDate: may, value: 6, ref: 'e1', sessionId: 's1' },
+      { eventDate: may, value: 8, ref: 'e2', sessionId: 's1' },
     ]);
   });
 

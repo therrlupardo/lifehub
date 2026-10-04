@@ -89,6 +89,7 @@ export class ClimbingAscentsSource implements ContributionSource {
               eventDate: session.date,
               value: entry.count,
               ref: entry.id,
+              sessionId: session.id,
             });
           }
         } else {
@@ -97,6 +98,7 @@ export class ClimbingAscentsSource implements ContributionSource {
             eventDate: session.date,
             value: entry.count,
             ref: entry.id,
+            sessionId: session.id,
           });
         }
       }
@@ -108,6 +110,7 @@ export class ClimbingAscentsSource implements ContributionSource {
               eventDate: session.date,
               value: 1,
               ref: comp.id,
+              sessionId: session.id,
             });
           }
         }
