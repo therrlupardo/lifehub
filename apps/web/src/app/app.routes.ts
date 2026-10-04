@@ -28,6 +28,32 @@ export const appRoutes: Route[] = [
           import('./climbing/history/history').then((m) => m.History),
       },
       {
+        // Annual goals management: list with a year switch (#46).
+        path: 'goals',
+        loadComponent: () =>
+          import('./goals/goal-list/goal-list').then((m) => m.GoalList),
+      },
+      {
+        // Create a goal (#46).
+        path: 'goals/new',
+        loadComponent: () =>
+          import('./goals/goal-form/goal-form').then((m) => m.GoalForm),
+      },
+      {
+        // Goal details: progress, contribution history, manual entries (#48).
+        path: 'goals/:id',
+        loadComponent: () =>
+          import('./goals/goal-details/goal-details').then(
+            (m) => m.GoalDetails,
+          ),
+      },
+      {
+        // Edit a goal (#46) — same form, prefilled.
+        path: 'goals/:id/edit',
+        loadComponent: () =>
+          import('./goals/goal-form/goal-form').then((m) => m.GoalForm),
+      },
+      {
         // Home-training module (Etap 2, ticket 003/012): routine list.
         path: 'training/routines',
         loadComponent: () =>
