@@ -45,6 +45,8 @@ export class Shell {
 
   protected readonly nav: NavItem[] = [
     { label: 'Kokpit', icon: 'pi pi-home', link: '/', exact: true },
+    // Annual goals management (#46): list, create/edit and details.
+    { label: 'Cele', icon: 'pi pi-flag', link: '/goals', exact: false },
     // PROTOTYPE (issue #44) — climbing is now a category; adding a session lives
     // INSIDE it (button on the history screen), not as a top-level nav item.
     // Icon is a placeholder — the real category icon is one of the `climb`

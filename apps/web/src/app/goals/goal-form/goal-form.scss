@@ -1,0 +1,225 @@
+@use '../../../styles/mixins' as *;
+
+// ViewEncapsulation.None: every selector is scoped by the `lh-goal-form` BEM
+// prefix. Surfaces, text and the accent follow the AuroraPreset theme tokens.
+
+.lh-goal-form {
+  max-width: 640px;
+  margin: 0 auto;
+  padding-bottom: 4rem;
+
+  &__head {
+    display: grid;
+    gap: 0.375rem;
+    margin-bottom: 1rem;
+  }
+
+  &__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    justify-self: start;
+    font-size: 0.875rem;
+    color: var(--p-text-muted-color);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--p-primary-color);
+    }
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  &__state {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 2.5rem 1rem;
+    margin: 0;
+    text-align: center;
+    color: var(--p-text-muted-color);
+  }
+
+  &__error {
+    margin: 0;
+    color: var(--lh-danger);
+  }
+
+  &__locked {
+    @include surface;
+
+    display: flex;
+    gap: 0.875rem;
+    padding: 1rem 1.25rem;
+
+    .pi {
+      margin-top: 0.2rem;
+      color: var(--p-text-muted-color);
+    }
+  }
+
+  &__locked-title {
+    margin: 0 0 0.375rem;
+    font-weight: 600;
+  }
+
+  &__locked-text {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--p-text-muted-color);
+  }
+
+  &__steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.375rem;
+    margin-bottom: 0.75rem;
+  }
+
+  &__step {
+    padding: 0.5rem 0.25rem;
+    border: 1px solid var(--p-content-border-color);
+    border-radius: var(--lh-radius-sm);
+    background: none;
+    color: var(--p-text-muted-color);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &--active {
+      background: var(--lh-nav-active-bg);
+      border-color: var(--p-primary-color);
+      color: var(--p-text-color);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  &__panel {
+    @include surface;
+
+    padding: 1.25rem;
+  }
+
+  &__body {
+    display: grid;
+    gap: 1.125rem;
+  }
+
+  &__sources {
+    display: grid;
+    gap: 0.625rem;
+  }
+
+  &__source {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    width: 100%;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--p-content-border-color);
+    border-radius: var(--lh-radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      border-color: var(--p-primary-color);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--lh-focus-ring);
+      outline-offset: 2px;
+    }
+
+    &--active {
+      border-color: var(--p-primary-color);
+      background: var(--lh-nav-active-bg);
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+
+    &:disabled:not(.lh-goal-form__source--active) {
+      opacity: 0.5;
+    }
+  }
+
+  &__source-icon {
+    font-size: 1.25rem;
+    color: var(--p-primary-color);
+  }
+
+  &__source-text {
+    display: grid;
+    gap: 0.125rem;
+  }
+
+  &__source-hint {
+    font-size: 0.8125rem;
+    color: var(--p-text-muted-color);
+  }
+
+  &__field {
+    @include field;
+  }
+
+  &__label {
+    @include caption;
+  }
+
+  &__hint {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--p-text-muted-color);
+  }
+
+  &__pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+
+    @media (max-width: 480px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__summary {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--p-primary-color);
+  }
+
+  &__control {
+    width: 100%;
+  }
+
+  &__readonly {
+    @include numeric;
+
+    font-weight: 600;
+  }
+
+  &__foot {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  &__primary {
+    margin-left: auto;
+  }
+}

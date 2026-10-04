@@ -1,0 +1,305 @@
+<section class="lh-goal-form">
+  <header class="lh-goal-form__head">
+    <a
+      class="lh-goal-form__back"
+      [routerLink]="isEdit() ? ['/goals', goalId()] : ['/goals']"
+      data-testid="goal-form-cancel"
+    >
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      <span>{{ isEdit() ? 'Wróć do celu' : 'Cele' }}</span>
+    </a>
+    <h1 class="lh-goal-form__title">
+      {{ isEdit() ? 'Edycja celu' : 'Nowy cel roczny' }}
+    </h1>
+  </header>
+
+  @if (isEdit() && goal.isLoading()) {
+  <p class="lh-goal-form__state" data-testid="goal-loading">Ładowanie celu…</p>
+  } @else if (isEdit() && goal.error()) {
+  <div class="lh-goal-form__state" data-testid="goal-load-error">
+    <p class="lh-goal-form__error">Nie udało się wczytać celu.</p>
+    <p-button
+      label="Spróbuj ponownie"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      size="small"
+      (onClick)="goal.reload()"
+    />
+  </div>
+  } @else if (locked()) {
+  <div class="lh-goal-form__locked" data-testid="goal-locked">
+    <i class="pi pi-lock" aria-hidden="true"></i>
+    <div>
+      <p class="lh-goal-form__locked-title">
+        Definicji tego celu nie można już zmieniać ({{ lockNote() }}).
+      </p>
+      <p class="lh-goal-form__locked-text">
+        Cel można edytować tylko w jego roku. Po zakończeniu roku w oknie
+        uzupełnień (do 31 stycznia) można jeszcze poprawiać wpisy ręczne, a
+        potem cel zostaje zamrożony.
+      </p>
+    </div>
+  </div>
+  } @else {
+  <nav class="lh-goal-form__steps" aria-label="Kroki celu">
+    @for (tab of steps; track tab.step) {
+    <button
+      type="button"
+      class="lh-goal-form__step"
+      [class.lh-goal-form__step--active]="step() === tab.step"
+      [attr.aria-current]="step() === tab.step ? 'step' : null"
+      [disabled]="!stepEnabled(tab.step)"
+      (click)="goTo(tab.step)"
+      [attr.data-testid]="'step-tab-' + tab.step"
+    >
+      {{ tab.label }}
+    </button>
+    }
+  </nav>
+
+  <div class="lh-goal-form__panel">
+    @switch (step()) {
+    <!-- Step 1 — what is counted -->
+    @case (1) {
+    <div class="lh-goal-form__body" data-testid="step-1">
+      @if (isEdit()) {
+      <p class="lh-goal-form__hint">
+        Źródło jest częścią tożsamości celu — nie można go zmienić.
+      </p>
+      }
+      <div class="lh-goal-form__sources" role="radiogroup" aria-label="Źródło">
+        @for (option of sourceOptions; track option.key) {
+        <button
+          type="button"
+          role="radio"
+          class="lh-goal-form__source"
+          [class.lh-goal-form__source--active]="sourceKey() === option.key"
+          [attr.aria-checked]="sourceKey() === option.key"
+          [disabled]="isEdit()"
+          (click)="pickSource(option.key)"
+          [attr.data-testid]="'source-' + option.key"
+        >
+          <i
+            class="lh-goal-form__source-icon"
+            [class]="option.icon"
+            aria-hidden="true"
+          ></i>
+          <span class="lh-goal-form__source-text">
+            <b>{{ option.label }}</b>
+            <span class="lh-goal-form__source-hint">{{ option.hint }}</span>
+          </span>
+        </button>
+        }
+      </div>
+    </div>
+    }
+
+    <!-- Step 2 — source filters -->
+    @case (2) {
+    <div class="lh-goal-form__body" data-testid="step-2">
+      @switch (sourceKey()) { @case ('climbing.sessions') {
+      <div class="lh-goal-form__field">
+        <span class="lh-goal-form__label">Dyscyplina</span>
+        <p-selectbutton
+          [options]="disciplineOptions"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          [formField]="goalForm.discipline"
+          data-testid="discipline-select"
+        />
+      </div>
+      } @case ('climbing.ascents') {
+      <div class="lh-goal-form__field">
+        <span class="lh-goal-form__label">Dyscyplina</span>
+        <p-selectbutton
+          [options]="disciplineOptions"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          [formField]="goalForm.discipline"
+          data-testid="discipline-select"
+        />
+      </div>
+      <div class="lh-goal-form__field">
+        <span class="lh-goal-form__label">Minimalny stopień (opcjonalnie)</span>
+        <div class="lh-goal-form__pair">
+          <p-select
+            [options]="minGradeScales()"
+            optionLabel="name"
+            optionValue="id"
+            [loading]="scales.isLoading()"
+            [showClear]="true"
+            placeholder="Skala"
+            [formField]="$any(goalForm.minGradeScaleId)"
+            [fluid]="true"
+            appendTo="body"
+            data-testid="min-grade-scale-select"
+          />
+          <p-select
+            [options]="minGradeOptions()"
+            optionLabel="label"
+            optionValue="id"
+            [showClear]="true"
+            placeholder="Dowolny stopień"
+            [formField]="$any(goalForm.minGradeId)"
+            [fluid]="true"
+            appendTo="body"
+            data-testid="min-grade-select"
+          />
+        </div>
+        <span class="lh-goal-form__hint"
+          >Bez stopnia liczą się wszystkie przejścia.</span
+        >
+      </div>
+      } @case ('climbing.maxGrade') {
+      <div class="lh-goal-form__field">
+        <span class="lh-goal-form__label">Skala</span>
+        <p-select
+          [options]="scales.value()"
+          optionLabel="name"
+          optionValue="id"
+          [loading]="scales.isLoading()"
+          placeholder="Wybierz skalę"
+          [formField]="$any(goalForm.scaleId)"
+          [fluid]="true"
+          appendTo="body"
+          data-testid="scale-select"
+        />
+      </div>
+      } @case ('manual') {
+      <div class="lh-goal-form__field">
+        <span class="lh-goal-form__label">Jak liczymy</span>
+        <p-selectbutton
+          [options]="shapeOptions"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          [formField]="goalForm.shape"
+          data-testid="shape-select"
+        />
+      </div>
+      <div class="lh-goal-form__field">
+        <span class="lh-goal-form__label">Cel osiągnięty, gdy wynik jest</span>
+        <p-selectbutton
+          [options]="comparatorOptions"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          [formField]="goalForm.comparator"
+          data-testid="comparator-select"
+        />
+      </div>
+      } } @if (scales.error()) {
+      <p class="lh-goal-form__error" data-testid="scales-error">
+        Nie udało się wczytać skal trudności.
+      </p>
+      }
+    </div>
+    }
+
+    <!-- Step 3 — name, year, target -->
+    @default {
+    <div class="lh-goal-form__body" data-testid="step-3">
+      <p class="lh-goal-form__summary" data-testid="source-summary">
+        {{ sourceLabel() }}
+      </p>
+
+      <label class="lh-goal-form__field">
+        <span class="lh-goal-form__label">Nazwa</span>
+        <input
+          pInputText
+          class="lh-goal-form__control"
+          [formField]="goalForm.name"
+          [placeholder]="namePlaceholder()"
+          data-testid="name-input"
+        />
+      </label>
+
+      <div class="lh-goal-form__field">
+        <span class="lh-goal-form__label">Rok</span>
+        @if (isEdit()) {
+        <span class="lh-goal-form__readonly" data-testid="year-readonly"
+          >{{ model().year }}</span
+        >
+        } @else {
+        <p-selectbutton
+          [options]="yearOptions"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          [formField]="goalForm.year"
+          data-testid="year-select"
+        />
+        }
+      </div>
+
+      <div class="lh-goal-form__field">
+        <span class="lh-goal-form__label">Cel</span>
+        @if (sourceKey() === 'climbing.maxGrade') {
+        <p-select
+          [options]="targetGradeOptions()"
+          optionLabel="label"
+          optionValue="rank"
+          placeholder="Wybierz stopień"
+          [formField]="$any(goalForm.targetValue)"
+          [fluid]="true"
+          appendTo="body"
+          data-testid="target-grade-select"
+        />
+        } @else {
+        <p-inputnumber
+          [formField]="$any(goalForm.targetValue)"
+          [min]="0"
+          [maxFractionDigits]="2"
+          [fluid]="true"
+          placeholder="np. 50"
+          data-testid="target-input"
+        />
+        }
+      </div>
+
+      @if (saveError(); as message) {
+      <p class="lh-goal-form__error" role="alert" data-testid="save-error">
+        {{ message }}
+      </p>
+      }
+    </div>
+    } }
+  </div>
+
+  <footer class="lh-goal-form__foot">
+    @if (step() > 1) {
+    <p-button
+      label="Wstecz"
+      icon="pi pi-arrow-left"
+      severity="secondary"
+      [text]="true"
+      (onClick)="back()"
+      data-testid="back-button"
+    />
+    } @if (step() < 3) {
+    <p-button
+      class="lh-goal-form__primary"
+      label="Dalej"
+      icon="pi pi-arrow-right"
+      iconPos="right"
+      [disabled]="!nextEnabled()"
+      (onClick)="next()"
+      data-testid="next-button"
+    />
+    } @else {
+    <p-button
+      class="lh-goal-form__primary"
+      [label]="isEdit() ? 'Zapisz zmiany' : 'Dodaj cel'"
+      icon="pi pi-check"
+      [loading]="saving()"
+      [disabled]="!canSave()"
+      (onClick)="save()"
+      data-testid="save-button"
+    />
+    }
+  </footer>
+  }
+</section>

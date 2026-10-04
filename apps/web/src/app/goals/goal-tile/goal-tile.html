@@ -2,18 +2,18 @@
   <header class="lh-tile__head">
     <h3 class="lh-tile__name">{{ goal().name }}</h3>
     @if (achieved()) {
-    <span
-      class="lh-tile__badge"
+    <i
+      class="lh-tile__badge pi pi-check-circle"
       data-testid="achieved-badge"
       title="Cel osiągnięty"
-      >✓</span
-    >
+      aria-label="Cel osiągnięty"
+    ></i>
     }
   </header>
 
   <p class="lh-tile__value" data-testid="tile-value">
-    <span class="lh-tile__current">{{ format(current()) }}</span>
-    <span class="lh-tile__target">/ {{ format(target()) }}</span>
+    <span class="lh-tile__current">{{ labels().current }}</span>
+    <span class="lh-tile__target">/ {{ labels().target }}</span>
   </p>
 
   <div
