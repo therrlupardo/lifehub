@@ -2,16 +2,24 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
-import type { GoalState } from '@lifehub/domain';
+import { goalYearOf, type GoalView } from '@lifehub/domain';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { GoalsService } from './goals.service';
 import { ContributionSourceRegistry } from './contribution-source.registry';
-import { CreateGoalDto, validateCreateGoal } from './goals.dto';
+import {
+  type CreateGoalDto,
+  type UpdateGoalDto,
+  validateCreateGoal,
+  validateUpdateGoal,
+} from './goals.dto';
 
 @Controller('goals')
 export class GoalsController {
@@ -20,13 +28,16 @@ export class GoalsController {
     private readonly registry: ContributionSourceRegistry,
   ) {}
 
-  /** Create a goal. Validates target shape and source existence. */
+  /**
+   * Create a goal for the current or next year. Validates the target, the
+   * shape allowed by the source and the source's existence.
+   */
   @Post()
   async create(
     @CurrentUser() userId: string,
     @Body() dto: CreateGoalDto,
   ): Promise<{ id: string }> {
-    validateCreateGoal(dto);
+    validateCreateGoal(dto, this.goals.now());
     if (!this.registry.has(dto.sourceKey)) {
       throw new BadRequestException(`Unknown source: ${dto.sourceKey}`);
     }
@@ -40,23 +51,58 @@ export class GoalsController {
     return { id: goal.id };
   }
 
-  /** List goals together with their computed state. */
+  /** The goals of one year (default: the current year, Polish time). */
   @Get()
   async list(
     @CurrentUser() userId: string,
+    @Query('year') year?: string,
     @Query('asOf') asOf?: string,
-  ): Promise<Array<{ id: string; name: string; state: GoalState }>> {
-    return this.goals.list(userId, this.resolveAsOf(asOf));
+  ): Promise<GoalView[]> {
+    return this.goals.list(
+      userId,
+      this.resolveYear(year),
+      this.resolveAsOf(asOf),
+    );
   }
 
-  /** State of a single goal. */
+  /** A single goal with its definition, editability and state. */
   @Get(':id')
   async getOne(
     @CurrentUser() userId: string,
     @Param('id') id: string,
     @Query('asOf') asOf?: string,
-  ): Promise<GoalState> {
-    return this.goals.getState(userId, id, this.resolveAsOf(asOf));
+  ): Promise<GoalView> {
+    return this.goals.getView(userId, id, this.resolveAsOf(asOf));
+  }
+
+  /** Edit a goal's definition — only while the goal is `OPEN`. */
+  @Patch(':id')
+  async update(
+    @CurrentUser() userId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateGoalDto,
+  ): Promise<GoalView> {
+    validateUpdateGoal(dto);
+    return this.goals.updateGoal(userId, id, dto);
+  }
+
+  /** Delete a goal and its manual entries — while `OPEN` or `GRACE`. */
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(
+    @CurrentUser() userId: string,
+    @Param('id') id: string,
+  ): Promise<void> {
+    await this.goals.deleteGoal(userId, id);
+  }
+
+  /** Parses the optional `year` query, defaulting to the current goal year. */
+  private resolveYear(year?: string): number {
+    if (year === undefined) return goalYearOf(this.goals.now());
+    if (!/^\d{4}$/.test(year)) {
+      throw new BadRequestException('year must be a four-digit year');
+    }
+    return Number(year);
   }
 
   /** Parses the optional `asOf` query into a Date, defaulting to now. */

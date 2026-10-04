@@ -8,7 +8,7 @@ import {
 import { CurrentUser } from '../auth/current-user.decorator';
 import { GoalsService } from './goals.service';
 import { ManualEntryService } from './manual-entry.service';
-import { CreateEntryDto, validateCreateEntry } from './goals.dto';
+import { CreateEntryDto, validateCreateEntry } from './goal-entries.dto';
 
 /**
  * Per-goal history: manual entries and contributions (#48, #49). Lives apart
