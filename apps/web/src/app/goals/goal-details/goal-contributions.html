@@ -1,0 +1,41 @@
+@if (!days().length) {
+<p class="lh-contributions__empty" data-testid="contributions-empty">
+  Brak wkładów w tym roku
+</p>
+} @else {
+<ol class="lh-contributions">
+  @for (day of days(); track day.key) {
+  <li class="lh-contributions__day" data-testid="contribution-day">
+    <h3 class="lh-contributions__date">{{ day.label }}</h3>
+    <ul class="lh-contributions__list">
+      @for (contribution of day.contributions; track contribution.ref) {
+      <li class="lh-contributions__item" data-testid="contribution">
+        <i
+          class="lh-contributions__kind pi"
+          [class.pi-pencil]="contribution.kind === 'manual'"
+          [class.pi-bolt]="contribution.kind === 'auto'"
+          [title]="contribution.kind === 'manual' ? 'Wpis ręczny' : 'Automatyczny'"
+          aria-hidden="true"
+        ></i>
+        <span class="lh-contributions__source">
+          @if (contribution.sessionId) {
+          <a
+            class="lh-contributions__link"
+            routerLink="/climbing/history"
+            [queryParams]="{ session: contribution.sessionId }"
+            data-testid="contribution-session-link"
+            >Sesja wspinaczkowa <i class="pi pi-angle-right"></i
+          ></a>
+          } @else if (contribution.kind === 'manual') { Wpis ręczny } @else {
+          Automatyczny }
+        </span>
+        <b class="lh-contributions__value" data-testid="contribution-value"
+          >{{ contribution.label ?? (contribution.value | number: '1.0-2') }}</b
+        >
+      </li>
+      }
+    </ul>
+  </li>
+  }
+</ol>
+}

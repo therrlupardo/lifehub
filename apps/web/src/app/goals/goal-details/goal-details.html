@@ -1,0 +1,119 @@
+<div class="lh-goal-details">
+  <a class="lh-goal-details__back" routerLink="/goals">
+    <i class="pi pi-arrow-left" aria-hidden="true"></i> Cele
+  </a>
+
+  @if (notFound()) {
+  <div class="lh-goal-details__state" data-testid="goal-not-found">
+    <p>Nie znaleziono takiego celu.</p>
+    <a routerLink="/goals">Wróć do listy celów</a>
+  </div>
+  } @else if (goalResource.error()) {
+  <div class="lh-goal-details__state" data-testid="goal-error">
+    <p>Nie udało się wczytać celu.</p>
+    <p-button
+      label="Spróbuj ponownie"
+      severity="secondary"
+      size="small"
+      (onClick)="refresh()"
+    />
+  </div>
+  } @else if (goal(); as goal) {
+  <header class="lh-goal-details__head">
+    <div class="lh-goal-details__heading">
+      <h1 class="lh-goal-details__title" data-testid="goal-name">
+        {{ goal.name }}
+      </h1>
+      <p class="lh-goal-details__sub" data-testid="goal-source">
+        {{ goal.sourceKey | goalSourceLabel }} · {{ goal.year }}
+      </p>
+    </div>
+    <div class="lh-goal-details__actions">
+      @if (canEdit()) {
+      <a
+        pButton
+        class="lh-goal-details__action"
+        [routerLink]="['/goals', goal.id, 'edit']"
+        severity="secondary"
+        [outlined]="true"
+        size="small"
+        data-testid="goal-edit"
+      >
+        <i class="pi pi-pencil" pButtonIcon></i>
+        <span pButtonLabel>Edytuj</span>
+      </a>
+      } @if (canDelete()) {
+      <p-button
+        label="Usuń"
+        icon="pi pi-trash"
+        severity="danger"
+        [outlined]="true"
+        size="small"
+        [loading]="deleting()"
+        (onClick)="confirmDelete()"
+        data-testid="goal-delete"
+      />
+      }
+    </div>
+  </header>
+
+  @if (deleteError(); as message) {
+  <p class="lh-error" role="alert" data-testid="goal-delete-error">
+    {{ message }}
+  </p>
+  } @switch (goal.editability) { @case ('GRACE') {
+  <p
+    class="lh-goal-details__banner"
+    role="status"
+    data-testid="editability-banner"
+  >
+    <i class="pi pi-clock" aria-hidden="true"></i>
+    Okno uzupełnień: do 31.01.{{ goal.year + 1 }} możesz jeszcze dodawać i
+    poprawiać wpisy ręczne.
+  </p>
+  } @case ('FROZEN') {
+  <p
+    class="lh-goal-details__banner lh-goal-details__banner--frozen"
+    role="status"
+    data-testid="editability-banner"
+  >
+    <i class="pi pi-lock" aria-hidden="true"></i>
+    Cel zamrożony — tylko do odczytu.
+  </p>
+  } }
+
+  <lh-goal-tile [goal]="goal" />
+
+  @if (goal.sourceKey === 'manual') {
+  <lh-manual-entries
+    [goalId]="goal.id"
+    [year]="goal.year"
+    [editable]="entriesEditable()"
+    (changed)="refresh()"
+  />
+  }
+
+  <section class="lh-goal-details__history">
+    <h2 class="lh-goal-details__section-title">Historia wkładów</h2>
+    @if (contributionsResource.error()) {
+    <div class="lh-goal-details__state" data-testid="contributions-error">
+      <p>Nie udało się wczytać historii wkładów.</p>
+      <p-button
+        label="Spróbuj ponownie"
+        severity="secondary"
+        size="small"
+        (onClick)="contributionsResource.reload()"
+      />
+    </div>
+    } @else if (contributionsResource.isLoading() && !contributions().length) {
+    <p class="lh-goal-details__state">Ładowanie…</p>
+    } @else {
+    <lh-goal-contributions [contributions]="contributions()" />
+    }
+  </section>
+  } @else {
+  <p class="lh-goal-details__state" data-testid="goal-loading">Ładowanie…</p>
+  }
+</div>
+
+<p-confirmdialog [style]="{ width: 'min(26rem, calc(100vw - 2rem))' }" />

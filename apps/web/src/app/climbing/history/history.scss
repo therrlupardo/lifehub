@@ -69,6 +69,8 @@
   }
 
   &__card {
+    // Deep-link scroll target: clear the fixed mobile top bar.
+    scroll-margin-top: calc(var(--lh-topbar-h) + 1rem);
     border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
     border-radius: 14px;
     overflow: hidden;

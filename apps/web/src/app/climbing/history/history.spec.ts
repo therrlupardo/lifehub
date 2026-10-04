@@ -5,6 +5,7 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { History } from './history';
 import type { SessionListItem, SessionPage } from '../climbing.service';
 
@@ -264,5 +265,66 @@ describe('History (#44)', () => {
     expect(el.querySelector('.lh-history__sub')?.textContent?.trim()).toBe(
       `22 treningi w ${year}`,
     );
+  });
+});
+
+describe('History deep link (?session=<id>, #48)', () => {
+  let httpMock: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'climbing/history', component: History }]),
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    vi.restoreAllMocks();
+  });
+
+  const flushPage = (cursor: string | null, page: SessionPage): void => {
+    const req = httpMock.expectOne((r) => r.url === '/api/climbing/sessions');
+    expect(req.request.params.get('cursor')).toBe(cursor);
+    req.flush(page);
+  };
+
+  it('pages until the linked session is loaded, expands it and scrolls to it', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+
+    await harness.navigateByUrl('/climbing/history?session=s2', History);
+    flushPage(null, { items: [item({ id: 's1' })], nextCursor: 'c1' });
+    httpMock.expectOne('/api/climbing/stats').flush({ thisYear: 2 });
+    flushPage('c1', { items: [item({ id: 's2' })], nextCursor: 'c2' });
+    await harness.fixture.whenStable();
+
+    const el = harness.routeNativeElement as HTMLElement;
+    const card = el.querySelector<HTMLElement>('#session-s2');
+    expect(card?.classList).toContain('lh-history__card--open');
+    expect(
+      el
+        .querySelector('#session-s1')
+        ?.classList.contains('lh-history__card--open'),
+    ).toBe(false);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(card);
+  });
+
+  it('warns and stops paging when the feed ends without the session', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await harness.navigateByUrl('/climbing/history?session=gone', History);
+    flushPage(null, { items: [item({ id: 's1' })], nextCursor: null });
+    httpMock.expectOne('/api/climbing/stats').flush({ thisYear: 1 });
+    await harness.fixture.whenStable();
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('gone'));
   });
 });
