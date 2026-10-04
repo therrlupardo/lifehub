@@ -266,6 +266,13 @@
 }
 
 // Dropdown option / selected-value: scale name plus a muted one-line range.
+/* Mode toggle option: optional app icon (game-icons) before the label. */
+.lh-mode-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
 .lh-scale-opt {
   display: flex;
   align-items: baseline;

@@ -46,7 +46,15 @@
           [ngModel]="mode()"
           (ngModelChange)="setMode($event)"
           data-testid="mode-select"
-        />
+        >
+          <ng-template #item let-option>
+            <span class="lh-mode-opt">
+              @if (option.icon) {
+              <lh-icon [name]="option.icon" [size]="18" />
+              } {{ option.label }}
+            </span>
+          </ng-template>
+        </p-selectbutton>
       </div>
 
       <div class="lh-field">

@@ -32,6 +32,7 @@ import {
   resultKind,
   summarize,
 } from '../competition/competition-ladder';
+import { Icon } from '../../shared/icon/icon';
 import { CompetitionStep } from '../competition/competition-step';
 
 /** Sentinel key for the ungraded "Specjalne" bucket in the counts map. */
@@ -173,6 +174,7 @@ function seedScale(list: GradeScale[], d: Discipline, combo: boolean): string {
     InputTextModule,
     TextareaModule,
     CompetitionStep,
+    Icon,
   ],
   templateUrl: './session-entry.html',
   styleUrl: './session-entry.scss',
@@ -240,8 +242,9 @@ export class SessionEntry {
   protected readonly competitionName = signal('');
 
   protected readonly modeOptions = [
-    { label: 'Trening', value: 'SCALE' as const },
-    { label: '🏆 Zawody', value: 'COMP' as const },
+    { label: 'Trening', value: 'SCALE' as const, icon: null },
+    // Same trophy as competition rows in the history list.
+    { label: 'Zawody', value: 'COMP' as const, icon: 'climbing/trophy' },
   ];
   protected readonly zoneOptions = [
     { label: '1', value: 1 as const },
