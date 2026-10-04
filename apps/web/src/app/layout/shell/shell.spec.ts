@@ -30,6 +30,8 @@ describe('Shell', () => {
     expect(
       compiled.querySelector('[data-testid="nav-/climbing/history"]'),
     ).toBeTruthy();
+    // Annual goals management (#46).
+    expect(compiled.querySelector('[data-testid="nav-/goals"]')).toBeTruthy();
     expect(compiled.querySelector('router-outlet')).toBeTruthy();
   });
 });

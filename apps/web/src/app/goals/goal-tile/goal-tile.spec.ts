@@ -1,30 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { GoalWithState } from '../goals';
+import type { GoalState, GoalView } from '@lifehub/domain';
+import { makeGoalView } from '../goal-view.fixture';
 import { GoalTile } from './goal-tile';
 
-function makeGoal(
-  overrides: Partial<GoalWithState['state']> = {},
-): GoalWithState {
-  return {
-    id: 'goal-1',
-    name: 'Przejścia 6a w 2026',
-    state: {
-      target: 100,
-      current: 40,
-      achieved: false,
-      pace: {
-        asOf: new Date('2026-07-01T00:00:00Z'),
-        currentToDate: 40,
-        expected: 50,
-        delta: -10,
-      },
-      ...overrides,
-    },
-  };
+function makeGoal(overrides: Partial<GoalState> = {}): GoalView {
+  const goal = makeGoalView();
+  return { ...goal, state: { ...goal.state, ...overrides } };
 }
 
 describe('GoalTile', () => {
-  function render(goal: GoalWithState): ComponentFixture<GoalTile> {
+  function render(goal: GoalView): ComponentFixture<GoalTile> {
     const fixture = TestBed.createComponent(GoalTile);
     fixture.componentRef.setInput('goal', goal);
     return fixture;
@@ -89,5 +74,19 @@ describe('GoalTile', () => {
     const fixture = render(makeGoal({ current: null, pace: null }));
     await fixture.whenStable();
     expect(el(fixture, 'tile-value')?.textContent).toContain('0');
+  });
+
+  it('renders grade labels instead of ranks for a grade goal', async () => {
+    const fixture = render({
+      ...makeGoal({ target: 12, current: 11, pace: null }),
+      sourceKey: 'climbing.maxGrade',
+      shape: 'THRESHOLD',
+      display: { target: '7a', current: '6b+' },
+    });
+    await fixture.whenStable();
+    const value = el(fixture, 'tile-value')?.textContent ?? '';
+    expect(value).toContain('6b+');
+    expect(value).toContain('7a');
+    expect(value).not.toContain('12');
   });
 });

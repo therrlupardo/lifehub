@@ -1,5 +1,10 @@
 <section class="lh-goals" data-testid="goals-panel">
-  <h2 class="lh-goals__title">Cele roczne</h2>
+  <header class="lh-goals__head">
+    <h2 class="lh-goals__title">Cele roczne</h2>
+    <a class="lh-goals__all" routerLink="/goals" data-testid="goals-all-link">
+      Wszystkie cele <i class="pi pi-angle-right" aria-hidden="true"></i>
+    </a>
+  </header>
 
   @if (goals.isLoading()) {
   <p class="lh-goals__note" data-testid="goals-loading">Ładowanie celów…</p>
@@ -8,13 +13,28 @@
     Nie udało się wczytać celów.
   </p>
   } @else if (goals.value().length === 0) {
-  <p class="lh-goals__note" data-testid="goals-empty">
-    Brak celów na ten rok. Dodaj pierwszy, aby zobaczyć postęp.
-  </p>
+  <div class="lh-goals__empty" data-testid="goals-empty">
+    <p class="lh-goals__note">
+      Brak celów na ten rok. Dodaj pierwszy, aby zobaczyć postęp.
+    </p>
+    <a
+      class="lh-goals__add"
+      routerLink="/goals/new"
+      data-testid="goals-add-first"
+    >
+      <i class="pi pi-plus" aria-hidden="true"></i> Dodaj pierwszy cel
+    </a>
+  </div>
   } @else {
   <div class="lh-goals__grid">
     @for (goal of goals.value(); track goal.id) {
-    <lh-goal-tile [goal]="goal" />
+    <a
+      class="lh-goals__link"
+      [routerLink]="['/goals', goal.id]"
+      [attr.data-testid]="'goal-link-' + goal.id"
+    >
+      <lh-goal-tile [goal]="goal" />
+    </a>
     }
   </div>
   }

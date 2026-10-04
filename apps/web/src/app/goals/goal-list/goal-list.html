@@ -1,0 +1,114 @@
+<div class="lh-goal-list">
+  <header class="lh-goal-list__head">
+    <h1 class="lh-goal-list__title">Cele roczne</h1>
+    @if (canCreate()) {
+    <a
+      class="lh-goal-list__add"
+      [routerLink]="['/goals/new']"
+      [queryParams]="{ year: year() }"
+      data-testid="goal-add"
+    >
+      <i class="pi pi-plus" aria-hidden="true"></i>
+      <span>Dodaj cel</span>
+    </a>
+    }
+  </header>
+
+  <nav class="lh-goal-list__years" aria-label="Wybór roku">
+    <p-button
+      icon="pi pi-chevron-left"
+      severity="secondary"
+      [text]="true"
+      [rounded]="true"
+      ariaLabel="Poprzedni rok"
+      (onClick)="previousYear()"
+      data-testid="year-previous"
+    />
+    <span class="lh-goal-list__year" data-testid="year-label"
+      >{{ year() }}</span
+    >
+    <p-button
+      icon="pi pi-chevron-right"
+      severity="secondary"
+      [text]="true"
+      [rounded]="true"
+      ariaLabel="Następny rok"
+      [disabled]="!canGoNext()"
+      (onClick)="nextYear()"
+      data-testid="year-next"
+    />
+  </nav>
+
+  @if (goals.isLoading()) {
+  <p class="lh-goal-list__state" data-testid="goals-loading">
+    Ładowanie celów…
+  </p>
+  } @else if (goals.error()) {
+  <div class="lh-goal-list__state" data-testid="goals-error">
+    <p class="lh-goal-list__error">Nie udało się wczytać celów.</p>
+    <p-button
+      label="Spróbuj ponownie"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      size="small"
+      (onClick)="goals.reload()"
+      data-testid="goals-retry"
+    />
+  </div>
+  } @else if (goals.value().length === 0) {
+  <p class="lh-goal-list__state" data-testid="goals-empty">
+    Brak celów na {{ year() }}.
+  </p>
+  } @else {
+  <ul class="lh-goal-list__list">
+    @for (goal of goals.value(); track goal.id) {
+    <li>
+      <a
+        class="lh-goal-list__row"
+        [routerLink]="['/goals', goal.id]"
+        [attr.data-testid]="'goal-row-' + goal.id"
+      >
+        <span class="lh-goal-list__main">
+          <b class="lh-goal-list__name">{{ goal.name }}</b>
+          <span class="lh-goal-list__source"
+            >{{ sourceLabels[goal.sourceKey] }}</span
+          >
+          @if (editabilityNote(goal); as note) {
+          <span
+            class="lh-goal-list__badge"
+            [class.lh-goal-list__badge--frozen]="goal.editability === 'FROZEN'"
+            [attr.data-testid]="'goal-status-' + goal.id"
+          >
+            <i
+              [class]="
+                goal.editability === 'FROZEN' ? 'pi pi-lock' : 'pi pi-clock'
+              "
+              aria-hidden="true"
+            ></i>
+            {{ note }}
+          </span>
+          }
+        </span>
+        <span class="lh-goal-list__progress">
+          @if (goal.state.achieved) {
+          <i
+            class="lh-goal-list__achieved pi pi-check-circle"
+            title="Cel osiągnięty"
+            aria-label="Cel osiągnięty"
+            [attr.data-testid]="'goal-achieved-' + goal.id"
+          ></i>
+          }
+          <span
+            class="lh-goal-list__value"
+            [attr.data-testid]="'goal-progress-' + goal.id"
+            >{{ goal | goalProgress }}</span
+          >
+          <i class="pi pi-angle-right" aria-hidden="true"></i>
+        </span>
+      </a>
+    </li>
+    }
+  </ul>
+  }
+</div>

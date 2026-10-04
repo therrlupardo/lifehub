@@ -1,10 +1,13 @@
 import { Component, computed, input, ViewEncapsulation } from '@angular/core';
-import { GoalWithState } from '../goals';
+import type { GoalView } from '@lifehub/domain';
+import { formatGoalNumber, goalProgressLabels } from '../goal-progress';
 
 /**
- * A single annual goal as a dashboard tile: cumulative value against its
- * target, progress bar, achieved badge, and — for CUMULATIVE goals — the pace
- * against where the calendar says it should be by now (ticket 001).
+ * A single annual goal as a dashboard tile: current value against its target
+ * (grade labels for grade-rank goals), progress bar, achieved badge, and — for
+ * CUMULATIVE goals — the pace against where the calendar says it should be by
+ * now (ticket 001). Link-free on purpose: the dashboard panel wraps it in a
+ * link, while the goal details screen reuses it as-is.
  */
 @Component({
   selector: 'lh-goal-tile',
@@ -14,19 +17,18 @@ import { GoalWithState } from '../goals';
   encapsulation: ViewEncapsulation.None,
 })
 export class GoalTile {
-  readonly goal = input.required<GoalWithState>();
+  readonly goal = input.required<GoalView>();
 
-  protected readonly current = computed(() => this.goal().state.current ?? 0);
-  protected readonly target = computed(() => this.goal().state.target);
+  protected readonly labels = computed(() => goalProgressLabels(this.goal()));
   protected readonly achieved = computed(() => this.goal().state.achieved);
 
   /** Fill ratio 0–100, clamped; 0 when the target is non-positive. */
   protected readonly percent = computed(() => {
-    const target = this.target();
+    const { target, current } = this.goal().state;
     if (target <= 0) return 0;
     return Math.min(
       100,
-      Math.max(0, Math.round((this.current() / target) * 100)),
+      Math.max(0, Math.round(((current ?? 0) / target) * 100)),
     );
   });
 
@@ -39,6 +41,6 @@ export class GoalTile {
   });
 
   protected format(value: number): string {
-    return Number.isInteger(value) ? String(value) : value.toFixed(1);
+    return formatGoalNumber(value);
   }
 }
