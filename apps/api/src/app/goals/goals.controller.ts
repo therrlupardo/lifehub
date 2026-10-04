@@ -10,20 +10,13 @@ import {
 import type { GoalState } from '@lifehub/domain';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { GoalsService } from './goals.service';
-import { ManualEntryService } from './manual-entry.service';
 import { ContributionSourceRegistry } from './contribution-source.registry';
-import {
-  CreateEntryDto,
-  CreateGoalDto,
-  validateCreateEntry,
-  validateCreateGoal,
-} from './goals.dto';
+import { CreateGoalDto, validateCreateGoal } from './goals.dto';
 
 @Controller('goals')
 export class GoalsController {
   constructor(
     private readonly goals: GoalsService,
-    private readonly entries: ManualEntryService,
     private readonly registry: ContributionSourceRegistry,
   ) {}
 
@@ -64,24 +57,6 @@ export class GoalsController {
     @Query('asOf') asOf?: string,
   ): Promise<GoalState> {
     return this.goals.getState(userId, id, this.resolveAsOf(asOf));
-  }
-
-  /** Add a manual entry — only for goals whose source is `manual`. */
-  @Post(':id/entries')
-  async addEntry(
-    @CurrentUser() userId: string,
-    @Param('id') id: string,
-    @Body() dto: CreateEntryDto,
-  ): Promise<{ id: string }> {
-    validateCreateEntry(dto);
-    const sourceKey = await this.goals.findSourceKey(userId, id);
-    if (sourceKey !== 'manual') {
-      throw new BadRequestException(
-        'Manual entries are only allowed for goals with the manual source',
-      );
-    }
-    const entry = await this.entries.create(userId, id, dto);
-    return { id: entry.id };
   }
 
   /** Parses the optional `asOf` query into a Date, defaulting to now. */

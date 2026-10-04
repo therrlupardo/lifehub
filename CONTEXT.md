@@ -112,6 +112,34 @@ Przy remisie punktów decyduje kolejno liczba 1., 2., … (s−1). miejsc. Pełn
 **Mat**:
 Trafione „zmatowanie" w rozdaniu (deklaracja poprzednika okazała się najwyższym układem na stole). Admin zapisuje liczbę trafionych matów gracza w każdej rundzie. Suma w turnieju wyłania nagrodę bonusową.
 
+## Language — cele
+
+**Cel roczny**:
+Zobowiązanie na jeden rok kalendarzowy, liczone na żywo z wkładów. Jego tożsamość to **źródło + rok**: zmiana któregokolwiek oznacza nowy cel, nie edycję.
+_Avoid_: cel (bez kontekstu roku), target.
+
+**Źródło wkładu**:
+Moduł, z którego cel czerpie wkłady (np. sesje wspinaczkowe, przejścia, maks. stopień, wpisy ręczne). Jeden cel ma dokładnie jedno źródło.
+_Avoid_: metryka, strategia.
+
+**Wkład**:
+Pojedyncza datowana wartość, którą źródło dokłada do celu. **Automatyczny**, gdy wynika z sesji modułu, albo **ręczny**, gdy pochodzi z wpisu ręcznego.
+
+**Wpis ręczny**:
+Wkład dopisany ręcznie do celu o źródle ręcznym. Wisi na konkretnym celu i musi mieć datę z roku tego celu.
+_Avoid_: ManualEntry (w rozmowie), korekta.
+
+**Kształt celu**:
+**Suma w roku** (wkłady się sumują, ma sens tempo) albo **najlepszy wynik** (liczy się jeden najlepszy wkład, bez tempa). Wynika ze źródła; swobodny wybór daje tylko źródło ręczne.
+_Avoid_: CUMULATIVE/THRESHOLD (w UI).
+
+**Zamrożenie**:
+Stan celu po zakończeniu okna uzupełnień jego roku: cel jest trwale tylko do odczytu (bez edycji, wpisów i usuwania), wynik zostaje w historii. Nie ma automatycznego przeniesienia na nowy rok.
+
+**Okno uzupełnień**:
+Czas od 1 do 31 stycznia (czas polski) po roku celu, w którym wolno jeszcze dodawać, poprawiać i usuwać wpisy ręczne z tamtego roku oraz usunąć cel. Definicja celu jest już zablokowana.
+_Avoid_: okres karencji, okno domknięcia.
+
 ## Relationships
 
 - Jedna **Sesja** w trybie **Zawody** ma jeden **Format** i N **Dróg** (`positionCount`).

@@ -5,6 +5,7 @@ import { ManualSource } from './sources/manual.source';
 import { ManualEntryService } from './manual-entry.service';
 import { GoalsService } from './goals.service';
 import { GoalsController } from './goals.controller';
+import { GoalEntriesController } from './goal-entries.controller';
 import { ClimbingModule } from '../climbing/climbing.module';
 import { ClimbingSessionsSource } from '../climbing/sources/climbing-sessions.source';
 import { ClimbingAscentsSource } from '../climbing/sources/climbing-ascents.source';
@@ -12,7 +13,7 @@ import { ClimbingMaxGradeSource } from '../climbing/sources/climbing-max-grade.s
 
 @Module({
   imports: [ClimbingModule],
-  controllers: [GoalsController],
+  controllers: [GoalsController, GoalEntriesController],
   providers: [
     ManualSource,
     ManualEntryService,

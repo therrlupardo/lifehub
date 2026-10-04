@@ -1,7 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { GoalsController } from './goals.controller';
 import type { GoalsService } from './goals.service';
-import type { ManualEntryService } from './manual-entry.service';
 import type { ContributionSourceRegistry } from './contribution-source.registry';
 import type { ContributionSource } from './contribution-source';
 
@@ -14,8 +13,6 @@ const buildController = (
     createGoal?: jest.Mock;
     getState?: jest.Mock;
     list?: jest.Mock;
-    createEntry?: jest.Mock;
-    goalSourceKey?: string;
   } = {},
 ) => {
   const prismaCreate =
@@ -32,19 +29,14 @@ const buildController = (
       }),
     list: over.list ?? jest.fn().mockResolvedValue([]),
     createGoal: prismaCreate,
-    findSourceKey: jest.fn().mockResolvedValue(over.goalSourceKey ?? 'manual'),
   } as unknown as GoalsService;
-  const entries = {
-    create: over.createEntry ?? jest.fn().mockResolvedValue({ id: 'm1' }),
-  } as unknown as ManualEntryService;
   const registry = {
     has: jest.fn().mockReturnValue(over.registryHas ?? true),
     get: jest.fn().mockReturnValue(over.registrySource ?? { key: 'manual' }),
   } as unknown as ContributionSourceRegistry;
   return {
-    controller: new GoalsController(goals, entries, registry),
+    controller: new GoalsController(goals, registry),
     goals,
-    entries,
     registry,
   };
 };
@@ -109,18 +101,6 @@ describe('GoalsController', () => {
     const { controller } = buildController();
     await expect(
       controller.getOne('u1', 'g1', 'not-a-date'),
-    ).rejects.toBeInstanceOf(BadRequestException);
-  });
-
-  it('POST /goals/:id/entries rejects a non-manual goal', async () => {
-    const { controller } = buildController({
-      goalSourceKey: 'climbing.sessions',
-    });
-    await expect(
-      controller.addEntry('u1', 'g1', {
-        eventDate: '2026-05-01T00:00:00Z',
-        value: 1,
-      }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

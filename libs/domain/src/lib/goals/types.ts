@@ -13,6 +13,8 @@ export interface Contribution {
   eventDate: Date;
   value: number;
   ref: string;
+  /** Climbing session the contribution came from, when the source is session-based. */
+  sessionId?: string;
 }
 
 /** Engine input — `target` is already resolved to a number. */
