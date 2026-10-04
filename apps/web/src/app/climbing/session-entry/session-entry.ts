@@ -29,10 +29,10 @@ import {
 import {
   CompetitionConfig,
   levelToEntry,
-  resultKind,
   summarize,
 } from '../competition/competition-ladder';
 import { Icon } from '../../shared/icon/icon';
+import { CompetitionMap } from '../competition/competition-map';
 import { CompetitionStep } from '../competition/competition-step';
 
 /** Sentinel key for the ungraded "Specjalne" bucket in the counts map. */
@@ -174,6 +174,7 @@ function seedScale(list: GradeScale[], d: Discipline, combo: boolean): string {
     InputTextModule,
     TextareaModule,
     CompetitionStep,
+    CompetitionMap,
     Icon,
   ],
   templateUrl: './session-entry.html',
@@ -257,12 +258,6 @@ export class SessionEntry {
 
   protected readonly compCounters = computed(() =>
     summarize(this.levels(), this.config()),
-  );
-  protected readonly compSquares = computed(() =>
-    this.levels().map((level, i) => ({
-      position: i + 1,
-      kind: resultKind(level, this.config()),
-    })),
   );
   protected readonly submitting = signal(false);
   protected readonly error = signal(false);

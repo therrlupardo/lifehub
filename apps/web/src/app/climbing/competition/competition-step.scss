@@ -118,3 +118,8 @@
     }
   }
 }
+
+// Saved result shown read-only (history list): inert, but not greyed out.
+.lh-comp--readonly .lh-comp__seg {
+  cursor: default;
+}

@@ -36,6 +36,27 @@ function els(fixture: ComponentFixture<CompetitionStep>, selector: string) {
   );
 }
 
+describe('CompetitionStep (readonly)', () => {
+  it('renders inert segments and never emits levelChange', async () => {
+    const fixture = TestBed.createComponent(CompetitionStep);
+    fixture.componentRef.setInput('config', CONFIG);
+    fixture.componentRef.setInput('levels', [3, 0, 0, 0]);
+    fixture.componentRef.setInput('readonly', true);
+    fixture.detectChanges();
+    const emitted: unknown[] = [];
+    fixture.componentInstance.levelChange.subscribe((e) => emitted.push(e));
+
+    const seg = el(fixture, 'comp-seg-2-top') as HTMLButtonElement;
+    expect(seg.disabled).toBe(true);
+    (
+      fixture.componentInstance as unknown as {
+        onTap: (i: number, l: number) => void;
+      }
+    ).onTap(1, 3);
+    expect(emitted).toEqual([]);
+  });
+});
+
 describe('CompetitionStep', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({

@@ -13,6 +13,7 @@ import {
   SessionFormat,
 } from '@lifehub/database';
 import type {
+  CompConfigDto,
   CreateGradeScaleDto,
   CreateSessionDto,
   HistogramBucketDto,
@@ -37,7 +38,10 @@ const LIST_INCLUDE = {
       entries: { select: { gradeId: true, count: true } },
     },
   },
-  competitionEntries: { select: { top: true } },
+  competitionEntries: {
+    orderBy: { position: 'asc' },
+    select: { position: true, zonesReached: true, top: true, flash: true },
+  },
 } satisfies Prisma.ClimbingSessionInclude;
 
 type SessionForList = Prisma.ClimbingSessionGetPayload<{
@@ -188,6 +192,13 @@ export class ClimbingService {
       format: s.format,
       totalAscents,
       blocks,
+      competition:
+        s.format === SessionFormat.COMPETITION && s.compConfig
+          ? {
+              config: s.compConfig as unknown as CompConfigDto,
+              entries: s.competitionEntries,
+            }
+          : null,
       durationMin: s.durationMin,
       kcal: s.kcal,
       notes: s.notes,

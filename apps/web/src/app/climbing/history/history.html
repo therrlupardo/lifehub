@@ -50,7 +50,14 @@
         </span>
       </button>
 
-      @if (s.blocks.length && !isOpen(s.id)) {
+      @if (s.competition && !isOpen(s.id)) {
+      <div class="lh-history__comp-map">
+        <lh-competition-map
+          [config]="s.competition.config"
+          [levels]="compLevels(s)"
+        />
+      </div>
+      } @if (s.blocks.length && !isOpen(s.id)) {
       <div
         class="lh-history__minis"
         [class.lh-history__minis--combo]="isCombo(s)"
@@ -78,7 +85,13 @@
       </div>
       } @if (isOpen(s.id)) {
       <div class="lh-history__detail">
-        @for (b of s.blocks; track b.discipline) {
+        @if (s.competition) {
+        <lh-competition-step
+          [config]="s.competition.config"
+          [levels]="compLevels(s)"
+          [readonly]="true"
+        />
+        } @for (b of s.blocks; track b.discipline) {
         <div class="lh-history__hist">
           @if (isCombo(s)) {
           <span class="lh-history__hist-head"

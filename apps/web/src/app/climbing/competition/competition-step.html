@@ -1,4 +1,4 @@
-<div class="lh-comp">
+<div class="lh-comp" [class.lh-comp--readonly]="readonly()">
   <div class="lh-comp__counters">
     <div class="lh-comp__pill lh-comp__pill--top" data-testid="comp-pill-top">
       <b>{{ counters().top }}</b>/{{ config().positionCount }} top
@@ -39,6 +39,7 @@
           [class.lh-comp__seg--top]="rung.kind === 'top'"
           [class.lh-comp__seg--flash]="rung.kind === 'flash'"
           [attr.data-testid]="'comp-seg-' + (row + 1) + '-' + rung.key"
+          [disabled]="readonly()"
           (click)="onTap(row, li + 1)"
         >
           {{ rung.short }}

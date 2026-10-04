@@ -61,6 +61,12 @@ export interface SessionBlockSummaryDto {
   histogram: HistogramBucketDto[];
 }
 
+/** A competition's format and per-route results, for the history list. */
+export interface CompetitionSummaryDto {
+  config: CompConfigDto;
+  entries: CompetitionEntryDto[]; // ordered by position
+}
+
 /**
  * A session as shown in the history list (#44): enriched with the pre-computed
  * ascent total and per-block compact histograms so the list needs no follow-up
@@ -75,6 +81,7 @@ export interface SessionListItemDto {
   format: SessionFormat;
   totalAscents: number;
   blocks: SessionBlockSummaryDto[]; // HISTOGRAM; empty for COMPETITION
+  competition: CompetitionSummaryDto | null; // COMPETITION; null for HISTOGRAM
   durationMin: number | null;
   kcal: number | null;
   notes: string | null;

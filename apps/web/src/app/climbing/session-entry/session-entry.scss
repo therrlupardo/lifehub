@@ -312,45 +312,6 @@
 
 // Step-3 competition "route map": one coloured square per route.
 .lh-comp-map {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-
-  &__sq {
-    appearance: none;
-    margin: 0;
-    width: 1.875rem;
-    height: 1.875rem;
-    border: 0;
-    border-radius: var(--lh-radius-sm);
-    background: var(--lh-track);
-    color: var(--p-text-muted-color);
-    font: inherit;
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-
-    &:focus-visible {
-      outline: none;
-      box-shadow: 0 0 0 2px var(--lh-focus-ring);
-    }
-
-    &--zone {
-      background: var(--lh-comp-zone);
-      color: var(--lh-comp-zone-ink);
-    }
-
-    &--top {
-      background: var(--lh-comp-top);
-      color: var(--lh-comp-top-ink);
-    }
-
-    &--flash {
-      background: var(--lh-comp-flash);
-      color: var(--lh-comp-flash-ink);
-    }
-  }
-
   &__legend {
     display: flex;
     gap: 0.75rem;

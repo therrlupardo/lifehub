@@ -1,0 +1,20 @@
+<div class="lh-comp-map" data-testid="comp-map">
+  @for (sq of squares(); track sq.position) { @if (interactive()) {
+  <button
+    type="button"
+    class="lh-comp-map__sq"
+    [class]="sq.kind ? 'lh-comp-map__sq--' + sq.kind : ''"
+    [attr.data-testid]="'comp-square-' + sq.position"
+    (click)="squareClick.emit(sq.position)"
+  >
+    {{ sq.position }}
+  </button>
+  } @else {
+  <span
+    class="lh-comp-map__sq"
+    [class]="sq.kind ? 'lh-comp-map__sq--' + sq.kind : ''"
+    [attr.data-testid]="'comp-square-' + sq.position"
+    >{{ sq.position }}</span
+  >
+  } }
+</div>

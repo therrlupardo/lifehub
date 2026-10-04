@@ -288,6 +288,7 @@ describe('ClimbingService.listSessions', () => {
       { label: '6', count: 0, special: false },
       { label: 'Specjalne', count: 1, special: true },
     ]);
+    expect(item.competition).toBeNull();
     expect(item.notes).toBe('nice');
     expect(item.name).toBeNull();
   });
@@ -355,7 +356,12 @@ describe('ClimbingService.listSessions', () => {
       discipline: 'BOULDER',
       blocks: [],
       name: 'MP 2026',
-      competitionEntries: [{ top: true }, { top: false }, { top: true }],
+      compConfig: { zoneCount: 1, flashTracked: false, positionCount: 3 },
+      competitionEntries: [
+        { position: 1, zonesReached: 1, top: true, flash: false },
+        { position: 2, zonesReached: 1, top: false, flash: false },
+        { position: 3, zonesReached: 1, top: true, flash: false },
+      ],
     });
     const { service } = buildService([compRow]);
 
@@ -363,6 +369,15 @@ describe('ClimbingService.listSessions', () => {
 
     expect(items[0].disciplines).toEqual(['BOULDER']);
     expect(items[0].blocks).toEqual([]);
+    // Format + per-route results feed the history route map and list.
+    expect(items[0].competition).toEqual({
+      config: { zoneCount: 1, flashTracked: false, positionCount: 3 },
+      entries: [
+        { position: 1, zonesReached: 1, top: true, flash: false },
+        { position: 2, zonesReached: 1, top: false, flash: false },
+        { position: 3, zonesReached: 1, top: true, flash: false },
+      ],
+    });
     expect(items[0].totalAscents).toBe(2); // two tops
     expect(items[0].name).toBe('MP 2026');
   });
