@@ -40,7 +40,9 @@ const SPECIAL = '__special__';
 const LAST_DISCIPLINE = 'lh.climbing.lastDiscipline';
 /** Pre-#67 single remembered scale; still read as a fallback when seeding. */
 const LAST_SCALE = 'lh.climbing.lastScaleId';
-const lastScaleKey = (d: Discipline): string => `${LAST_SCALE}.${d}`;
+/** Remembered scale per discipline; a combined training keeps its own pair. */
+const lastScaleKey = (d: Discipline, combo = false): string =>
+  `${LAST_SCALE}.${combo ? 'COMBO.' : ''}${d}`;
 
 /** Block order: boulder first, then rope (#67). */
 const DISCIPLINES: readonly Discipline[] = ['BOULDER', 'ROPE'];
@@ -52,6 +54,11 @@ const DISCIPLINE_LABEL: Record<Discipline, string> = {
 /** Scale preselected for a discipline when nothing was remembered yet. */
 const DEFAULT_SCALE_NAME: Partial<Record<Discipline, string>> = {
   BOULDER: 'Delta',
+};
+/** Default pair for a combined boulder + rope training. */
+const COMBO_DEFAULT_SCALE_NAME: Record<Discipline, string> = {
+  BOULDER: 'Delta',
+  ROPE: 'French',
 };
 
 /** Step-1 discipline pick — one discipline, or a combined training (#67). */
@@ -122,22 +129,25 @@ function initialDiscipline(): DisciplineChoice {
 }
 
 /**
- * The scale to preselect for a discipline: the one last used for it, else the
- * pre-#67 remembered scale if it fits the discipline, else the discipline's
- * default scale (Delta for boulder), else the first scale hinted for it, else
- * the first scale at all.
+ * The scale to preselect for a discipline. A single discipline uses the one
+ * last used for it, else the pre-#67 remembered scale if it fits, else its
+ * default (Delta for boulder). A combined training uses the pair remembered
+ * from the last combined training, else Delta + French. Both then fall back to
+ * the first scale hinted for the discipline, else the first scale at all.
  */
-function seedScale(list: GradeScale[], d: Discipline): string {
+function seedScale(list: GradeScale[], d: Discipline, combo: boolean): string {
   const fits = (s: GradeScale) => s.discipline === null || s.discipline === d;
   const byId = (id: string | null) => list.find((s) => s.id === id);
+  const byName = (name: string | undefined) =>
+    list.find((s) => s.name === name)?.id;
   const legacy = byId(localStorage.getItem(LAST_SCALE));
-  return (
-    byId(localStorage.getItem(lastScaleKey(d)))?.id ??
-    (legacy && fits(legacy) ? legacy.id : undefined) ??
-    list.find((s) => s.name === DEFAULT_SCALE_NAME[d])?.id ??
-    list.find((s) => s.discipline === d)?.id ??
-    list[0].id
-  );
+  const preferred = combo
+    ? (byId(localStorage.getItem(lastScaleKey(d, true)))?.id ??
+      byName(COMBO_DEFAULT_SCALE_NAME[d]))
+    : (byId(localStorage.getItem(lastScaleKey(d)))?.id ??
+      (legacy && fits(legacy) ? legacy.id : undefined) ??
+      byName(DEFAULT_SCALE_NAME[d]));
+  return preferred ?? list.find((s) => s.discipline === d)?.id ?? list[0].id;
 }
 
 /**
@@ -174,6 +184,8 @@ export class SessionEntry {
   private readonly climbing = inject(ClimbingService);
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
+  /** Whether the current scales were seeded for the combined pick; null = not yet. */
+  private seededForCombo: boolean | null = null;
 
   protected readonly step = signal<1 | 2 | 3>(1);
 
@@ -272,17 +284,19 @@ export class SessionEntry {
   );
 
   constructor() {
-    // Seed each discipline's scale once the list arrives (see `seedScale`).
+    // Seed both disciplines' scales once the list arrives, and re-seed when the
+    // pick crosses between a single discipline and the combined training —
+    // each has its own defaults (see `seedScale`).
     effect(() => {
       const list = this.scales.value();
-      const { scaleIds } = this.model();
-      if (list.length === 0 || DISCIPLINES.every((d) => scaleIds[d] !== null))
-        return;
+      const combo = this.isCombo();
+      if (list.length === 0 || combo === this.seededForCombo) return;
+      this.seededForCombo = combo;
       this.model.update((m) => ({
         ...m,
         scaleIds: {
-          BOULDER: m.scaleIds.BOULDER ?? seedScale(list, 'BOULDER'),
-          ROPE: m.scaleIds.ROPE ?? seedScale(list, 'ROPE'),
+          BOULDER: seedScale(list, 'BOULDER', combo),
+          ROPE: seedScale(list, 'ROPE', combo),
         },
       }));
     });
@@ -513,9 +527,10 @@ export class SessionEntry {
   /** "Remember the last training": the discipline pick and each used scale. */
   private rememberChoices(model: SessionModel): void {
     localStorage.setItem(LAST_DISCIPLINE, model.discipline);
+    const combo = model.discipline === 'COMBO';
     for (const d of this.activeDisciplines()) {
       const scaleId = model.scaleIds[d];
-      if (scaleId) localStorage.setItem(lastScaleKey(d), scaleId);
+      if (scaleId) localStorage.setItem(lastScaleKey(d, combo), scaleId);
     }
   }
 }

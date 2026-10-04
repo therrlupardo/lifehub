@@ -29,8 +29,8 @@ const DISCIPLINE_LABEL: Record<Discipline, string> = {
  * reverse-chronological feed. Each row carries the enriched summary (ascent
  * total + compact histogram, computed by the API) and expands in place to the
  * full per-grade breakdown, metadata and note. A combined boulder + rope
- * training (#67) carries a "Boulder + lina" badge, shared time/kcal and one
- * mini-summary per discipline block. Pages load on scroll via an
+ * training (#67) is labelled "Boulder + lina" and stacks one captioned
+ * mini-histogram per discipline block. Pages load on scroll via an
  * IntersectionObserver sentinel. Folded from prototype variant A.
  */
 @Component({
@@ -134,7 +134,7 @@ export class History implements OnDestroy {
 
   /**
    * Competition → trophy; otherwise the icon of the (first) discipline —
-   * boulder for a combined session, whose badge tells it apart.
+   * boulder for a combined session, whose label tells it apart.
    */
   protected discIcon(s: SessionListItem): string {
     if (s.format === 'COMPETITION') return 'climbing/trophy';
@@ -153,12 +153,6 @@ export class History implements OnDestroy {
   }
   protected scaleLabel(s: SessionListItem): string {
     return s.blocks.map((b) => b.scaleName).join(' · ') || '—';
-  }
-
-  /** Hardest graded bucket with ascents ("szczyt"); null when none. */
-  protected peak(b: SessionBlockSummary): string | null {
-    const graded = b.histogram.filter((h) => !h.special && h.count > 0);
-    return graded.length ? graded[graded.length - 1].label : null;
   }
 
   /** Bar height 3–34px scaled to the block's own max bucket. */

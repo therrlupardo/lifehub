@@ -266,10 +266,11 @@ describe('SessionEntry', () => {
 
       // "Remember the last training" covers the combined pick and both scales.
       expect(localStorage.getItem('lh.climbing.lastDiscipline')).toBe('COMBO');
-      expect(localStorage.getItem('lh.climbing.lastScaleId.BOULDER')).toBe(
-        'scale-1',
-      );
-      expect(localStorage.getItem('lh.climbing.lastScaleId.ROPE')).toBe(
+      // A combined training remembers its own pair.
+      expect(
+        localStorage.getItem('lh.climbing.lastScaleId.COMBO.BOULDER'),
+      ).toBe('scale-1');
+      expect(localStorage.getItem('lh.climbing.lastScaleId.COMBO.ROPE')).toBe(
         'scale-r',
       );
     });
@@ -293,7 +294,7 @@ describe('SessionEntry', () => {
 
     it('restores the combined pick and per-discipline scales from the last training', async () => {
       localStorage.setItem('lh.climbing.lastDiscipline', 'COMBO');
-      localStorage.setItem('lh.climbing.lastScaleId.ROPE', 'scale-r');
+      localStorage.setItem('lh.climbing.lastScaleId.COMBO.ROPE', 'scale-r');
       const fixture = await renderWithScales([SCALE, ROPE_SCALE]);
       const c = fixture.componentInstance as unknown as Combo;
 
@@ -329,6 +330,38 @@ describe('SessionEntry', () => {
       const c = fixture.componentInstance as unknown as Combo;
 
       expect(c.model().scaleIds['BOULDER']).toBe('scale-1');
+    });
+
+    it('a combined training defaults to Delta + French, ignoring single-discipline memory', async () => {
+      localStorage.setItem('lh.climbing.lastScaleId.BOULDER', 'scale-1');
+      const delta: GradeScale = {
+        id: 'scale-delta',
+        name: 'Delta',
+        discipline: 'BOULDER',
+        grades: [],
+      };
+      const french: GradeScale = {
+        id: 'scale-french',
+        name: 'French',
+        discipline: 'ROPE',
+        grades: [],
+      };
+      const fixture = await renderWithScales([
+        SCALE,
+        delta,
+        ROPE_SCALE,
+        french,
+      ]);
+      const c = fixture.componentInstance as unknown as Combo;
+      // Single boulder keeps the remembered scale…
+      expect(c.model().scaleIds['BOULDER']).toBe('scale-1');
+
+      // …switching to the combined pick re-seeds Delta + French.
+      pickCombo(fixture);
+      expect(c.model().scaleIds).toEqual({
+        BOULDER: 'scale-delta',
+        ROPE: 'scale-french',
+      });
     });
 
     it('switching to COMP falls back to Boulder', async () => {
