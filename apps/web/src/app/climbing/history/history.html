@@ -40,12 +40,7 @@
         <span class="lh-history__meta">
           <b class="lh-history__date">{{ fmtDate(s.date) }}</b>
           <span class="lh-history__tags">
-            @if (isCombo(s)) {
-            <span class="lh-history__badge" data-testid="combo-badge"
-              >{{ disciplineLabel(s) }}</span
-            >
-            } @else { {{ disciplineLabel(s) }} · } @if (s.format ===
-            'COMPETITION') {
+            {{ disciplineLabel(s) }} · @if (s.format === 'COMPETITION') {
             <em>{{ s.name || 'zawody' }}</em>
             } @else { {{ scaleLabel(s) }} }
           </span>
@@ -58,7 +53,7 @@
       @if (s.blocks.length && !isOpen(s.id)) {
       <div
         class="lh-history__minis"
-        [class.lh-history__minis--two]="isCombo(s)"
+        [class.lh-history__minis--combo]="isCombo(s)"
       >
         @for (b of s.blocks; track b.discipline) {
         <div
@@ -66,13 +61,7 @@
           [attr.data-testid]="'mini-' + b.discipline"
         >
           @if (isCombo(s)) {
-          <span class="lh-history__mini-head">
-            <span>{{ blockLabel(b) }}</span>
-            <span
-              ><b>{{ b.totalAscents }}</b> @if (peak(b); as top) { · szczyt
-              <b>{{ top }}</b> }</span
-            >
-          </span>
+          <span class="lh-history__mini-head">{{ blockLabel(b) }}</span>
           }
           <div class="lh-history__bars" aria-hidden="true">
             @for (h of b.histogram; track h.label) {
@@ -93,8 +82,7 @@
         <div class="lh-history__hist">
           @if (isCombo(s)) {
           <span class="lh-history__hist-head"
-            >{{ blockLabel(b) }} · {{ b.scaleName }} · {{ b.totalAscents }}
-            przejść</span
+            >{{ blockLabel(b) }} · {{ b.scaleName }}</span
           >
           } @for (h of b.histogram; track h.label) {
           <div class="lh-history__hist-row">

@@ -93,7 +93,7 @@ describe('History (#44)', () => {
     );
   });
 
-  it('renders a combined session with a badge and one mini-summary per block (#67)', () => {
+  it('renders a combined session with stacked, captioned mini-histograms (#67)', () => {
     const combo = item({
       disciplines: ['BOULDER', 'ROPE'],
       totalAscents: 14,
@@ -123,17 +123,16 @@ describe('History (#44)', () => {
     const fixture = flushFirstPage({ items: [combo], nextCursor: null });
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(
-      el.querySelector('[data-testid="combo-badge"]')?.textContent?.trim(),
-    ).toBe('Boulder + lina');
-    expect(el.querySelector('.lh-history__tags')?.textContent).toContain(
-      'Murall · Francuska',
+    const tags = el.querySelector('.lh-history__tags')?.textContent ?? '';
+    expect(tags.replace(/\s+/g, ' ').trim()).toBe(
+      'Boulder + lina · Murall · Francuska',
     );
     expect(el.querySelector('.lh-history__stat')?.textContent).toContain('14');
     const boulder = el.querySelector('[data-testid="mini-BOULDER"]');
     const rope = el.querySelector('[data-testid="mini-ROPE"]');
-    expect(boulder?.textContent).toMatch(/9\s*· szczyt\s*6/);
-    expect(rope?.textContent).toMatch(/5\s*· szczyt\s*6b/);
+    // Only the discipline caption — no per-block count or peak.
+    expect(boulder?.textContent?.trim()).toBe('Boulder');
+    expect(rope?.textContent?.trim()).toBe('Lina');
     expect(el.querySelectorAll('.lh-history__bar').length).toBe(6);
 
     // Expanded: one labelled histogram per block, shared time/kcal once.
@@ -142,18 +141,15 @@ describe('History (#44)', () => {
     const heads = [...el.querySelectorAll('.lh-history__hist-head')].map((h) =>
       h.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(heads).toEqual([
-      'Boulder · Murall · 9 przejść',
-      'Lina · Francuska · 5 przejść',
-    ]);
+    expect(heads).toEqual(['Boulder · Murall', 'Lina · Francuska']);
     expect(el.querySelectorAll('.lh-history__facts').length).toBe(1);
   });
 
-  it('labels a single-discipline session without a badge', () => {
+  it('labels a single-discipline session with no block caption', () => {
     const fixture = flushFirstPage({ items: [item()], nextCursor: null });
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelector('[data-testid="combo-badge"]')).toBeNull();
+    expect(el.querySelector('.lh-history__mini-head')).toBeNull();
     const tags = el.querySelector('.lh-history__tags')?.textContent ?? '';
     expect(tags.replace(/\s+/g, ' ').trim()).toBe('Boulder · Font');
   });
