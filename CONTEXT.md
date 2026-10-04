@@ -48,6 +48,60 @@ Jeden stopień Drabinki (Zona, Zona 2, Top, Flash).
 **Top**:
 Ukończenie drogi. Top liczy się do `climbing.ascents` (przejść) bez stopnia trudności.
 
+## Language — Poker Starej Kuncera (PSK)
+
+Panel admina do prowadzenia mini-turniejów PSK (~20 osób). Aplikacja nie symuluje rozdań — zbiera wyniki stołów i liczy ranking.
+
+### Uczestnicy
+
+**Gracz**:
+Osoba ze stałego rejestru, wybierana do kolejnych turniejów (autocomplete). Istnieje niezależnie od turnieju.
+_Avoid_: zawodnik, uczestnik.
+
+**Dummy**:
+Sztuczny gracz dopełniający stoły do rozmiaru stołu. Zawsze zajmuje ostatnie miejsca przy stole i nie dostaje punktów. Nie występuje w rankingu, a przy rozsadzaniu rankingowym trafia na sam koniec listy. Zajmuje też miejsce gracza, który się wycofał. Pojęcie robocze modelu: w UI i komunikatach się nie pojawia, gracz widzi po prostu mniej osób przy stole.
+_Avoid_: bot, pusty slot (w modelu); „Dummy” (w UI).
+
+### Struktura turnieju
+
+**Wycofanie**:
+Rezygnacja gracza w trakcie turnieju. W bieżącym rozdaniu oznacza odpadnięcie w tym momencie, z punktami za zajęte miejsce. Od następnego rozsadzenia jego miejsce zajmuje Dummy. Wycofany gracz zostaje w rankingu z punktami z chwili wycofania.
+
+**Turniej**:
+Jedno spotkanie złożone z N rund pozycjonujących i M rund rankingowych (domyślnie 3 + 5), rozgrywane przy stałej liczbie stołów wybranej przez admina. Wyniki rundy można poprawiać do momentu rozsadzenia następnej. Po ostatniej rundzie admin zamyka turniej, co zamraża ranking.
+
+**Runda pozycjonująca**:
+Runda, w której gracze są losowani do stołów (czysty los). Bonus za stół wynosi 0. Dummy są rozkładane tak, żeby było ich jak najmniej przy jednym stole (docelowo najwyżej jeden).
+
+**Runda rankingowa**:
+Runda, w której stoły są układane blokami według bieżącego rankingu: najlepsi gracze (tylu, ile miejsc ma stół) trafiają do najsilniejszego stołu. Dummy może się kumulować przy najsłabszym stole.
+
+**Rozmiar stołu**:
+Liczba miejsc przy stole, ⌈gracze / stoły⌉, od 2 do 6. Ustalany przy pierwszym losowaniu i stały do końca turnieju (braki dopełnia Dummy).
+
+**Stół**:
+Miejsce jednego rozdania w rundzie; wszystkie stoły w turnieju mają ten sam rozmiar. W rundzie rankingowej ma rangę od najsłabszego (1) do najsilniejszego (k).
+
+**Rozdanie**:
+Pełna gra przy jednym stole w jednej rundzie. Jej wynikiem jest kolejność odpadania.
+
+### Punktacja
+
+**Miejsce**:
+Pozycja gracza w rozdaniu odwrotna do kolejności odpadania (1. miejsce = ostatni w grze).
+
+**Punkty za miejsce**:
+Miejsce p przy stole rozmiaru s daje 10·(s−p+1): pierwszy odpadnięty dostaje 10, a zwycięzca 10·s (50 przy 5 osobach, 60 przy 6). Dummy zajmują ostatnie miejsca bez punktów, więc przy stole 5-osobowym z 3 graczami i 2 Dummy gracze dostają 50/40/30.
+
+**Bonus za stół**:
+Punkty dla każdego gracza przy stole w rundzie rankingowej, równe randze stołu (+1 najsłabszy … +k najsilniejszy).
+
+**Tiebreak**:
+Przy remisie punktów decyduje kolejno liczba 1., 2., … (s−1). miejsc. Pełny remis na koniec turnieju zostaje remisem, a przy rozsadzaniu w trakcie rozstrzyga go losowanie.
+
+**Mat**:
+Trafione „zmatowanie" w rozdaniu (deklaracja poprzednika okazała się najwyższym układem na stole). Admin zapisuje liczbę trafionych matów gracza w każdej rundzie. Suma w turnieju wyłania nagrodę bonusową.
+
 ## Relationships
 
 - Jedna **Sesja** w trybie **Zawody** ma jeden **Format** i N **Dróg** (`positionCount`).

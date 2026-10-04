@@ -1,0 +1,683 @@
+<!-- PROTOTYP — do wyrzucenia. Panel admina turnieju „Pokera Starej Kuncera" (PSK).
+     Pytanie: czy model turnieju (rundy pozycjonujące → rankingowe, stała liczba stołów wybierana przez admina, rozmiar stołu ⌈gracze/stoły⌉ (2–6), braki dopełniane niewidocznie,
+     bonus za stół, tiebreak, wycofanie, maty, korekta do następnego losowania) i przepływ
+     admina (skład → losowanie → wpisywanie wyników przy stole → ranking) siadają w praktyce.
+     Logika żyje w czystym module `PSK` (bez DOM) — do przeniesienia do libs/domain.
+     Stan tylko w pamięci. Skóra: aurora (werdykt 021/022). Najpierw telefon. -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>lifehub — prototyp: panel PSK</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .app {
+    --bg: #f6f7fb; --ink: #10131f; --muted: #5a6478; --faint: #8b95a9;
+    --accent: #7b5cff; --accent-soft: rgba(123,92,255,.1); --accent-ring: rgba(123,92,255,.22);
+    --r: 18px; --panel-bg: #ffffff; --panel-border: 1px solid #e7e9f2;
+    --panel-shadow: 0 14px 40px rgba(90,80,180,.12);
+    --field-bg: #f6f7fb; --field-border: 1px solid #e2e4f0; --field-border-c: #e2e4f0;
+    --btn-glow: 0 8px 22px rgba(123,92,255,.3);
+    --ok: #12a26a; --ok-soft: rgba(18,162,106,.12); --warn: #d97706; --warn-soft: rgba(217,119,6,.12);
+    --gold: #e0a400;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--ink); min-height: 100vh; position: relative;
+  }
+  html[data-theme="dark"] .app {
+    --bg: #08090f; --ink: #eef0f8; --muted: #98a1b8; --faint: #5f6884;
+    --accent: #9d84ff; --accent-soft: rgba(157,132,255,.14); --accent-ring: rgba(157,132,255,.28);
+    --panel-bg: rgba(20,22,34,.85); --panel-border: 1px solid rgba(255,255,255,.09);
+    --panel-shadow: 0 20px 54px rgba(0,0,0,.6);
+    --field-bg: rgba(255,255,255,.045); --field-border: 1px solid rgba(255,255,255,.11);
+    --field-border-c: rgba(255,255,255,.11); --btn-glow: 0 8px 24px rgba(123,92,255,.4);
+    --ok: #34d399; --ok-soft: rgba(52,211,153,.14); --warn: #fbbf24; --warn-soft: rgba(251,191,36,.14);
+  }
+  .bg { position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(40% 40% at 15% 0%, rgba(123,92,255,.16), transparent 60%),
+      radial-gradient(38% 38% at 100% 12%, rgba(56,189,248,.14), transparent 60%),
+      radial-gradient(45% 45% at 85% 100%, rgba(236,72,153,.1), transparent 60%); }
+  html[data-theme="dark"] .bg {
+    background:
+      radial-gradient(42% 42% at 12% -2%, rgba(123,92,255,.28), transparent 60%),
+      radial-gradient(40% 40% at 100% 8%, rgba(30,120,200,.22), transparent 60%),
+      radial-gradient(46% 46% at 88% 102%, rgba(200,50,120,.18), transparent 60%), #08090f; }
+
+  .stage { position: relative; z-index: 1; max-width: 480px; margin: 0 auto;
+    padding: 18px 16px 170px; }
+  .stage.wide { max-width: 1100px; }
+
+  header.top { display: flex; align-items: center; gap: 11px; margin-bottom: 14px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: var(--accent);
+    color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px; flex: none; }
+  header.top .t { flex: 1; min-width: 0; }
+  header.top b { display: block; font-size: 16px; letter-spacing: -.01em; }
+  header.top small { color: var(--muted); font-size: 12.5px; }
+
+  .card { background: var(--panel-bg); border: var(--panel-border); box-shadow: var(--panel-shadow);
+    border-radius: var(--r); padding: 16px; margin-bottom: 12px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; letter-spacing: -.01em; display: flex;
+    align-items: center; justify-content: space-between; gap: 8px; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); }
+  .small { font-size: 12.5px; }
+
+  .input { width: 100%; font: inherit; font-size: 15px; color: var(--ink);
+    background: var(--field-bg); border: var(--field-border); border-radius: 11px;
+    padding: 11px 12px; outline: none; }
+  .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+  label.fld { display: block; margin-bottom: 12px; }
+  label.fld > span { display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+
+  .btn { font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; border: none;
+    border-radius: 12px; padding: 12px 16px; color: #fff; background: var(--accent);
+    box-shadow: var(--btn-glow); width: 100%; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+  .btn.ghost { background: var(--field-bg); color: var(--ink); border: var(--field-border); box-shadow: none; }
+  .btn.sm { width: auto; padding: 8px 12px; font-size: 13px; border-radius: 10px; }
+  .btn.ok { background: var(--ok); box-shadow: none; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > .grow { flex: 1; }
+
+  .stp { display: flex; align-items: center; gap: 4px; }
+  .stp button { width: 30px; height: 30px; border-radius: 8px; font-size: 17px; font-weight: 700;
+    cursor: pointer; border: var(--field-border); background: var(--field-bg); color: var(--ink); line-height: 1; }
+  .stp .cnt { width: 26px; text-align: center; font-weight: 800; }
+
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700;
+    padding: 3px 8px; border-radius: 999px; background: var(--field-bg); border: var(--field-border); color: var(--muted); }
+  .chip.acc { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .chip.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+
+  /* autocomplete */
+  .ac { position: relative; }
+  .ac-list { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; z-index: 5;
+    background: var(--panel-bg); border: var(--panel-border); border-radius: 12px; box-shadow: var(--panel-shadow); overflow: hidden; }
+  .ac-list button { display: flex; width: 100%; justify-content: space-between; text-align: left; font: inherit;
+    font-size: 14px; padding: 10px 12px; border: none; background: transparent; color: var(--ink); cursor: pointer; }
+  .ac-list button:hover { background: var(--accent-soft); }
+  .plist { display: flex; flex-direction: column; margin-top: 10px; }
+  .pill { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--field-border-c);
+    background: var(--field-bg); border: var(--field-border); font-size: 13.5px; font-weight: 600; }
+  .pill:first-child { border-top: none; }
+  .pill .no { width: 22px; color: var(--faint); font-weight: 700; font-size: 12.5px; }
+  .pill .nm { flex: 1; }
+  .pill button { border: none; background: transparent; color: var(--faint); cursor: pointer; font-size: 14px; }
+  .pill.out .nm { text-decoration: line-through; color: var(--faint); }
+
+  /* round tabs */
+  .rtabs { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+  .rtabs button { flex: none; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    min-width: 40px; padding: 8px 10px; border-radius: 10px; border: var(--field-border);
+    background: var(--field-bg); color: var(--muted); }
+  .rtabs button.rank { border-style: dashed; }
+  .rtabs button.on { background: var(--accent); color: #fff; border-color: transparent; }
+  .rtabs button.done:not(.on) { color: var(--ok); }
+
+  /* table cards */
+  .tbl { padding: 12px 14px; }
+  .tbl .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .tbl .hd b { font-size: 15px; }
+  .seat { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--field-border-c); font-size: 14px; }
+  .seat:first-of-type { border-top: none; }
+  .seat .pl { width: 28px; font-weight: 800; color: var(--faint); }
+  .seat .nm { flex: 1; font-weight: 600; }
+  .seat.dummy .nm { color: var(--faint); font-style: italic; font-weight: 500; }
+  .seat .pts { font-weight: 800; }
+  .seat .mt { font-size: 12px; color: var(--accent); font-weight: 700; }
+  .seat.p1 .pl { color: var(--gold); }
+
+  /* result entry */
+  .entry .seat { padding: 6px 0; }
+  .outbtn { font: inherit; font-size: 12.5px; font-weight: 700; padding: 7px 10px; border-radius: 9px; cursor: pointer;
+    border: var(--field-border); background: var(--field-bg); color: var(--ink); }
+  .outbtn.done { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .hint { font-size: 12.5px; color: var(--muted); background: var(--accent-soft); padding: 9px 11px; border-radius: 10px; margin-bottom: 10px; }
+  .warnbox { font-size: 12.5px; color: var(--warn); background: var(--warn-soft); padding: 9px 11px; border-radius: 10px; margin-bottom: 10px; }
+
+  /* ranking */
+  table.rk { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.rk th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--faint);
+    text-align: right; padding: 6px 4px; font-weight: 700; }
+  table.rk th:nth-child(2), table.rk td:nth-child(2) { text-align: left; }
+  table.rk td { padding: 8px 4px; border-top: 1px solid var(--field-border-c); text-align: right; }
+  table.rk td.pos { font-weight: 800; color: var(--faint); text-align: right; width: 30px; }
+  table.rk tr.top1 td.pos { color: var(--gold); }
+  table.rk td.pts { font-weight: 800; font-size: 15px; }
+  table.rk .wd { color: var(--faint); }
+  .hide-sm { }
+  @media (max-width: 420px) { .hide-sm { display: none; } }
+  .stage.wide table.rk { font-size: 22px; }
+  .stage.wide table.rk td { padding: 12px 8px; }
+  .stage.wide table.rk td.pts { font-size: 26px; }
+  .stage.wide .hide-sm { display: table-cell; }
+  .award { display: flex; align-items: center; gap: 12px; }
+  .award .ic { width: 42px; height: 42px; border-radius: 12px; background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center; font-size: 20px; flex: none; }
+
+  /* bottom nav */
+  nav.bn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 64px; z-index: 50;
+    display: flex; gap: 4px; padding: 5px; border-radius: 16px; width: min(448px, calc(100% - 32px));
+    background: var(--panel-bg); border: var(--panel-border); box-shadow: var(--panel-shadow); backdrop-filter: blur(12px); }
+  nav.bn button { flex: 1; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; border: none;
+    background: transparent; color: var(--muted); padding: 10px 4px; border-radius: 11px; }
+  nav.bn button.on { background: var(--accent); color: #fff; }
+
+  /* sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(5,6,12,.45); z-index: 100; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { width: 100%; max-width: 480px; max-height: 92vh; overflow: auto; border-radius: 20px 20px 0 0;
+    background: var(--bg); border: var(--panel-border); padding: 18px 16px 24px; }
+
+  /* proto bar */
+  .proto-bar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 999;
+    display: flex; align-items: center; gap: 6px; background: #0b0d11; color: #fff; border: 1px solid #313746;
+    border-radius: 999px; padding: 5px 7px; box-shadow: 0 10px 30px rgba(0,0,0,.35); font-family: system-ui, sans-serif;
+    font-size: 12px; max-width: calc(100% - 16px); overflow-x: auto; white-space: nowrap; }
+  .proto-bar button { border: none; background: #1b1f28; color: #fff; border-radius: 999px; padding: 6px 10px;
+    font: inherit; font-weight: 600; cursor: pointer; flex: none; }
+  .proto-bar .lbl { color: #8b93a7; padding: 0 4px; flex: none; }
+
+  pre.state { font-size: 11px; white-space: pre-wrap; background: var(--field-bg); border: var(--field-border);
+    border-radius: 10px; padding: 10px; max-height: 340px; overflow: auto; }
+</style>
+
+<div id="root"></div>
+
+<div class="proto-bar">
+  <span class="lbl">PROTOTYP</span>
+  <button onclick="scenario('fresh')">Nowy turniej</button>
+  <button onclick="scenario('s20')">20 graczy · 4 stoły</button>
+  <button onclick="scenario('s22')">22 graczy · 4 stoły</button>
+  <button onclick="scenario('mid')">Po 4 rundach</button>
+  <button onclick="scenario('end')">Ostatnia runda</button>
+  <button onclick="simRound()">⚡ Wyniki rundy</button>
+  <button id="proto-theme">◑</button>
+</div>
+
+<script>
+/* ==================================================================
+   MODUŁ PSK — czysta logika (bez DOM). Kandydat do libs/domain.
+   ================================================================== */
+const PSK = (() => {
+  const MIN_SEATS = 2, MAX_SEATS = 6;
+  const isDummy = id => id.startsWith('D');   // Dummy = pojęcie robocze, nigdy nie trafia do UI
+
+  function create({ name, plannedPlayers = 20, tables = 4, posRounds = 3, rankRounds = 5 }) {
+    return { name, plannedPlayers, tables, seatSize: null, posRounds, rankRounds, players: [], rounds: [], closed: false };
+  }
+  /** Rozmiar stołu: ustalony przy 1. losowaniu; wcześniej wyliczany z faktycznego składu (albo deklaracji N). */
+  function seatSize(t, n = t.players.length || t.plannedPlayers) {
+    return t.seatSize ?? Math.ceil(n / Math.max(1, t.tables));
+  }
+  const seatSizeOk = s => s >= MIN_SEATS && s <= MAX_SEATS;
+  const totalRounds = t => t.posRounds + t.rankRounds;
+  const kindOf = (t, i) => (i < t.posRounds ? 'POS' : 'RANK');
+  const started = t => t.rounds.length > 0;
+
+  function addPlayer(t, p) {
+    if (started(t)) throw new Error('Skład zablokowany po pierwszym losowaniu');
+    if (t.players.some(x => x.id === p.id)) return t;
+    return { ...t, players: [...t.players, { ...p, withdrawnAt: null }] };
+  }
+  function removePlayer(t, id) {
+    if (started(t)) throw new Error('Skład zablokowany po pierwszym losowaniu');
+    return { ...t, players: t.players.filter(p => p.id !== id) };
+  }
+  const active = t => t.players.filter(p => p.withdrawnAt === null);
+
+  /** Wynik stołu kompletny = wszystkie miejsca znane. */
+  const tableDone = tb => tb.out.length === tb.seats.length;
+  const roundDone = r => r.tables.every(tableDone);
+  const currentRound = t => t.rounds[t.rounds.length - 1] || null;
+
+  function canDraw(t) {
+    if (t.closed) return false;
+    if (t.rounds.length >= totalRounds(t)) return false;
+    const cur = currentRound(t);
+    if (cur && !roundDone(cur)) return false;
+    return started(t) || (seatSizeOk(seatSize(t)) && t.players.length >= t.tables * MIN_SEATS);
+  }
+
+  function shuffle(arr, rnd) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  /** Statystyki gracza do danej rundy (włącznie z rundami już wpisanymi). */
+  function stats(t) {
+    const s = {}, size = seatSize(t);
+    t.players.forEach(p => s[p.id] = { id: p.id, name: p.name, points: 0, bonus: 0, places: Array(size).fill(0), mats: 0,
+      withdrawnAt: p.withdrawnAt, rounds: 0 });
+    t.rounds.forEach(r => r.tables.forEach(tb => {
+      tb.out.forEach((id, i) => {
+        if (isDummy(id)) return;
+        const place = tb.seats.length - i;           // ostatni w grze = 1. miejsce
+        const st = s[id];
+        st.points += 10 * (i + 1);                   // 1. odpadnięty 10 … zwycięzca 10·s
+        st.places[place - 1] += 1;
+        st.rounds += 1;
+        if (r.kind === 'RANK') { st.points += tb.rank; st.bonus += tb.rank; }
+      });
+      Object.entries(tb.mats).forEach(([id, n]) => { if (s[id]) s[id].mats += n; });
+    }));
+    return s;
+  }
+
+  /** Porównanie: punkty, potem liczba 1., 2., … (s−1). miejsc. 0 = pełny remis. */
+  function cmp(a, b) {
+    if (b.points !== a.points) return b.points - a.points;
+    for (let k = 0; k < a.places.length - 1; k++) if (b.places[k] !== a.places[k]) return b.places[k] - a.places[k];
+    return 0;
+  }
+
+  /** Ranking z miejscami ex aequo (pełny remis = to samo miejsce). */
+  function standings(t) {
+    const list = Object.values(stats(t)).sort((a, b) => cmp(a, b) || a.name.localeCompare(b.name));
+    list.forEach((p, i) => p.pos = i > 0 && cmp(list[i - 1], p) === 0 ? list[i - 1].pos : i + 1);
+    return list;
+  }
+
+  function draw(t, rnd = Math.random) {
+    if (!canDraw(t)) throw new Error('Nie można losować');
+    const idx = t.rounds.length;
+    const kind = kindOf(t, idx);
+    const ids = active(t).map(p => p.id);
+    const SEATS = seatSize(t), nTables = t.tables;     // oba stałe od 1. losowania
+    const nDummy = nTables * SEATS - ids.length;
+    const dummies = Array.from({ length: nDummy }, (_, i) => 'D' + (i + 1));
+    let tables;
+    if (kind === 'POS') {
+      // czysty los; Dummy rozkładane po kolei na stoły → minimum Dummy na stół
+      tables = Array.from({ length: nTables }, () => ({ seats: [] }));
+      dummies.forEach((d, i) => tables[i % nTables].seats.push(d));
+      const pool = shuffle(ids, rnd);
+      tables.forEach(tb => { while (tb.seats.length < SEATS) tb.seats.push(pool.shift()); });
+      tables = tables.map((tb, i) => ({ ...tb, no: i + 1, rank: 0 }));
+    } else {
+      // bloki wg rankingu; pełny remis rozstrzyga losowanie; Dummy na końcu
+      const st = stats(t);
+      const tie = Object.fromEntries(ids.map(id => [id, rnd()]));
+      const order = ids.map(id => st[id]).sort((a, b) => cmp(a, b) || tie[a.id] - tie[b.id]).map(p => p.id);
+      const seq = [...order, ...dummies];
+      tables = Array.from({ length: nTables }, (_, i) => ({
+        no: i + 1, rank: nTables - i, seats: seq.slice(i * SEATS, (i + 1) * SEATS) }));
+    }
+    tables = tables.map(tb => {
+      const ds = tb.seats.filter(isDummy);
+      return { ...tb, out: [...ds], mats: {} };       // Dummy odpadają od razu
+    });
+    return { ...t, seatSize: SEATS, rounds: [...t.rounds, { index: idx, kind, tables }] };
+  }
+
+  function editable(t, rIdx) { return !t.closed && rIdx === t.rounds.length - 1; }
+
+  function mapTable(t, rIdx, tNo, fn) {
+    if (!editable(t, rIdx)) throw new Error('Runda zamknięta — następna już rozlosowana');
+    const rounds = t.rounds.map((r, i) => i !== rIdx ? r : ({
+      ...r, tables: r.tables.map(tb => tb.no === tNo ? fn(tb) : tb) }));
+    return { ...t, rounds };
+  }
+
+  /** Gracz odpada teraz — zajmuje najniższe wolne miejsce. Ostatni pozostały wygrywa automatycznie. */
+  function eliminate(t, rIdx, tNo, id) {
+    return mapTable(t, rIdx, tNo, tb => {
+      if (tb.out.includes(id)) return tb;
+      let out = [...tb.out, id];
+      const left = tb.seats.filter(s => !out.includes(s));
+      if (left.length === 1) out = [...out, left[0]];
+      return { ...tb, out };
+    });
+  }
+  /** Korekta: cofa wynik stołu do samych Dummy. */
+  function resetTable(t, rIdx, tNo) {
+    return mapTable(t, rIdx, tNo, tb => ({ ...tb, out: tb.seats.filter(isDummy) }));
+  }
+  function setMats(t, rIdx, tNo, id, n) {
+    return mapTable(t, rIdx, tNo, tb => ({ ...tb, mats: { ...tb.mats, [id]: Math.max(0, n) } }));
+  }
+
+  /** Wycofanie: w trwającym rozdaniu odpada teraz; od następnego losowania miejsce zajmuje Dummy. */
+  function withdraw(t, id) {
+    const rIdx = t.rounds.length - 1;
+    let next = { ...t, players: t.players.map(p => p.id === id ? { ...p, withdrawnAt: Math.max(rIdx, 0) } : p) };
+    const cur = currentRound(next);
+    if (cur && !roundDone(cur)) {
+      const tb = cur.tables.find(x => x.seats.includes(id));
+      if (tb && !tb.out.includes(id)) next = eliminate(next, rIdx, tb.no, id);
+    }
+    return next;
+  }
+
+  function canClose(t) {
+    const cur = currentRound(t);
+    return !t.closed && t.rounds.length === totalRounds(t) && cur && roundDone(cur);
+  }
+  const close = t => { if (!canClose(t)) throw new Error('Nie można zamknąć'); return { ...t, closed: true }; };
+
+  function matAward(t) {
+    const list = Object.values(stats(t));
+    const max = Math.max(0, ...list.map(p => p.mats));
+    return { max, winners: max > 0 ? list.filter(p => p.mats === max) : [] };
+  }
+
+  return { MIN_SEATS, MAX_SEATS, seatSize, seatSizeOk, isDummy, create, addPlayer, removePlayer, draw, canDraw, eliminate, resetTable, setMats,
+    withdraw, standings, stats, matAward, canClose, close, totalRounds, kindOf, roundDone, tableDone,
+    editable, active, started };
+})();
+
+/* ==================================================================
+   STRONA — throwaway
+   ================================================================== */
+const REGISTRY = ['Mateusz','Kuba','Ola','Bartek','Kasia','Piotrek','Ania','Tomek','Magda','Wojtek','Zuza','Marcin',
+  'Ewa','Krzysiek','Gosia','Paweł','Natalia','Adam','Julka','Michał','Dominik','Agata','Szymon','Basia','Łukasz',
+  'Iga','Filip','Karolina','Rafał','Monika'].map((n, i) => ({ id: 'p' + (i + 1), name: n }));
+
+let T, ui;
+function reset() {
+  T = PSK.create({ name: 'PSK — jesień 2026' });
+  ui = { tab: 'setup', round: 0, entry: null, query: '', wide: false, showState: false, err: '' };
+}
+const nameOf = id => (T.players.find(p => p.id === id) || {}).name;
+
+function act(fn) {
+  try { T = fn(T); ui.err = ''; } catch (e) { ui.err = e.message; }
+  render();
+}
+
+function simRound() {
+  const r = T.rounds[T.rounds.length - 1];
+  if (!r || PSK.roundDone(r)) {
+    if (!PSK.canDraw(T)) return;
+    T = PSK.draw(T);
+  }
+  simRound2();
+}
+function simRound2() {
+  const rIdx = T.rounds.length - 1, r = T.rounds[rIdx];
+  if (!r) return;
+  r.tables.forEach(tb => {
+    let cur = T.rounds[rIdx].tables.find(x => x.no === tb.no);
+    const pending = cur.seats.filter(s => !cur.out.includes(s)).sort(() => Math.random() - .5);
+    pending.forEach(id => {
+      if (!PSK.tableDone(T.rounds[rIdx].tables.find(x => x.no === tb.no))) T = PSK.eliminate(T, rIdx, tb.no, id);
+    });
+    tb.seats.filter(s => !PSK.isDummy(s)).forEach(id => {
+      const m = Math.random() < .35 ? 1 + Math.floor(Math.random() * 2) : 0;
+      if (m) T = PSK.setMats(T, rIdx, tb.no, id, m);
+    });
+  });
+  ui.round = rIdx; ui.tab = 'round'; render();
+}
+
+function scenario(k) {
+  reset();
+  const n = { fresh: 0, s20: 20, s22: 22, mid: 20, end: 20 }[k];
+  if (n) { T.plannedPlayers = n; T.tables = 4; }
+  REGISTRY.slice(0, n).forEach(p => T = PSK.addPlayer(T, p));
+  if (k === 'mid') {
+    for (let i = 0; i < 4; i++) { T = PSK.draw(T); simRound2(); if (i === 2) T = PSK.withdraw(T, 'p5'); }
+  }
+  if (k === 'end') { for (let i = 0; i < 7; i++) { T = PSK.draw(T); simRound2(); } T = PSK.draw(T); }
+  ui.tab = n && k !== 's20' && k !== 's22' ? 'round' : 'setup';
+  ui.round = Math.max(0, T.rounds.length - 1);
+  render();
+}
+
+/* ---------- widoki ---------- */
+const plural = (n, one, few, many) => n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? few : many;
+const stoly = n => `${n} ${plural(n, 'stół', 'stoły', 'stołów')}`;
+const osob = n => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
+
+/** Opis układu stołów bez słowa „Dummy”: ile stołów pełnych, ile z jedną osobą mniej. */
+function layoutInfo(n, tables) {
+  const s = Math.ceil(n / Math.max(1, tables));
+  const full = n - tables * (s - 1), short = tables - full;
+  const ok = n > 0 && PSK.seatSizeOk(s) && n >= tables * PSK.MIN_SEATS;
+  const text = !n ? '' : short
+    ? `${stoly(tables)}: ${full} × ${osob(s)}, ${short} × ${osob(s - 1)}`
+    : `${stoly(tables)} po ${osob(s)}`;
+  const err = !n ? '' : s > PSK.MAX_SEATS
+    ? `Za mało stołów — przy stole może siedzieć najwyżej ${PSK.MAX_SEATS} osób (potrzeba co najmniej ${Math.ceil(n / PSK.MAX_SEATS)}).`
+    : !ok ? `Za dużo stołów — przy każdym muszą być co najmniej ${PSK.MIN_SEATS} osoby.` : '';
+  return { s, text, ok, err };
+}
+
+function stepper(label, hint, val, minus, plus, locked) {
+  return `<div class="row" style="margin-top:10px">
+    <div class="grow"><span class="small muted" style="font-weight:600">${label}</span><div class="small faint">${hint}</div></div>
+    <div class="stp">${locked ? '' : `<button onclick="${minus};render()">−</button>`}
+      <span class="cnt num">${val}</span>${locked ? '' : `<button onclick="${plus};render()">+</button>`}</div></div>`;
+}
+
+function setupView() {
+  const locked = PSK.started(T);
+  const q = ui.query.trim().toLowerCase();
+  const taken = new Set(T.players.map(p => p.id));
+  const hits = q ? REGISTRY.filter(p => !taken.has(p.id) && p.name.toLowerCase().includes(q)).slice(0, 6) : [];
+  const exact = REGISTRY.some(p => p.name.toLowerCase() === q);
+  const n = T.players.length, act_n = PSK.active(T).length;
+  const plan = layoutInfo(T.plannedPlayers, T.tables);
+  const real = layoutInfo(n, T.tables);
+  return `
+    <div class="card">
+      <h2>1 · Gracze i stoły ${locked ? '<span class="chip">zablokowane</span>' : ''}</h2>
+      <label class="fld"><span>Nazwa turnieju</span><input class="input" value="${T.name}" ${locked ? 'disabled' : ''}
+        onchange="T.name=this.value;render()"></label>
+      ${locked
+        ? `<p class="small" style="margin:4px 0 0"><b>${stoly(T.tables)} po ${osob(T.seatSize)}</b>
+             <span class="muted">· przy stole gra ${PSK.MIN_SEATS}–${PSK.MAX_SEATS} osób</span></p>`
+        : `${stepper('Ilu graczy', 'wstępnie — liczy się faktyczny skład', T.plannedPlayers,
+              'T.plannedPlayers=Math.max(2,T.plannedPlayers-1)', 'T.plannedPlayers++')}
+           ${stepper('Ile stołów', 'stała liczba przez cały turniej', T.tables,
+              'T.tables=Math.max(1,T.tables-1)', 'T.tables++')}
+           ${plan.err ? `<div class="warnbox" style="margin:12px 0 0">${plan.err}</div>`
+                      : `<div class="hint" style="margin:12px 0 0">→ ${plan.text}</div>`}`}
+    </div>
+    <div class="card">
+      <h2>2 · Rundy</h2>
+      ${stepper('Rundy pozycjonujące', 'losowe stoły, bonus 0', T.posRounds,
+          'T.posRounds=Math.max(0,T.posRounds-1)', 'T.posRounds++', locked)}
+      ${stepper('Rundy rankingowe', 'stoły wg punktów, bonus +1…+k', T.rankRounds,
+          'T.rankRounds=Math.max(0,T.rankRounds-1)', 'T.rankRounds++', locked)}
+    </div>
+    <div class="card">
+      <h2>3 · Skład <span class="chip ${!locked && n !== T.plannedPlayers ? 'warn' : 'acc'} num">${locked ? act_n : `${n} / ${T.plannedPlayers}`}</span></h2>
+      ${locked ? '' : `
+      <div class="ac">
+        <input class="input" id="q" placeholder="Dodaj gracza — wpisz imię…" value="${ui.query}"
+          oninput="ui.query=this.value;render(true)" autocomplete="off">
+        ${q ? `<div class="ac-list">
+          ${hits.map(p => `<button onclick="addFromReg('${p.id}')"><span>${p.name}</span></button>`).join('')}
+          ${exact ? '' : `<button onclick="addNew()"><span>+ Nowy gracz „${ui.query.trim()}”</span><span class="faint small">do rejestru</span></button>`}
+        </div>` : ''}
+      </div>`}
+      <div class="plist">
+        ${T.players.map((p, i) => `<div class="pill ${p.withdrawnAt !== null ? 'out' : ''}">
+          <span class="no num">${i + 1}.</span><span class="nm">${p.name}</span>
+          ${p.withdrawnAt !== null ? '<span class="chip">wycofany</span>' : ''}
+          ${locked ? (p.withdrawnAt === null ? `<button title="Wycofaj" onclick="confirmWithdraw('${p.id}')">⎋</button>` : '')
+                   : `<button title="Usuń" onclick="act(t=>PSK.removePlayer(t,'${p.id}'))">✕</button>`}</div>`).join('')}
+      </div>
+      ${!locked && n && n !== T.plannedPlayers
+        ? `<p class="small muted" style="margin:12px 0 0">Skład różni się od deklaracji — stoły liczone z faktycznego składu.</p>` : ''}
+      ${!locked && n ? (real.err ? `<div class="warnbox" style="margin-top:8px">${real.err}</div>`
+                                 : `<p class="small" style="margin:8px 0 0"><b>${real.text}</b></p>`) : ''}
+      ${locked ? `<p class="small faint" style="margin:10px 0 0">Skład zablokowany. ⎋ = wycofanie gracza — od kolejnej rundy przy jego stole będzie o jedną osobę mniej.</p>` : ''}
+    </div>
+    ${locked ? '' : `<button class="btn" ${PSK.canDraw(T) ? '' : 'disabled'} onclick="drawNext()">Losuj stoły — runda 1</button>`}`;
+}
+
+function addFromReg(id) { ui.query = ''; act(t => PSK.addPlayer(t, REGISTRY.find(p => p.id === id))); focusQ(); }
+function addNew() {
+  const name = ui.query.trim(); if (!name) return;
+  const p = { id: 'n' + Date.now(), name }; REGISTRY.push(p);
+  ui.query = ''; act(t => PSK.addPlayer(t, p)); focusQ();
+}
+function focusQ() { const el = document.getElementById('q'); if (el) el.focus(); }
+function drawNext() { act(t => PSK.draw(t)); ui.round = T.rounds.length - 1; ui.tab = 'round'; render(); }
+function confirmWithdraw(id) { ui.entry = { withdraw: id }; render(); }
+
+function roundView() {
+  if (!T.rounds.length) return `<div class="card"><p class="muted" style="margin:0">Brak rund — najpierw skład i losowanie.</p></div>`;
+  const total = PSK.totalRounds(T);
+  const tabs = Array.from({ length: total }, (_, i) => {
+    const r = T.rounds[i], kind = PSK.kindOf(T, i);
+    const cls = [kind === 'RANK' ? 'rank' : '', i === ui.round ? 'on' : '', r && PSK.roundDone(r) ? 'done' : ''].join(' ');
+    return `<button class="${cls}" ${r ? `onclick="ui.round=${i};render()"` : 'disabled'}>${i + 1}${r && PSK.roundDone(r) ? ' ✓' : ''}</button>`;
+  }).join('');
+  const r = T.rounds[ui.round];
+  const editable = PSK.editable(T, ui.round);
+  const isLast = ui.round === T.rounds.length - 1;
+  const done = PSK.roundDone(r);
+  const nextKind = T.rounds.length < total ? PSK.kindOf(T, T.rounds.length) : null;
+
+  const tables = [...r.tables].sort((a, b) => r.kind === 'RANK' ? b.rank - a.rank : a.no - b.no).map(tb => {
+    const placeOf = id => { const i = tb.out.indexOf(id); return i < 0 ? null : tb.seats.length - i; };
+    const seats = tb.seats.filter(id => !PSK.isDummy(id)).sort((a, b) => (placeOf(a) ?? 0) - (placeOf(b) ?? 0));
+    const tDone = PSK.tableDone(tb);
+    const size = tb.seats.length;
+    return `<div class="card tbl">
+      <div class="hd"><b>Stół ${tb.no}</b><span class="small muted">${osob(seats.length)}</span>
+        ${r.kind === 'RANK' ? `<span class="chip acc">ranga ${tb.rank} · +${tb.rank} pkt</span>` : ''}
+        <span style="flex:1"></span>
+        ${tDone ? '<span class="chip ok">wynik ✓</span>' : `<span class="chip warn">${tb.seats.length - tb.out.length} w grze</span>`}
+      </div>
+      ${seats.map(id => {
+        const pl = placeOf(id);
+        const pts = pl ? 10 * (size - pl + 1) + (r.kind === 'RANK' ? tb.rank : 0) : null;
+        const m = tb.mats[id] || 0;
+        return `<div class="seat ${pl === 1 ? 'p1' : ''}">
+          <span class="pl num">${pl ? pl + '.' : '·'}</span>
+          <span class="nm">${nameOf(id)}${m ? ` <span class="mt">♛×${m}</span>` : ''}</span>
+          <span class="pts num">${pts !== null ? pts : ''}</span></div>`;
+      }).join('')}
+      ${editable ? `<button class="btn ${tDone ? 'ghost' : ''} sm" style="width:100%;margin-top:8px"
+          onclick="ui.entry={round:${ui.round},table:${tb.no}};render()">${tDone ? 'Popraw wynik' : 'Wpisz wynik'}</button>` : ''}
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="rtabs">${tabs}</div>
+    <div class="row" style="margin-bottom:10px">
+      <div class="grow"><b style="font-size:17px">Runda ${ui.round + 1}/${total}</b>
+        <div class="small muted">${r.kind === 'POS' ? 'pozycjonująca · stoły losowe · bonus 0' : 'rankingowa · stoły wg punktów · bonus = ranga stołu'}</div></div>
+      ${!editable ? '<span class="chip">🔒 zamknięta</span>' : ''}
+    </div>
+    ${tables}
+    ${isLast && done && nextKind && !T.closed ? `
+      <div class="hint">Losowanie rundy ${T.rounds.length + 1} zamknie wyniki rundy ${ui.round + 1} — potem korekta przepada.</div>
+      <button class="btn" onclick="drawNext()">${nextKind === 'POS' ? 'Losuj stoły' : 'Rozsadź wg rankingu'} — runda ${T.rounds.length + 1}</button>` : ''}
+    ${isLast && PSK.canClose(T) ? `<button class="btn ok" onclick="act(PSK.close);ui.tab='rank';render()">Zakończ turniej 🏁</button>` : ''}`;
+}
+
+function entrySheet() {
+  const e = ui.entry;
+  if (e.withdraw) {
+    const p = T.players.find(x => x.id === e.withdraw);
+    const cur = T.rounds[T.rounds.length - 1];
+    const mid = cur && !PSK.roundDone(cur);
+    return `<h2 style="margin:0 0 8px">Wycofać ${p.name}?</h2>
+      <p class="small muted">${mid ? 'Trwa rozdanie — gracz <b>odpada teraz</b> i dostaje punkty za zajęte miejsce. ' : ''}
+      Od następnej rundy przy jego stole będzie o jedną osobę mniej. Zostaje w rankingu z dotychczasowymi punktami.</p>
+      <div class="row"><button class="btn ghost" onclick="ui.entry=null;render()">Anuluj</button>
+      <button class="btn" onclick="ui.entry=null;act(t=>PSK.withdraw(t,'${p.id}'))">Wycofaj</button></div>`;
+  }
+  const r = T.rounds[e.round], tb = r.tables.find(x => x.no === e.table);
+  const real = tb.seats.filter(s => !PSK.isDummy(s));
+  const size = tb.seats.length;
+  const nextPlace = size - tb.out.length;
+  const placeOf = id => { const i = tb.out.indexOf(id); return i < 0 ? null : size - i; };
+  const ptsFor = pl => 10 * (size - pl + 1);
+  return `
+    <div class="row" style="margin-bottom:6px"><h2 style="margin:0;flex:1">Stół ${tb.no} · runda ${e.round + 1}</h2>
+      <button class="btn ghost sm" onclick="ui.entry=null;render()">Gotowe</button></div>
+    <div class="hint">Stukaj graczy <b>w kolejności odpadania</b>. Ostatni w grze dostaje 1. miejsce automatycznie.
+      Zwycięzca stołu dostaje ${ptsFor(1)} pkt.</div>
+    <div class="card entry" style="padding:10px 14px">
+      ${real.map(id => {
+        const pl = placeOf(id), m = tb.mats[id] || 0;
+        const wd = (T.players.find(p => p.id === id) || {}).withdrawnAt !== null;
+        return `<div class="seat">
+          <span class="nm">${nameOf(id)} ${wd ? '<span class="chip">wycofany</span>' : ''}</span>
+          <span class="stp" title="Trafione maty"><button onclick="act(t=>PSK.setMats(t,${e.round},${tb.no},'${id}',${m - 1}))">−</button>
+            <span class="cnt num" style="color:var(--accent)">♛${m}</span>
+            <button onclick="act(t=>PSK.setMats(t,${e.round},${tb.no},'${id}',${m + 1}))">+</button></span>
+          ${pl ? `<span class="outbtn done num">${pl}. · ${ptsFor(pl)} pkt</span>`
+               : `<button class="outbtn" onclick="act(t=>PSK.eliminate(t,${e.round},${tb.no},'${id}'))">odpada → ${nextPlace}.</button>`}
+        </div>`;
+      }).join('')}
+    </div>
+    <button class="btn ghost" onclick="act(t=>PSK.resetTable(t,${e.round},${tb.no}))">↺ Wyczyść kolejność</button>`;
+}
+
+function rankView() {
+  const list = PSK.standings(T);
+  const award = PSK.matAward(T);
+  const doneRounds = T.rounds.filter(PSK.roundDone).length;
+  const w = ui.wide;
+  const placeCols = Array.from({ length: PSK.seatSize(T) - 1 }, (_, k) => k);   // tiebreak: 1. … (s−1). miejsca
+  return `
+    <div class="row" style="margin-bottom:10px">
+      <div class="grow"><b style="font-size:${w ? 30 : 17}px">${T.closed ? 'Ranking końcowy' : 'Ranking'}</b>
+        <div class="small muted">${T.name} · po ${doneRounds}/${PSK.totalRounds(T)} rundach ${T.closed ? '· zamknięty' : ''}</div></div>
+      <button class="btn ghost sm" onclick="ui.wide=!ui.wide;render()">${w ? '📱 Telefon' : '🖥 Duży ekran'}</button>
+    </div>
+    ${T.closed && award.winners.length ? `<div class="card award"><div class="ic">♛</div>
+      <div><b>Nagroda za maty: ${award.winners.map(p => p.name).join(', ')}</b>
+      <div class="small muted">${award.max} trafionych matów${award.winners.length > 1 ? ' · remis' : ''}</div></div></div>` : ''}
+    <div class="card" style="padding:8px 12px">
+      <table class="rk num">
+        <tr><th>#</th><th>Gracz</th><th>Pkt</th><th class="hide-sm">Bonus</th>${placeCols.map(k => `<th class="${k > 1 ? 'hide-sm' : ''}">${k + 1}.</th>`).join('')}<th>♛</th></tr>
+        ${list.map(p => `<tr class="${p.pos === 1 ? 'top1' : ''}">
+          <td class="pos">${p.pos}.</td>
+          <td><span class="${p.withdrawnAt !== null ? 'wd' : ''}">${p.name}</span>
+            ${p.withdrawnAt !== null ? `<span class="chip" title="po rundzie ${p.withdrawnAt + 1}">wycof.</span>` : ''}</td>
+          <td class="pts">${p.points}</td><td class="hide-sm faint">+${p.bonus}</td>
+          ${placeCols.map(k => `<td class="${k > 1 ? 'hide-sm' : ''}">${p.places[k]}</td>`).join('')}
+          <td style="color:var(--accent);font-weight:700">${p.mats}</td></tr>`).join('')}
+      </table>
+    </div>
+    <p class="small faint">Remis punktów → więcej 1. miejsc, potem 2., 3. itd. Pełny remis = to samo miejsce (przy rozsadzaniu: losowanie).</p>`;
+}
+
+function render(keepFocus) {
+  const sel = keepFocus && document.activeElement && document.activeElement.id;
+  const caret = sel ? document.activeElement.selectionStart : null;
+  const cur = T.rounds[T.rounds.length - 1];
+  const sub = T.closed ? 'zakończony' : !cur ? 'przygotowanie' :
+    `runda ${T.rounds.length}/${PSK.totalRounds(T)} · ${cur.kind === 'POS' ? 'pozycjonująca' : 'rankingowa'}`;
+  const body = ui.tab === 'setup' ? setupView() : ui.tab === 'round' ? roundView() : rankView();
+  document.getElementById('root').innerHTML = `
+    <div class="app"><div class="bg"></div>
+      <div class="stage ${ui.tab === 'rank' && ui.wide ? 'wide' : ''}">
+        <header class="top"><div class="logo">PSK</div><div class="t"><b>${T.name}</b><small>${sub}</small></div>
+          <button class="btn ghost sm" onclick="ui.showState=!ui.showState;render()" title="Stan modelu">{ }</button></header>
+        ${ui.err ? `<div class="warnbox">${ui.err}</div>` : ''}
+        ${body}
+        ${ui.showState ? `<div class="card"><h2>Stan modelu (debug)</h2><pre class="state">${JSON.stringify(T, null, 1)}</pre></div>` : ''}
+      </div>
+      <nav class="bn">
+        <button class="${ui.tab === 'setup' ? 'on' : ''}" onclick="ui.tab='setup';render()">Skład</button>
+        <button class="${ui.tab === 'round' ? 'on' : ''}" onclick="ui.tab='round';ui.round=Math.max(0,T.rounds.length-1);render()">Stoły</button>
+        <button class="${ui.tab === 'rank' ? 'on' : ''}" onclick="ui.tab='rank';render()">Ranking</button>
+      </nav>
+      ${ui.entry ? `<div class="scrim" onclick="if(event.target===this){ui.entry=null;render()}"><div class="sheet">${entrySheet()}</div></div>` : ''}
+    </div>`;
+  if (sel) { const el = document.getElementById(sel); if (el) { el.focus(); el.setSelectionRange(caret, caret); } }
+}
+
+const mq = matchMedia('(prefers-color-scheme: dark)');
+let override = null;
+function applyTheme() {
+  const eff = override || (mq.matches ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme', eff);
+  document.getElementById('proto-theme').textContent = (eff === 'dark' ? '◑ ciemny' : '◐ jasny');
+}
+mq.addEventListener('change', () => { if (!override) applyTheme(); });
+document.getElementById('proto-theme').onclick = () => {
+  override = (override || (mq.matches ? 'dark' : 'light')) === 'dark' ? 'light' : 'dark'; applyTheme(); };
+applyTheme();
+scenario(new URLSearchParams(location.search).get('s') || 's22');
+</script>
