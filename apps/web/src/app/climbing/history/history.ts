@@ -10,15 +10,27 @@ import {
 import { inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon } from '../../shared/icon/icon';
-import { ClimbingService, type SessionListItem } from '../climbing.service';
+import {
+  ClimbingService,
+  type Discipline,
+  type SessionBlockSummary,
+  type SessionListItem,
+} from '../climbing.service';
 
 const PAGE_SIZE = 20;
+
+const DISCIPLINE_LABEL: Record<Discipline, string> = {
+  BOULDER: 'Bulder',
+  ROPE: 'Lina',
+};
 
 /**
  * "Historia wspinania" (#44): the session history, newest first, as a single
  * reverse-chronological feed. Each row carries the enriched summary (ascent
  * total + compact histogram, computed by the API) and expands in place to the
- * full per-grade breakdown, metadata and note. Pages load on scroll via an
+ * full per-grade breakdown, metadata and note. A combined boulder + rope
+ * training (#67) carries a "Bulder + lina" badge, shared time/kcal and one
+ * mini-summary per discipline block. Pages load on scroll via an
  * IntersectionObserver sentinel. Folded from prototype variant A.
  */
 @Component({
@@ -115,30 +127,49 @@ export class History implements OnDestroy {
     this.open.update((cur) => (cur === id ? null : id));
   }
 
-  /** Competition → trophy; otherwise the discipline icon (game-icons). */
+  /** A boulder + rope training in one session (#67). */
+  protected isCombo(s: SessionListItem): boolean {
+    return s.disciplines.length > 1;
+  }
+
+  /**
+   * Competition → trophy; otherwise the icon of the (first) discipline —
+   * boulder for a combined session, whose badge tells it apart.
+   */
   protected discIcon(s: SessionListItem): string {
     if (s.format === 'COMPETITION') return 'climbing/trophy';
-    return s.discipline === 'BOULDER'
-      ? 'climbing/rock'
-      : 'climbing/mountain-climbing';
+    return s.disciplines[0] === 'ROPE'
+      ? 'climbing/mountain-climbing'
+      : 'climbing/rock';
   }
 
   protected disciplineLabel(s: SessionListItem): string {
-    return s.discipline === 'BOULDER' ? 'Boulder' : 'Lina';
+    return this.isCombo(s)
+      ? 'Bulder + lina'
+      : DISCIPLINE_LABEL[s.disciplines[0] ?? 'BOULDER'];
+  }
+  protected blockLabel(b: SessionBlockSummary): string {
+    return DISCIPLINE_LABEL[b.discipline];
   }
   protected scaleLabel(s: SessionListItem): string {
-    return s.scaleName ?? '—';
+    return s.blocks.map((b) => b.scaleName).join(' · ') || '—';
   }
 
-  /** Bar height 3–34px scaled to the session's own max bucket. */
-  protected barHeight(s: SessionListItem, count: number): number {
-    const max = Math.max(1, ...s.histogram.map((b) => b.count));
+  /** Hardest graded bucket with ascents ("szczyt"); null when none. */
+  protected peak(b: SessionBlockSummary): string | null {
+    const graded = b.histogram.filter((h) => !h.special && h.count > 0);
+    return graded.length ? graded[graded.length - 1].label : null;
+  }
+
+  /** Bar height 3–34px scaled to the block's own max bucket. */
+  protected barHeight(b: SessionBlockSummary, count: number): number {
+    const max = Math.max(1, ...b.histogram.map((h) => h.count));
     return Math.round(3 + (count / max) * 31);
   }
 
-  /** Horizontal bar width 4–100% scaled to the session's own max bucket. */
-  protected barWidthPct(s: SessionListItem, count: number): number {
-    const max = Math.max(1, ...s.histogram.map((b) => b.count));
+  /** Horizontal bar width 4–100% scaled to the block's own max bucket. */
+  protected barWidthPct(b: SessionBlockSummary, count: number): number {
+    const max = Math.max(1, ...b.histogram.map((h) => h.count));
     return Math.round(4 + (count / max) * 96);
   }
 

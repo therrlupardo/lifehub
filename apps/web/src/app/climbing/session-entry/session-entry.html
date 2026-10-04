@@ -76,18 +76,22 @@
         />
       </div>
 
+      @for (d of activeDisciplines(); track d) {
       <div class="lh-field">
-        <span class="lh-field__label">Skala trudności</span>
+        <span class="lh-field__label"
+          >@if (isCombo()) { Skala — {{ disciplineLabel[d].toLowerCase() }} }
+          @else { Skala trudności }</span
+        >
         <p-select
           [options]="scales.value()"
           optionLabel="name"
           optionValue="id"
           [loading]="scales.isLoading()"
           placeholder="Wybierz skalę"
-          [formField]="$any(sessionForm.scaleId)"
+          [formField]="$any(sessionForm.scaleIds[d])"
           [fluid]="true"
           appendTo="body"
-          data-testid="scale-select"
+          [attr.data-testid]="isCombo() ? 'scale-select-' + d : 'scale-select'"
         >
           <ng-template #item let-scale>
             <span class="lh-scale-opt">
@@ -107,7 +111,7 @@
           </ng-template>
         </p-select>
       </div>
-      } @if (mode() === 'COMP') {
+      } } @if (mode() === 'COMP') {
       <div class="lh-comp-config" data-testid="comp-config">
         <div class="lh-field">
           <span class="lh-field__label">Nazwa zawodów</span>
@@ -191,63 +195,89 @@
     </div>
     } @else {
     <div class="lh-session__scroll">
-      @for (grade of selectedScale()?.grades ?? []; track grade.id) {
-      <div class="lh-grade" [attr.data-testid]="'grade-row-' + grade.rank">
-        <span class="lh-grade__label">{{ grade.label }}</span>
-        <div class="lh-grade__stepper">
-          <p-button
-            icon="pi pi-minus"
-            severity="secondary"
-            [text]="true"
-            [rounded]="true"
-            (click)="decrement(grade.id)"
-            [attr.aria-label]="'Mniej ' + grade.label"
-            [attr.data-testid]="'dec-' + grade.rank"
-          />
-          <span
-            class="lh-grade__count"
-            [attr.data-testid]="'count-' + grade.rank"
-            >{{ countOf(grade.id) }}</span
+      @for (block of blocks(); track block.discipline) {
+      <div
+        class="lh-block"
+        [class.lh-block--combo]="isCombo()"
+        [attr.data-testid]="'block-' + block.discipline"
+      >
+        @if (isCombo()) {
+        <header class="lh-block__head">
+          <span class="lh-block__title"
+            >{{ block.label }}
+            <span class="lh-block__scale">· {{ block.scale?.name }}</span></span
           >
-          <p-button
-            icon="pi pi-plus"
-            [rounded]="true"
-            (click)="increment(grade.id)"
-            [attr.aria-label]="'Więcej ' + grade.label"
-            [attr.data-testid]="'inc-' + grade.rank"
-          />
+          <span
+            class="lh-block__subtotal"
+            [attr.data-testid]="'subtotal-' + block.discipline"
+            >{{ block.total }} przejść</span
+          >
+        </header>
+        } @for (grade of block.scale?.grades ?? []; track grade.id) {
+        <div class="lh-grade" [attr.data-testid]="'grade-row-' + grade.rank">
+          <span class="lh-grade__label">{{ grade.label }}</span>
+          <div class="lh-grade__stepper">
+            <p-button
+              icon="pi pi-minus"
+              severity="secondary"
+              [text]="true"
+              [rounded]="true"
+              (click)="decrement(block.discipline, grade.id)"
+              [attr.aria-label]="'Mniej ' + grade.label"
+              [attr.data-testid]="'dec-' + grade.rank"
+            />
+            <span
+              class="lh-grade__count"
+              [attr.data-testid]="'count-' + grade.rank"
+              >{{ countOf(block.discipline, grade.id) }}</span
+            >
+            <p-button
+              icon="pi pi-plus"
+              [rounded]="true"
+              (click)="increment(block.discipline, grade.id)"
+              [attr.aria-label]="'Więcej ' + grade.label"
+              [attr.data-testid]="'inc-' + grade.rank"
+            />
+          </div>
+        </div>
+        }
+
+        <div class="lh-grade lh-grade--special" data-testid="grade-row-special">
+          <span class="lh-grade__label">Specjalne</span>
+          <div class="lh-grade__stepper">
+            <p-button
+              icon="pi pi-minus"
+              severity="secondary"
+              [text]="true"
+              [rounded]="true"
+              (click)="decrement(block.discipline, specialKey)"
+              aria-label="Mniej Specjalne"
+              data-testid="dec-special"
+            />
+            <span class="lh-grade__count" data-testid="count-special"
+              >{{ countOf(block.discipline, specialKey) }}</span
+            >
+            <p-button
+              icon="pi pi-plus"
+              [rounded]="true"
+              (click)="increment(block.discipline, specialKey)"
+              aria-label="Więcej Specjalne"
+              data-testid="inc-special"
+            />
+          </div>
         </div>
       </div>
       }
-
-      <div class="lh-grade lh-grade--special" data-testid="grade-row-special">
-        <span class="lh-grade__label">Specjalne</span>
-        <div class="lh-grade__stepper">
-          <p-button
-            icon="pi pi-minus"
-            severity="secondary"
-            [text]="true"
-            [rounded]="true"
-            (click)="decrement(specialKey)"
-            aria-label="Mniej Specjalne"
-            data-testid="dec-special"
-          />
-          <span class="lh-grade__count" data-testid="count-special"
-            >{{ countOf(specialKey) }}</span
-          >
-          <p-button
-            icon="pi pi-plus"
-            [rounded]="true"
-            (click)="increment(specialKey)"
-            aria-label="Więcej Specjalne"
-            data-testid="inc-special"
-          />
-        </div>
-      </div>
     </div>
     } @if (mode() === 'SCALE') {
     <p class="lh-session__total" data-testid="total-ascents">
       Razem przejść: <b>{{ totalAscents() }}</b>
+      @if (isCombo()) {
+      <span class="lh-session__breakdown" data-testid="total-breakdown"
+        >@for (block of blocks(); track block.discipline; let last = $last) { {{
+        block.label }}: {{ block.total }}@if (!last) { · } }</span
+      >
+      }
     </p>
     }
 
@@ -332,19 +362,36 @@
       <div class="lh-session__summary" data-testid="summary">
         @switch (mode()) { @case ('SCALE') {
         <span class="lh-field__label">Histogram przejść</span>
-        @if (histogram().length > 0) {
-        <ul class="lh-hist">
-          @for (bar of histogram(); track bar.label) {
-          <li class="lh-hist__row">
-            <span class="lh-hist__label">{{ bar.label }}</span>
-            <span class="lh-hist__track">
-              <span class="lh-hist__fill" [style.width.%]="bar.percent"></span>
-            </span>
-            <span class="lh-hist__count">{{ bar.count }}</span>
-          </li>
+        @if (totalAscents() > 0) { @for (block of blocks(); track
+        block.discipline) {
+        <div
+          class="lh-summary-block"
+          [attr.data-testid]="'summary-' + block.discipline"
+        >
+          <p class="lh-summary-block__head">
+            @if (isCombo()) {
+            <b>{{ block.label }}</b> · {{ block.scale?.name }} · } {{
+            block.total }} przejść @if (block.peak) { · szczyt
+            <b data-testid="peak">{{ block.peak }}</b> }
+          </p>
+          @if (block.histogram.length > 0) {
+          <ul class="lh-hist">
+            @for (bar of block.histogram; track bar.label) {
+            <li class="lh-hist__row">
+              <span class="lh-hist__label">{{ bar.label }}</span>
+              <span class="lh-hist__track">
+                <span
+                  class="lh-hist__fill"
+                  [style.width.%]="bar.percent"
+                ></span>
+              </span>
+              <span class="lh-hist__count">{{ bar.count }}</span>
+            </li>
+            }
+          </ul>
           }
-        </ul>
-        } @else {
+        </div>
+        } } @else {
         <p class="lh-muted">Brak przejść — wróć i dodaj drogi.</p>
         } } @case ('COMP') {
         <span class="lh-field__label">Mapa dróg</span>

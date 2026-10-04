@@ -9,7 +9,8 @@ import type {
 /**
  * THRESHOLD strategy: the hardest grade climbed, as a `rank` (ticket 017).
  * Pinned to a single scale (`scaleId` param) — ranks only compare within one
- * scale. Emits one contribution per graded histogram entry; the engine takes
+ * scale. Reads the session blocks graded on that scale (#67), so either half
+ * of a combined session counts. Emits one contribution per graded histogram entry; the engine takes
  * the best (MAX under GTE). Gradeless entries and competitions are ignored.
  */
 @Injectable()
@@ -26,10 +27,10 @@ export class ClimbingMaxGradeSource implements ContributionSource {
       return [];
     }
 
-    const sessions = await this.prisma.climbingSession.findMany({
-      where: { userId: ctx.userId, scaleId },
+    const blocks = await this.prisma.sessionBlock.findMany({
+      where: { scaleId, session: { userId: ctx.userId } },
       select: {
-        date: true,
+        session: { select: { date: true } },
         entries: {
           where: { gradeId: { not: null } },
           select: { id: true, grade: { select: { rank: true } } },
@@ -38,11 +39,11 @@ export class ClimbingMaxGradeSource implements ContributionSource {
     });
 
     const contributions: Contribution[] = [];
-    for (const session of sessions) {
-      for (const entry of session.entries) {
+    for (const block of blocks) {
+      for (const entry of block.entries) {
         if (entry.grade) {
           contributions.push({
-            eventDate: session.date,
+            eventDate: block.session.date,
             value: entry.grade.rank,
             ref: entry.id,
           });

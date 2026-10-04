@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   ClimbingSession,
+  Discipline,
   GradeScale,
   Prisma,
   PrismaService,
@@ -15,6 +16,8 @@ import type {
   CreateGradeScaleDto,
   CreateSessionDto,
   HistogramBucketDto,
+  SessionBlockDto,
+  SessionBlockSummaryDto,
   SessionListItemDto,
   SessionPageDto,
 } from './climbing.dto';
@@ -23,12 +26,22 @@ const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
 
 /** The shape `listSessions` selects before mapping to a list item. */
+const LIST_INCLUDE = {
+  // Enum order puts BOULDER before ROPE — boulder is shown first (#67).
+  blocks: {
+    orderBy: { discipline: 'asc' },
+    select: {
+      discipline: true,
+      scaleId: true,
+      scale: { select: { name: true } },
+      entries: { select: { gradeId: true, count: true } },
+    },
+  },
+  competitionEntries: { select: { top: true } },
+} satisfies Prisma.ClimbingSessionInclude;
+
 type SessionForList = Prisma.ClimbingSessionGetPayload<{
-  include: {
-    scale: { select: { name: true } };
-    entries: { select: { gradeId: true; count: true } };
-    competitionEntries: { select: { top: true } };
-  };
+  include: typeof LIST_INCLUDE;
 }>;
 type GradeRung = { id: string; rank: number; label: string };
 
@@ -69,8 +82,8 @@ export class ClimbingService {
   }
 
   /**
-   * One page of the user's sessions, newest first, enriched with ascent total,
-   * compact histogram and scale name so the history list (#44) renders without
+   * One page of the user's sessions, newest first, enriched with ascent total
+   * and a compact histogram per discipline block so the history list (#44) renders without
    * a per-row follow-up. Cursor pagination for infinite scroll: pass the
    * previous page's `nextCursor` back as `cursor`.
    */
@@ -94,11 +107,7 @@ export class ClimbingService {
       orderBy: [{ date: 'desc' }, { id: 'desc' }],
       take: take + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      include: {
-        scale: { select: { name: true } },
-        entries: { select: { gradeId: true, count: true } },
-        competitionEntries: { select: { top: true } },
-      },
+      include: LIST_INCLUDE,
     });
 
     const hasMore = rows.length > take;
@@ -106,14 +115,12 @@ export class ClimbingService {
 
     // Resolve grade labels/ranks once per scale referenced on this page.
     const scaleIds = [
-      ...new Set(page.map((s) => s.scaleId).filter((x): x is string => !!x)),
+      ...new Set(page.flatMap((s) => s.blocks.map((b) => b.scaleId))),
     ];
     const gradesByScale = await this.loadGrades(scaleIds);
 
     return {
-      items: page.map((s) =>
-        this.toListItem(s, gradesByScale.get(s.scaleId ?? '') ?? new Map()),
-      ),
+      items: page.map((s) => this.toListItem(s, gradesByScale)),
       nextCursor: hasMore ? page[page.length - 1].id : null,
     };
   }
@@ -154,20 +161,33 @@ export class ClimbingService {
   /** Maps a fetched session to its enriched list item. */
   private toListItem(
     s: SessionForList,
-    grades: Map<string, GradeRung>,
+    gradesByScale: Map<string, Map<string, GradeRung>>,
   ): SessionListItemDto {
-    const histogram = this.buildHistogram(s.entries, grades);
+    const blocks: SessionBlockSummaryDto[] = s.blocks.map((b) => {
+      const histogram = this.buildHistogram(
+        b.entries,
+        gradesByScale.get(b.scaleId) ?? new Map(),
+      );
+      return {
+        discipline: b.discipline,
+        scaleName: b.scale.name,
+        totalAscents: histogram.reduce((n, h) => n + h.count, 0),
+        histogram,
+      };
+    });
     // Histogram ascents plus competition tops (a top counts as an ascent).
     const tops = s.competitionEntries.filter((e) => e.top).length;
-    const totalAscents = histogram.reduce((n, b) => n + b.count, 0) + tops;
+    const totalAscents = blocks.reduce((n, b) => n + b.totalAscents, 0) + tops;
     return {
       id: s.id,
       date: s.date,
-      discipline: s.discipline,
+      disciplines:
+        s.format === SessionFormat.COMPETITION
+          ? [s.discipline ?? Discipline.BOULDER]
+          : blocks.map((b) => b.discipline),
       format: s.format,
-      scaleName: s.scale?.name ?? null,
       totalAscents,
-      histogram,
+      blocks,
       durationMin: s.durationMin,
       kcal: s.kcal,
       notes: s.notes,
@@ -176,11 +196,10 @@ export class ClimbingService {
   }
 
   /**
-   * Full-ladder histogram: every grade of the session's scale, rank
+   * Full-ladder histogram of one block: every grade of its scale, rank
    * ascending, with count 0 where there were no ascents — keeps the
    * distribution's x-axis stable across sessions. The NULL-grade "Specjalne"
-   * bucket is appended last, only when it has ascents. Scale-less sessions
-   * (e.g. COMPETITION) get an empty histogram since `grades` is empty.
+   * bucket is appended last, only when it has ascents.
    */
   private buildHistogram(
     entries: { gradeId: string | null; count: number }[],
@@ -203,12 +222,15 @@ export class ClimbingService {
     return buckets;
   }
 
-  /** Full session detail (entries + competition entries), owner-scoped. */
+  /** Full session detail (blocks with entries + competition entries), owner-scoped. */
   async getSession(userId: string, id: string) {
     this.logger.log(`Fetching climbing session ${id}`);
     const session = await this.prisma.climbingSession.findFirst({
       where: { id, userId },
-      include: { entries: true, competitionEntries: true },
+      include: {
+        blocks: { orderBy: { discipline: 'asc' }, include: { entries: true } },
+        competitionEntries: true,
+      },
     });
     if (!session) {
       throw new NotFoundException(`Climbing session ${id} not found`);
@@ -216,7 +238,11 @@ export class ClimbingService {
     return session;
   }
 
-  /** Creates a session. Branches on format; enforces grade↔scale integrity. */
+  /**
+   * Creates a session. Branches on format; a HISTOGRAM session is written with
+   * its blocks and their entries in one nested create, after enforcing
+   * grade↔scale integrity per block.
+   */
   async createSession(
     userId: string,
     dto: CreateSessionDto,
@@ -225,26 +251,35 @@ export class ClimbingService {
     const date = new Date(dto.date);
 
     if (dto.format === SessionFormat.HISTOGRAM) {
-      await this.assertGradesBelongToScale(userId, dto);
+      const blocks = dto.blocks ?? [];
+      for (const block of blocks) {
+        await this.assertGradesBelongToScale(userId, block);
+      }
       const session = await this.prisma.climbingSession.create({
         data: {
           userId,
           date,
-          discipline: dto.discipline ?? undefined,
           format: SessionFormat.HISTOGRAM,
-          scaleId: dto.scaleId,
           durationMin: dto.durationMin ?? null,
           kcal: dto.kcal ?? null,
           notes: dto.notes ?? null,
-          entries: {
-            create: (dto.entries ?? []).map((e) => ({
-              gradeId: e.gradeId ?? null,
-              count: e.count,
+          blocks: {
+            create: blocks.map((b) => ({
+              discipline: b.discipline,
+              scaleId: b.scaleId,
+              entries: {
+                create: b.entries.map((e) => ({
+                  gradeId: e.gradeId ?? null,
+                  count: e.count,
+                })),
+              },
             })),
           },
         },
       });
-      this.logger.log(`Created histogram session ${session.id}`);
+      this.logger.log(
+        `Created histogram session ${session.id} (${blocks.map((b) => b.discipline).join('+')})`,
+      );
       return session;
     }
 
@@ -252,7 +287,7 @@ export class ClimbingService {
       data: {
         userId,
         date,
-        discipline: dto.discipline ?? undefined,
+        discipline: dto.discipline ?? Discipline.BOULDER,
         format: SessionFormat.COMPETITION,
         compConfig: dto.compConfig as unknown as Prisma.InputJsonValue,
         name: dto.name?.trim() ?? null,
@@ -274,26 +309,26 @@ export class ClimbingService {
   }
 
   /**
-   * Verifies the scale is owned by the user and every graded entry points at a
-   * grade of that scale (`grade.scaleId == session.scaleId`). `NULL` gradeIds
-   * ("Specjalne") are allowed and skipped.
+   * Verifies the block's scale is owned by the user and every graded entry
+   * points at a grade of that scale (`grade.scaleId == block.scaleId`). `NULL`
+   * gradeIds ("Specjalne") are allowed and skipped.
    */
   private async assertGradesBelongToScale(
     userId: string,
-    dto: CreateSessionDto,
+    block: SessionBlockDto,
   ): Promise<void> {
     const scale = await this.prisma.gradeScale.findFirst({
-      where: { id: dto.scaleId, userId },
+      where: { id: block.scaleId, userId },
       include: { grades: { select: { id: true } } },
     });
     if (!scale) {
-      throw new NotFoundException(`Grade scale ${dto.scaleId} not found`);
+      throw new NotFoundException(`Grade scale ${block.scaleId} not found`);
     }
     const owned = new Set(scale.grades.map((g) => g.id));
-    for (const entry of dto.entries ?? []) {
+    for (const entry of block.entries) {
       if (entry.gradeId != null && !owned.has(entry.gradeId)) {
         throw new BadRequestException(
-          `Grade ${entry.gradeId} does not belong to scale ${dto.scaleId}`,
+          `Grade ${entry.gradeId} does not belong to scale ${block.scaleId}`,
         );
       }
     }

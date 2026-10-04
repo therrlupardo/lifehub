@@ -32,7 +32,7 @@ describe('ClimbingSessionsSource', () => {
     ]);
   });
 
-  it('filters by discipline when the param is a valid enum value', async () => {
+  it('filters by discipline on the session or any block — a combined session matches both (#67)', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const prisma = {
       climbingSession: { findMany },
@@ -47,7 +47,13 @@ describe('ClimbingSessionsSource', () => {
     });
 
     expect(findMany).toHaveBeenCalledWith({
-      where: { userId: 'u1', discipline: Discipline.ROPE },
+      where: {
+        userId: 'u1',
+        OR: [
+          { discipline: Discipline.ROPE },
+          { blocks: { some: { discipline: Discipline.ROPE } } },
+        ],
+      },
       select: { id: true, date: true },
     });
   });

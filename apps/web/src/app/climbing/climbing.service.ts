@@ -23,16 +23,27 @@ export interface HistogramBucket {
   special: boolean; // the NULL-grade "Specjalne" bucket
 }
 
-/** A session as shown in the history list — enriched by the API (#44). */
+/** One discipline block of a listed session, with its own histogram (#67). */
+export interface SessionBlockSummary {
+  discipline: Discipline;
+  scaleName: string;
+  totalAscents: number;
+  histogram: HistogramBucket[];
+}
+
+/**
+ * A session as shown in the history list — enriched by the API (#44). A
+ * combined boulder + rope training (#67) has two `disciplines` and two `blocks`;
+ * a competition has one discipline and no blocks.
+ */
 export interface SessionListItem {
   id: string;
   date: string; // full ISO datetime
-  discipline: Discipline;
+  disciplines: Discipline[];
   format: ListedSessionFormat;
-  scaleName: string | null;
   name: string | null; // competition name; null for histogram
   totalAscents: number;
-  histogram: HistogramBucket[];
+  blocks: SessionBlockSummary[];
   durationMin: number | null;
   kcal: number | null;
   notes: string | null;
@@ -66,18 +77,24 @@ export interface SessionEntryInput {
   count: number;
 }
 
+/** One discipline of a histogram session: its scale and rows (#67). */
+export interface SessionBlockInput {
+  discipline: Discipline;
+  scaleId: string;
+  entries: SessionEntryInput[];
+}
+
 /** Request body for POST /api/climbing/sessions (histogram or competition format). */
 export interface CreateSessionRequest {
   date: string; // full ISO datetime — never zeroed (dates convention)
-  discipline?: Discipline;
+  discipline?: Discipline; // COMPETITION only
   format: SessionFormat;
   name?: string; // COMPETITION only — required competition name
-  scaleId?: string; // HISTOGRAM
+  blocks?: SessionBlockInput[]; // HISTOGRAM — 1–2, one per discipline
   compConfig?: CompetitionConfig; // COMPETITION
   durationMin?: number;
   kcal?: number;
   notes?: string;
-  entries?: SessionEntryInput[]; // HISTOGRAM
   competitionEntries?: CompetitionEntryInput[]; // COMPETITION
 }
 

@@ -21,6 +21,16 @@ export interface SessionEntryDto {
   count: number;
 }
 
+/**
+ * One discipline of a HISTOGRAM session (#67): discipline + scale + its rows.
+ * A session carries one block, or two (boulder + rope) for a combined training.
+ */
+export interface SessionBlockDto {
+  discipline: Discipline;
+  scaleId: string;
+  entries: SessionEntryDto[];
+}
+
 /** One competition position result. */
 export interface CompetitionEntryDto {
   position: number;
@@ -43,20 +53,28 @@ export interface HistogramBucketDto {
   special: boolean; // true = the NULL-grade ("Specjalne") bucket
 }
 
+/** One discipline block of a listed session, with its own histogram. */
+export interface SessionBlockSummaryDto {
+  discipline: Discipline;
+  scaleName: string;
+  totalAscents: number;
+  histogram: HistogramBucketDto[];
+}
+
 /**
  * A session as shown in the history list (#44): enriched with the pre-computed
- * ascent total, compact histogram and scale name so the list needs no follow-up
- * per-row fetch. `notes` is included (cheap, lets the row expand without a detail
- * call).
+ * ascent total and per-block compact histograms so the list needs no follow-up
+ * per-row fetch. `disciplines` lists every discipline the session covers (two
+ * for a combined training, #67). `notes` is included (cheap, lets the row
+ * expand without a detail call).
  */
 export interface SessionListItemDto {
   id: string;
   date: Date;
-  discipline: Discipline;
+  disciplines: Discipline[];
   format: SessionFormat;
-  scaleName: string | null;
   totalAscents: number;
-  histogram: HistogramBucketDto[];
+  blocks: SessionBlockSummaryDto[]; // HISTOGRAM; empty for COMPETITION
   durationMin: number | null;
   kcal: number | null;
   notes: string | null;
@@ -72,14 +90,13 @@ export interface SessionPageDto {
 /** Request body for creating a climbing session (histogram or competition). */
 export interface CreateSessionDto {
   date: string; // full ISO datetime
-  discipline?: Discipline;
+  discipline?: Discipline; // COMPETITION only
   format: SessionFormat;
-  scaleId?: string; // required for HISTOGRAM, absent for COMPETITION
+  blocks?: SessionBlockDto[]; // HISTOGRAM: 1–2, one per discipline
   compConfig?: CompConfigDto; // required for COMPETITION
   durationMin?: number;
   kcal?: number;
   notes?: string;
-  entries?: SessionEntryDto[]; // HISTOGRAM
   competitionEntries?: CompetitionEntryDto[]; // COMPETITION
   name?: string; // COMPETITION only
 }
@@ -126,15 +143,35 @@ export function validateCreateSession(dto: CreateSessionDto): void {
 }
 
 function validateHistogram(dto: CreateSessionDto): void {
-  if (!dto.scaleId)
-    throw new BadRequestException('HISTOGRAM session requires scaleId');
   if (dto.compConfig)
     throw new BadRequestException(
       'HISTOGRAM session must not carry compConfig',
     );
-  if (!Array.isArray(dto.entries) || dto.entries.length === 0)
-    throw new BadRequestException('HISTOGRAM session requires entries');
-  for (const entry of dto.entries) {
+  if (dto.discipline)
+    throw new BadRequestException(
+      'HISTOGRAM session carries discipline on its blocks',
+    );
+  const blocks = dto.blocks;
+  if (!Array.isArray(blocks) || blocks.length < 1 || blocks.length > 2)
+    throw new BadRequestException('HISTOGRAM session requires 1–2 blocks');
+  const seen = new Set<Discipline>();
+  for (const block of blocks) validateBlock(block, seen);
+}
+
+/** One block: a discipline not yet used in this session, a scale, ≥1 entry. */
+function validateBlock(block: SessionBlockDto, seen: Set<Discipline>): void {
+  if (!isDiscipline(block?.discipline))
+    throw new BadRequestException('block.discipline must be BOULDER|ROPE');
+  if (seen.has(block.discipline))
+    throw new BadRequestException(
+      `duplicate block for discipline ${block.discipline}`,
+    );
+  seen.add(block.discipline);
+  if (typeof block.scaleId !== 'string' || !block.scaleId)
+    throw new BadRequestException('block.scaleId is required');
+  if (!Array.isArray(block.entries) || block.entries.length === 0)
+    throw new BadRequestException('block.entries must be a non-empty list');
+  for (const entry of block.entries) {
     if (!isPositiveInt(entry.count))
       throw new BadRequestException('entry.count must be a positive integer');
     if (
@@ -149,8 +186,8 @@ function validateHistogram(dto: CreateSessionDto): void {
 function validateCompetition(dto: CreateSessionDto): void {
   if (!dto.name?.trim())
     throw new BadRequestException('COMPETITION session requires name');
-  if (dto.scaleId)
-    throw new BadRequestException('COMPETITION session must not carry scaleId');
+  if (dto.blocks)
+    throw new BadRequestException('COMPETITION session must not carry blocks');
   const cfg = dto.compConfig;
   if (!cfg)
     throw new BadRequestException('COMPETITION session requires compConfig');

@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { PrismaService, SessionFormat } from '@lifehub/database';
+import { Discipline, PrismaService, SessionFormat } from '@lifehub/database';
 import { ClimbingService } from './climbing.service';
 
 describe('ClimbingService.createSession', () => {
@@ -18,10 +18,15 @@ describe('ClimbingService.createSession', () => {
     const result = await service.createSession('u1', {
       date: '2026-05-01T18:30:00+02:00',
       format: SessionFormat.HISTOGRAM,
-      scaleId: 'scaleA',
-      entries: [
-        { gradeId: 'g1', count: 3 },
-        { gradeId: null, count: 2 },
+      blocks: [
+        {
+          discipline: Discipline.BOULDER,
+          scaleId: 'scaleA',
+          entries: [
+            { gradeId: 'g1', count: 3 },
+            { gradeId: null, count: 2 },
+          ],
+        },
       ],
     });
 
@@ -30,10 +35,93 @@ describe('ClimbingService.createSession', () => {
       where: { id: 'scaleA', userId: 'u1' },
       include: { grades: { select: { id: true } } },
     });
+    const data = create.mock.calls[0][0].data;
     // The session date is passed through as a full Date, never stringified.
-    expect(create.mock.calls[0][0].data.date).toEqual(
-      new Date('2026-05-01T18:30:00+02:00'),
-    );
+    expect(data.date).toEqual(new Date('2026-05-01T18:30:00+02:00'));
+    expect(data.discipline).toBeUndefined();
+    expect(data.blocks.create).toEqual([
+      {
+        discipline: Discipline.BOULDER,
+        scaleId: 'scaleA',
+        entries: {
+          create: [
+            { gradeId: 'g1', count: 3 },
+            { gradeId: null, count: 2 },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('creates a combined session with one block per discipline (#67)', async () => {
+    const gradeScaleFindFirst = jest
+      .fn()
+      .mockResolvedValueOnce({ id: 'scaleB', grades: [{ id: 'b1' }] })
+      .mockResolvedValueOnce({ id: 'scaleR', grades: [{ id: 'r1' }] });
+    const create = jest.fn().mockResolvedValue({ id: 'sess2' });
+    const prisma = {
+      gradeScale: { findFirst: gradeScaleFindFirst },
+      climbingSession: { create },
+    } as unknown as PrismaService;
+    const service = new ClimbingService(prisma);
+
+    await service.createSession('u1', {
+      date: '2026-05-01T18:30:00+02:00',
+      format: SessionFormat.HISTOGRAM,
+      durationMin: 108,
+      kcal: 720,
+      blocks: [
+        {
+          discipline: Discipline.BOULDER,
+          scaleId: 'scaleB',
+          entries: [{ gradeId: 'b1', count: 9 }],
+        },
+        {
+          discipline: Discipline.ROPE,
+          scaleId: 'scaleR',
+          entries: [{ gradeId: 'r1', count: 5 }],
+        },
+      ],
+    });
+
+    const data = create.mock.calls[0][0].data;
+    expect(data.durationMin).toBe(108);
+    expect(data.kcal).toBe(720);
+    expect(
+      data.blocks.create.map((b: { discipline: Discipline }) => b.discipline),
+    ).toEqual([Discipline.BOULDER, Discipline.ROPE]);
+  });
+
+  it("rejects a rope entry graded on the boulder block's scale", async () => {
+    const prisma = {
+      gradeScale: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce({ id: 'scaleB', grades: [{ id: 'b1' }] })
+          .mockResolvedValueOnce({ id: 'scaleR', grades: [{ id: 'r1' }] }),
+      },
+      climbingSession: { create: jest.fn() },
+    } as unknown as PrismaService;
+    const service = new ClimbingService(prisma);
+
+    await expect(
+      service.createSession('u1', {
+        date: '2026-05-01T18:30:00+02:00',
+        format: SessionFormat.HISTOGRAM,
+        blocks: [
+          {
+            discipline: Discipline.BOULDER,
+            scaleId: 'scaleB',
+            entries: [{ gradeId: 'b1', count: 1 }],
+          },
+          {
+            discipline: Discipline.ROPE,
+            scaleId: 'scaleR',
+            entries: [{ gradeId: 'b1', count: 1 }],
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects a graded entry that does not belong to the scale', async () => {
@@ -51,8 +139,13 @@ describe('ClimbingService.createSession', () => {
       service.createSession('u1', {
         date: '2026-05-01T18:30:00+02:00',
         format: SessionFormat.HISTOGRAM,
-        scaleId: 'scaleA',
-        entries: [{ gradeId: 'foreign', count: 1 }],
+        blocks: [
+          {
+            discipline: Discipline.BOULDER,
+            scaleId: 'scaleA',
+            entries: [{ gradeId: 'foreign', count: 1 }],
+          },
+        ],
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
@@ -68,8 +161,13 @@ describe('ClimbingService.createSession', () => {
       service.createSession('u1', {
         date: '2026-05-01T18:30:00+02:00',
         format: SessionFormat.HISTOGRAM,
-        scaleId: 'ghost',
-        entries: [{ gradeId: 'g1', count: 1 }],
+        blocks: [
+          {
+            discipline: Discipline.BOULDER,
+            scaleId: 'ghost',
+            entries: [{ gradeId: 'g1', count: 1 }],
+          },
+        ],
       }),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
@@ -97,6 +195,7 @@ describe('ClimbingService.createSession', () => {
     expect(findFirst).not.toHaveBeenCalled();
     expect(create.mock.calls[0][0].data.format).toBe(SessionFormat.COMPETITION);
     expect(create.mock.calls[0][0].data.name).toBe('MP 2026');
+    expect(create.mock.calls[0][0].data.discipline).toBe(Discipline.BOULDER);
   });
 });
 
@@ -134,21 +233,28 @@ describe('ClimbingService.listSessions', () => {
     return { service: new ClimbingService(prisma), findMany };
   };
 
+  const boulderBlock = (entries: unknown[]) => ({
+    discipline: 'BOULDER',
+    scaleId: 'scaleA',
+    scale: { name: 'Font' },
+    entries,
+  });
+
   const histogramRow = (over: Record<string, unknown> = {}) => ({
     id: 's1',
     date: new Date('2026-07-22T18:30:00+02:00'),
-    discipline: 'BOULDER',
+    discipline: null,
     format: SessionFormat.HISTOGRAM,
-    scaleId: 'scaleA',
-    scale: { name: 'Font' },
     durationMin: 90,
     kcal: 500,
     notes: 'nice',
     name: null,
-    entries: [
-      { gradeId: 'g2', count: 6 },
-      { gradeId: 'g1', count: 4 },
-      { gradeId: null, count: 1 },
+    blocks: [
+      boulderBlock([
+        { gradeId: 'g2', count: 6 },
+        { gradeId: 'g1', count: 4 },
+        { gradeId: null, count: 1 },
+      ]),
     ],
     competitionEntries: [],
     ...over,
@@ -169,11 +275,14 @@ describe('ClimbingService.listSessions', () => {
 
     expect(page.nextCursor).toBeNull();
     const item = page.items[0];
-    expect(item.scaleName).toBe('Font');
+    expect(item.disciplines).toEqual(['BOULDER']);
+    expect(item.blocks).toHaveLength(1);
+    expect(item.blocks[0].scaleName).toBe('Font');
+    expect(item.blocks[0].totalAscents).toBe(11);
     expect(item.totalAscents).toBe(11); // 6 + 4 + 1
     // Ordered by rank, every rung present (0 for unused), "Specjalne" (NULL
     // grade) last, only because it has ascents.
-    expect(item.histogram).toEqual([
+    expect(item.blocks[0].histogram).toEqual([
       { label: '4', count: 4, special: false },
       { label: '5', count: 6, special: false },
       { label: '6', count: 0, special: false },
@@ -185,29 +294,66 @@ describe('ClimbingService.listSessions', () => {
 
   it('omits the "Specjalne" bucket when it has no ascents', async () => {
     const row = histogramRow({
-      entries: [
-        { gradeId: 'g2', count: 6 },
-        { gradeId: 'g1', count: 4 },
+      blocks: [
+        boulderBlock([
+          { gradeId: 'g2', count: 6 },
+          { gradeId: 'g1', count: 4 },
+        ]),
       ],
     });
     const { service } = buildService([row], grades);
 
     const { items } = await service.listSessions('u1');
 
-    expect(items[0].histogram).toEqual([
+    expect(items[0].blocks[0].histogram).toEqual([
       { label: '4', count: 4, special: false },
       { label: '5', count: 6, special: false },
       { label: '6', count: 0, special: false },
     ]);
   });
 
-  it('counts competition tops as ascents and yields no histogram', async () => {
+  it('summarises each block of a combined session separately (#67)', async () => {
+    const row = histogramRow({
+      blocks: [
+        boulderBlock([{ gradeId: 'g1', count: 9 }]),
+        {
+          discipline: 'ROPE',
+          scaleId: 'scaleR',
+          scale: { name: 'Francuska' },
+          entries: [
+            { gradeId: 'r2', count: 3 },
+            { gradeId: null, count: 2 },
+          ],
+        },
+      ],
+    });
+    const ropeGrades = [
+      { id: 'r1', rank: 1, label: '6a', scaleId: 'scaleR' },
+      { id: 'r2', rank: 2, label: '6b', scaleId: 'scaleR' },
+    ];
+    const { service } = buildService([row], [...grades, ...ropeGrades]);
+
+    const { items } = await service.listSessions('u1');
+
+    expect(items[0].disciplines).toEqual(['BOULDER', 'ROPE']);
+    expect(items[0].totalAscents).toBe(14);
+    expect(items[0].blocks.map((b) => [b.scaleName, b.totalAscents])).toEqual([
+      ['Font', 9],
+      ['Francuska', 5],
+    ]);
+    expect(items[0].blocks[1].histogram).toEqual([
+      { label: '6a', count: 0, special: false },
+      { label: '6b', count: 3, special: false },
+      { label: 'Specjalne', count: 2, special: true },
+    ]);
+  });
+
+  it('counts competition tops as ascents and yields no blocks', async () => {
     const compRow = histogramRow({
       id: 'c1',
       format: SessionFormat.COMPETITION,
-      scaleId: null,
-      scale: null,
-      entries: [],
+      discipline: 'BOULDER',
+      blocks: [],
       name: 'MP 2026',
       competitionEntries: [{ top: true }, { top: false }, { top: true }],
     });
@@ -215,8 +361,8 @@ describe('ClimbingService.listSessions', () => {
 
     const { items } = await service.listSessions('u1');
 
-    expect(items[0].scaleName).toBeNull();
-    expect(items[0].histogram).toEqual([]);
+    expect(items[0].disciplines).toEqual(['BOULDER']);
+    expect(items[0].blocks).toEqual([]);
     expect(items[0].totalAscents).toBe(2); // two tops
     expect(items[0].name).toBe('MP 2026');
   });
