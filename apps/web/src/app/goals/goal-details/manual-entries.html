@@ -1,0 +1,97 @@
+<section class="lh-entries" data-testid="manual-entries">
+  <header class="lh-entries__head">
+    <h2 class="lh-entries__title">Wpisy ręczne</h2>
+    @if (editable()) {
+    <p-button
+      label="Dodaj wpis"
+      icon="pi pi-plus"
+      size="small"
+      (onClick)="openAdd()"
+      data-testid="entry-add"
+    />
+    }
+  </header>
+
+  @if (deleteError(); as message) {
+  <p class="lh-error" role="alert" data-testid="entry-delete-error">
+    {{ message }}
+  </p>
+  } @if (entriesResource.error()) {
+  <div class="lh-entries__state" data-testid="entries-error">
+    <p>Nie udało się wczytać wpisów.</p>
+    <p-button
+      label="Spróbuj ponownie"
+      size="small"
+      severity="secondary"
+      (onClick)="retry()"
+    />
+  </div>
+  } @else if (entriesResource.isLoading() && !rows().length) {
+  <p class="lh-entries__state" data-testid="entries-loading">Ładowanie…</p>
+  } @else if (!rows().length) {
+  <p class="lh-entries__state" data-testid="entries-empty">
+    Brak wpisów ręcznych.
+  </p>
+  } @else {
+  <ul class="lh-entries__list">
+    @for (row of rows(); track row.entry.id) {
+    <li class="lh-entries__item" [attr.data-testid]="'entry-' + row.entry.id">
+      <div class="lh-entries__main">
+        <span class="lh-entries__day">{{ row.day }}</span>
+        @if (row.entry.note) {
+        <span class="lh-entries__note">{{ row.entry.note }}</span>
+        }
+      </div>
+      <b
+        class="lh-entries__value"
+        [class.lh-entries__value--negative]="row.entry.value < 0"
+        >{{ row.entry.value | number: '1.0-2' }}</b
+      >
+      @if (editable()) {
+      <div class="lh-entries__actions">
+        <p-button
+          icon="pi pi-pencil"
+          severity="secondary"
+          [text]="true"
+          [rounded]="true"
+          ariaLabel="Edytuj wpis"
+          (onClick)="openEdit(row.entry)"
+          data-testid="entry-edit"
+        />
+        <p-button
+          icon="pi pi-trash"
+          severity="danger"
+          [text]="true"
+          [rounded]="true"
+          ariaLabel="Usuń wpis"
+          (onClick)="confirmDelete($event, row.entry)"
+          data-testid="entry-delete"
+        />
+      </div>
+      }
+    </li>
+    }
+  </ul>
+  }
+</section>
+
+<p-confirmpopup />
+
+<p-dialog
+  [visible]="dialogOpen()"
+  (visibleChange)="$event || closeDialog()"
+  [header]="editedEntry() ? 'Edytuj wpis' : 'Nowy wpis'"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: 'min(28rem, calc(100vw - 2rem))' }"
+>
+  @if (dialogOpen()) {
+  <lh-manual-entry-form
+    [goalId]="goalId()"
+    [year]="year()"
+    [entry]="editedEntry()"
+    (saved)="onSaved()"
+    (cancelled)="closeDialog()"
+  />
+  }
+</p-dialog>

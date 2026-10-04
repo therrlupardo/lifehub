@@ -1,6 +1,9 @@
+import { DOCUMENT } from '@angular/common';
 import {
+  afterNextRender,
   Component,
   effect,
+  Injector,
   OnDestroy,
   signal,
   viewChild,
@@ -8,7 +11,7 @@ import {
   type ElementRef,
 } from '@angular/core';
 import { inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Icon } from '../../shared/icon/icon';
 import { entryToLevel } from '../competition/competition-ladder';
 import { CompetitionMap } from '../competition/competition-map';
@@ -21,6 +24,12 @@ import {
 } from '../climbing.service';
 
 const PAGE_SIZE = 20;
+
+/**
+ * How many extra pages a `?session=<id>` deep link may fetch while looking for
+ * its session (a goal year's worth of sessions fits comfortably).
+ */
+const DEEP_LINK_MAX_PAGES = 25;
 
 const DISCIPLINE_LABEL: Record<Discipline, string> = {
   BOULDER: 'Boulder',
@@ -36,6 +45,10 @@ const DISCIPLINE_LABEL: Record<Discipline, string> = {
  * mini-histogram per discipline block. A competition shows its route map
  * collapsed and the full read-only route list once expanded. Pages load on scroll via an
  * IntersectionObserver sentinel. Folded from prototype variant A.
+ *
+ * `?session=<id>` deep-links to one session (#48, goal contribution history):
+ * it starts expanded, and pages load until it is in the feed, then it is
+ * scrolled into view.
  */
 @Component({
   selector: 'lh-climbing-history',
@@ -46,6 +59,8 @@ const DISCIPLINE_LABEL: Record<Discipline, string> = {
 })
 export class History implements OnDestroy {
   private readonly climbing = inject(ClimbingService);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
 
   /** Sentinel at the end of the feed; visible → load the next page. */
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
@@ -67,7 +82,19 @@ export class History implements OnDestroy {
   private readonly levelsCache = new WeakMap<SessionListItem, number[]>();
   private readonly open = signal<string | null>(null);
 
+  // region deep link
+  /** Session requested via `?session=<id>`, until it is found (or given up on). */
+  private pendingSession: string | null = null;
+  private deepLinkPages = 0;
+  // endregion
+
   constructor() {
+    const session =
+      inject(ActivatedRoute).snapshot.queryParamMap.get('session');
+    if (session) {
+      this.pendingSession = session;
+      this.open.set(session);
+    }
     this.loadMore();
     this.climbing
       .sessionStats()
@@ -111,6 +138,7 @@ export class History implements OnDestroy {
         this.loading.set(false);
         this.initial.set(false);
         console.info(`[history] fetched ${page.items.length}`);
+        this.revealPendingSession();
       },
       error: () => {
         this.error.set(true);
@@ -118,6 +146,40 @@ export class History implements OnDestroy {
         this.initial.set(false);
       },
     });
+  }
+
+  /** DOM id of a session card — the `?session=<id>` scroll target. */
+  protected sessionAnchor(id: string): string {
+    return `session-${id}`;
+  }
+
+  /**
+   * Deep link: once the requested session is in the feed, scroll it into view;
+   * otherwise keep paging (bounded) until it shows up or the feed ends.
+   */
+  private revealPendingSession(): void {
+    const id = this.pendingSession;
+    if (!id) return;
+    if (this.items().some((item) => item.id === id)) {
+      this.pendingSession = null;
+      afterNextRender(
+        () =>
+          this.document
+            .getElementById(this.sessionAnchor(id))
+            ?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }),
+        { injector: this.injector },
+      );
+      return;
+    }
+    if (this.done() || this.deepLinkPages >= DEEP_LINK_MAX_PAGES) {
+      console.warn(
+        `[history] deep-linked session ${id} not found after ${this.deepLinkPages} extra pages`,
+      );
+      this.pendingSession = null;
+      return;
+    }
+    this.deepLinkPages++;
+    this.loadMore();
   }
 
   /** Retry after an error — clears the flag and re-requests the same cursor. */

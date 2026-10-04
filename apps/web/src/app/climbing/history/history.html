@@ -32,7 +32,11 @@
   } @else {
   <ol class="lh-history__feed">
     @for (s of items(); track s.id) {
-    <li class="lh-history__card" [class.lh-history__card--open]="isOpen(s.id)">
+    <li
+      class="lh-history__card"
+      [class.lh-history__card--open]="isOpen(s.id)"
+      [attr.id]="sessionAnchor(s.id)"
+    >
       <button class="lh-history__row" (click)="toggle(s.id)">
         <span class="lh-history__disc">
           <lh-icon [name]="discIcon(s)" [size]="26" />

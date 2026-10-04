@@ -1,0 +1,83 @@
+<form
+  class="lh-entry-form"
+  novalidate
+  (submit)="submit($event)"
+  data-testid="manual-entry-form"
+>
+  <div class="lh-entry-form__field">
+    <span class="lh-entry-form__label">Data</span>
+    <p-datepicker
+      [formField]="$any(entryForm.eventDate)"
+      dataType="date"
+      [minDate]="firstDay()"
+      [maxDate]="lastDay()"
+      dateFormat="dd.mm.yy"
+      [showIcon]="true"
+      [fluid]="true"
+      appendTo="body"
+      data-testid="entry-date"
+    />
+    @if (entryForm.eventDate().touched()) { @for (error of
+    entryForm.eventDate().errors(); track error.kind) {
+    <p class="lh-error" data-testid="entry-date-error">{{ error.message }}</p>
+    } }
+  </div>
+
+  <div class="lh-entry-form__field">
+    <span class="lh-entry-form__label">Wartość</span>
+    <p-inputnumber
+      [formField]="entryForm.value"
+      [maxFractionDigits]="2"
+      placeholder="np. 5 albo -2"
+      [fluid]="true"
+      data-testid="entry-value"
+    />
+    @if (entryForm.value().touched()) { @for (error of
+    entryForm.value().errors(); track error.kind) {
+    <p class="lh-error" data-testid="entry-value-error">{{ error.message }}</p>
+    } }
+  </div>
+
+  <label class="lh-entry-form__field">
+    <span class="lh-entry-form__label">Notatka</span>
+    <textarea
+      pTextarea
+      class="lh-entry-form__note"
+      rows="2"
+      placeholder="Opcjonalnie"
+      [formField]="entryForm.note"
+      data-testid="entry-note"
+    ></textarea>
+    <span class="lh-entry-form__counter"
+      >{{ entryForm.note().value().length }} / {{ noteMaxLength }}</span
+    >
+    @if (entryForm.note().touched()) { @for (error of entryForm.note().errors();
+    track error.kind) {
+    <p class="lh-error" data-testid="entry-note-error">{{ error.message }}</p>
+    } }
+  </label>
+
+  @if (apiError(); as message) {
+  <p class="lh-error" role="alert" data-testid="entry-api-error">
+    {{ message }}
+  </p>
+  }
+
+  <div class="lh-entry-form__actions">
+    <p-button
+      type="button"
+      label="Anuluj"
+      severity="secondary"
+      [text]="true"
+      (onClick)="cancel()"
+      data-testid="entry-cancel"
+    />
+    <p-button
+      type="submit"
+      [label]="editing() ? 'Zapisz zmiany' : 'Dodaj wpis'"
+      icon="pi pi-check"
+      [loading]="saving()"
+      data-testid="entry-submit"
+    />
+  </div>
+</form>
