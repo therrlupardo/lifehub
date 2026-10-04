@@ -7,9 +7,11 @@ import {
   Req,
   Res,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService, SESSION_COOKIE } from './auth.service';
+import { LoginThrottlerGuard } from './login-throttle';
 import { Public } from './public.decorator';
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -28,8 +30,12 @@ function sessionCookieOptions() {
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
-  /** Exchange the password for a long-lived session cookie. */
+  /**
+   * Exchange the password for a long-lived session cookie. Rate-limited per
+   * client IP (see login-throttle.ts) since the app is publicly reachable.
+   */
   @Public()
+  @UseGuards(LoginThrottlerGuard)
   @Post('login')
   @HttpCode(200)
   login(

@@ -5,10 +5,12 @@ import { UserModule } from '../user/user.module';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
+import { loginThrottlerModule } from './login-throttle';
 
 @Module({
   imports: [
     UserModule,
+    loginThrottlerModule(),
     // Async factory so env (loaded by dotenv in main.ts) is read at init time.
     JwtModule.registerAsync({
       useFactory: () => ({
