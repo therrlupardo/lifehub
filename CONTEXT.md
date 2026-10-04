@@ -28,10 +28,10 @@ _Avoid_: typ sesji.
 Konfiguracja sesji zawodów generująca listę dróg: liczba zon na drodze (1–2), czy liczymy flashe, liczba dróg (`positionCount`).
 
 **Trening łączony**:
-Sesja w trybie **Trening** obejmująca bulder i linę naraz (#67). W kroku 1 dyscyplina ma trzy opcje: Bulder / Lina / Bulder + lina; w trybie **Zawody** opcji łączonej nie ma. Czas, kcal i notatka są wspólne dla całej sesji, histogram i szczyt są osobno dla każdej dyscypliny.
+Sesja w trybie **Trening** obejmująca boulder i linę naraz (#67). W kroku 1 dyscyplina ma trzy opcje: Boulder / Lina / Boulder + lina; w trybie **Zawody** opcji łączonej nie ma. Czas, kcal i notatka są wspólne dla całej sesji, histogram i szczyt są osobno dla każdej dyscypliny.
 
 **Blok** (dyscypliny):
-Część sesji treningowej z jedną dyscypliną: dyscyplina, skala i histogram przejść (`SessionBlock` z wpisami `SessionEntry`). Sesja ma 1 blok albo 2 (trening łączony, bulder pierwszy). Sesja zawodów nie ma bloków, a jej dyscyplina siedzi na sesji.
+Część sesji treningowej z jedną dyscypliną: dyscyplina, skala i histogram przejść (`SessionBlock` z wpisami `SessionEntry`). Sesja ma 1 blok albo 2 (trening łączony, boulder pierwszy). Sesja zawodów nie ma bloków, a jej dyscyplina siedzi na sesji.
 _Avoid_: część, segment.
 
 **Reguły celów dla treningu łączonego**:
@@ -40,7 +40,7 @@ _Avoid_: część, segment.
 ### Zawody
 
 **Droga**:
-Pojedynczy bulder w sesji zawodów — byt, który się laznie. W UI mówimy „drogi".
+Pojedynczy boulder w sesji zawodów — byt, który się laznie. W UI mówimy „drogi".
 _Avoid_: problem, pozycja (to numer, nie byt).
 
 **Pozycja**:

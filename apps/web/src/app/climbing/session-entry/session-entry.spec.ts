@@ -226,7 +226,7 @@ describe('SessionEntry', () => {
       expect(el(fixture, 'subtotal-ROPE').textContent).toContain('1');
       expect(el(fixture, 'total-ascents').textContent).toContain('3');
       expect(el(fixture, 'total-breakdown').textContent).toMatch(
-        /Bulder: 2\s*·\s*Lina: 1/,
+        /Boulder: 2\s*·\s*Lina: 1/,
       );
     });
 
@@ -301,7 +301,7 @@ describe('SessionEntry', () => {
       expect(c.model().scaleIds['ROPE']).toBe('scale-r');
     });
 
-    it('switching to COMP falls back to Bulder', async () => {
+    it('switching to COMP falls back to Boulder', async () => {
       const fixture = await renderWithScales([SCALE, ROPE_SCALE]);
       const c = pickCombo(fixture);
       c.setMode('COMP');

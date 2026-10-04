@@ -1,9 +1,9 @@
-<!-- PROTOTYP — do wyrzucenia. Trening łączony (bulder + lina w JEDNEJ sesji).
+<!-- PROTOTYP — do wyrzucenia. Trening łączony (boulder + lina w JEDNEJ sesji).
      Pytanie: jak „Nowa sesja wspinaczkowa" (3-krokowy stepper z 022, skóra aurora) obsługuje
      sesję z dwiema dyscyplinami — dwie skale w kroku 1, dwa bloki histogramu w kroku 2
-     (bulder pierwszy, lina druga), wspólne metadane + szczyt per dyscyplina w kroku 3 —
+     (boulder pierwszy, lina druga), wspólne metadane + szczyt per dyscyplina w kroku 3 —
      oraz jak taka sesja wygląda na liście historii.
-     Warianty: ?v=A (Bulder + lina), ?v=B (sam bulder — baseline), ?v=C (karty historii).
+     Warianty: ?v=A (Boulder + lina), ?v=B (sam boulder — baseline), ?v=C (karty historii).
      Strzałki ←/→ lub pasek na dole. Motyw śledzi system, przycisk „motyw" wymusza jasny/ciemny.
      Stan tylko w pamięci (bez realnych mutacji). -->
 <meta charset="utf-8" />
@@ -247,11 +247,11 @@
     },
   };
   const DISC = {
-    boulder: { label: "Bulder", ico: "🪨" },
+    boulder: { label: "Boulder", ico: "🪨" },
     lina: { label: "Lina", ico: "🧗" },
   };
 
-  // stan sesji — prefill: bulder 9 przejść (Murall), lina 5 przejść (francuska)
+  // stan sesji — prefill: boulder 9 przejść (Murall), lina 5 przejść (francuska)
   function freshState(discipline) {
     return {
       step: 1, date: "2026-10-03", mode: "trening", compName: "", discipline,
@@ -324,15 +324,15 @@
           oninput="setField('compName', this.value)" /></label>` : ""}
       <div class="fld"><span>Dyscyplina</span>
         <div class="seg">
-          <button class="${state.discipline === "boulder" ? "on" : ""}" onclick="setDisc('boulder')">Bulder</button>
+          <button class="${state.discipline === "boulder" ? "on" : ""}" onclick="setDisc('boulder')">Boulder</button>
           <button class="${state.discipline === "lina" ? "on" : ""}" onclick="setDisc('lina')">Lina</button>
-          <button class="${combo ? "on" : ""}" ${zawody ? "disabled" : ""} onclick="setDisc('combo')">Bulder + lina</button>
+          <button class="${combo ? "on" : ""}" ${zawody ? "disabled" : ""} onclick="setDisc('combo')">Boulder + lina</button>
         </div>
         <p class="hint-sm">${zawody
-          ? "<b>Bulder + lina</b> niedostępne w trybie Zawody — zawody to zawsze jedna dyscyplina."
-          : "<b>Bulder + lina</b> tylko dla treningu — jedna sesja, dwie skale."}</p></div>
+          ? "<b>Boulder + lina</b> niedostępne w trybie Zawody — zawody to zawsze jedna dyscyplina."
+          : "<b>Boulder + lina</b> tylko dla treningu — jedna sesja, dwie skale."}</p></div>
       ${combo
-        ? `<div class="scales2">${scaleSelect("boulder", "Skala — bulder")}${scaleSelect("lina", "Skala — lina")}</div>`
+        ? `<div class="scales2">${scaleSelect("boulder", "Skala — boulder")}${scaleSelect("lina", "Skala — lina")}</div>`
         : scaleSelect(state.discipline, "Skala trudności")}
       <p class="subtitle" style="margin:2px 0 0;font-size:13px">Dyscyplina i skale pamiętają ostatni trening.</p>`;
   }
@@ -418,7 +418,7 @@
       </div>
       ${peaks}
       <label class="fld"><span>Notatka${shared}</span>
-        <input class="input" value="${esc(state.note)}" placeholder="np. rozgrzewka na bulderach, potem 5 dróg na wędkę"
+        <input class="input" value="${esc(state.note)}" placeholder="np. rozgrzewka na boulderach, potem 5 dróg na wędkę"
           oninput="setField('note', this.value)" /></label>
       <div class="fld" style="margin-bottom:0"><span>Podsumowanie — ${total()} przejść</span>${sums}</div>`;
   }
@@ -478,7 +478,7 @@
   function historyScreen() {
     const cards = HISTORY.map(s => {
       const combo = s.disc === "combo";
-      const badge = combo ? `<span class="badge combo">Bulder + lina</span>`
+      const badge = combo ? `<span class="badge combo">Boulder + lina</span>`
         : `<span class="badge">${DISC[s.disc].label}</span>`;
       return `<div class="card">
         <div class="ctop"><span class="date">${s.date}</span>${badge}
@@ -497,8 +497,8 @@
   }
 
   const VARIANTS = [
-    { key: "A", name: "Nowa sesja · Bulder + lina", screen: "session", disc: "combo" },
-    { key: "B", name: "Nowa sesja · sam bulder (baseline)", screen: "session", disc: "boulder" },
+    { key: "A", name: "Nowa sesja · Boulder + lina", screen: "session", disc: "combo" },
+    { key: "B", name: "Nowa sesja · sam boulder (baseline)", screen: "session", disc: "boulder" },
     { key: "C", name: "Historia · karta łączona vs pojedyncza", screen: "history" },
   ];
   const params = new URLSearchParams(location.search);

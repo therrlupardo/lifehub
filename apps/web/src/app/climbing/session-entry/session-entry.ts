@@ -45,7 +45,7 @@ const lastScaleKey = (d: Discipline): string => `${LAST_SCALE}.${d}`;
 /** Block order: boulder first, then rope (#67). */
 const DISCIPLINES: readonly Discipline[] = ['BOULDER', 'ROPE'];
 const DISCIPLINE_LABEL: Record<Discipline, string> = {
-  BOULDER: 'Bulder',
+  BOULDER: 'Boulder',
   ROPE: 'Lina',
 };
 
@@ -54,7 +54,7 @@ type DisciplineChoice = Discipline | 'COMBO';
 
 /**
  * The whole session as one signal-form model. Scale and counts are kept per
- * discipline, so switching between Bulder / Lina / Bulder + lina never loses
+ * discipline, so switching between Boulder / Lina / Boulder + lina never loses
  * what was entered for the other one.
  */
 interface SessionModel {
@@ -198,9 +198,9 @@ export class SessionEntry {
   /** Today's local midnight — the datepicker must never allow the future. */
   protected readonly maxDate = new Date();
   protected readonly disciplineOptions = [
-    { label: 'Bulder', value: 'BOULDER' as DisciplineChoice },
+    { label: 'Boulder', value: 'BOULDER' as DisciplineChoice },
     { label: 'Lina', value: 'ROPE' as DisciplineChoice },
-    { label: 'Bulder + lina', value: 'COMBO' as DisciplineChoice },
+    { label: 'Boulder + lina', value: 'COMBO' as DisciplineChoice },
   ];
   protected readonly disciplineLabel = DISCIPLINE_LABEL;
   protected readonly specialKey = SPECIAL;
@@ -353,7 +353,7 @@ export class SessionEntry {
 
   /**
    * Switches session mode; entering COMP forces the boulder-only discipline,
-   * so a combined pick falls back to Bulder (combined is training-only, #67).
+   * so a combined pick falls back to Boulder (combined is training-only, #67).
    */
   protected setMode(mode: 'SCALE' | 'COMP'): void {
     this.mode.set(mode);

@@ -20,7 +20,7 @@ import {
 const PAGE_SIZE = 20;
 
 const DISCIPLINE_LABEL: Record<Discipline, string> = {
-  BOULDER: 'Bulder',
+  BOULDER: 'Boulder',
   ROPE: 'Lina',
 };
 
@@ -29,7 +29,7 @@ const DISCIPLINE_LABEL: Record<Discipline, string> = {
  * reverse-chronological feed. Each row carries the enriched summary (ascent
  * total + compact histogram, computed by the API) and expands in place to the
  * full per-grade breakdown, metadata and note. A combined boulder + rope
- * training (#67) carries a "Bulder + lina" badge, shared time/kcal and one
+ * training (#67) carries a "Boulder + lina" badge, shared time/kcal and one
  * mini-summary per discipline block. Pages load on scroll via an
  * IntersectionObserver sentinel. Folded from prototype variant A.
  */
@@ -145,7 +145,7 @@ export class History implements OnDestroy {
 
   protected disciplineLabel(s: SessionListItem): string {
     return this.isCombo(s)
-      ? 'Bulder + lina'
+      ? 'Boulder + lina'
       : DISCIPLINE_LABEL[s.disciplines[0] ?? 'BOULDER'];
   }
   protected blockLabel(b: SessionBlockSummary): string {

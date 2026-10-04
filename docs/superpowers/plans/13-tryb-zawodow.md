@@ -31,7 +31,7 @@ szczebla" (kaskada egzekwowana w UI), tap na aktywnym szczeblu cofa o jeden.
 - **Quality gate przed oddaniem** (CONTEXT.md): `pnpm nx run-many -t lint test build
   typecheck --all`, potem `pnpm nx format:check --all` (a jeśli zgłasza pliki:
   `pnpm nx format:write` i ponownie check). Wszystko zielone.
-- **Terminologia** (CONTEXT.md): **Droga** = byt (bulder); **Pozycja** = jej numer 1..N
+- **Terminologia** (CONTEXT.md): **Droga** = byt (boulder); **Pozycja** = jej numer 1..N
   (`position`); **Poziom** = jeden osiągnięty szczebel; **Drabinka** = `nic < zona
   [< zona 2] < top [< flash]`.
 
