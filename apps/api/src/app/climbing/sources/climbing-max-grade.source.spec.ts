@@ -7,7 +7,7 @@ describe('ClimbingMaxGradeSource', () => {
   it('emits one rank contribution per graded entry, pinned to the scale', async () => {
     const findMany = jest.fn().mockResolvedValue([
       {
-        date: may,
+        session: { date: may },
         entries: [
           { id: 'e1', grade: { rank: 6 } },
           { id: 'e2', grade: { rank: 8 } },
@@ -15,7 +15,7 @@ describe('ClimbingMaxGradeSource', () => {
       },
     ]);
     const prisma = {
-      climbingSession: { findMany },
+      sessionBlock: { findMany },
     } as unknown as PrismaService;
     const source = new ClimbingMaxGradeSource(prisma);
 
@@ -28,9 +28,9 @@ describe('ClimbingMaxGradeSource', () => {
 
     expect(source.key).toBe('climbing.maxGrade');
     expect(findMany).toHaveBeenCalledWith({
-      where: { userId: 'u1', scaleId: 'scaleA' },
+      where: { scaleId: 'scaleA', session: { userId: 'u1' } },
       select: {
-        date: true,
+        session: { select: { date: true } },
         entries: {
           where: { gradeId: { not: null } },
           select: { id: true, grade: { select: { rank: true } } },
@@ -46,7 +46,7 @@ describe('ClimbingMaxGradeSource', () => {
   it('returns nothing without a scaleId param', async () => {
     const findMany = jest.fn();
     const prisma = {
-      climbingSession: { findMany },
+      sessionBlock: { findMany },
     } as unknown as PrismaService;
     const source = new ClimbingMaxGradeSource(prisma);
 

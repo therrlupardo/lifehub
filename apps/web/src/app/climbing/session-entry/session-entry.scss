@@ -171,6 +171,60 @@
 }
 
 // Working histogram summary.
+/* One discipline block in steps 2–3. Only a combined training (#67) shows the
+   block header; a single discipline renders exactly as before. */
+.lh-block {
+  &--combo + &--combo {
+    margin-top: 1rem;
+  }
+
+  &__head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    border-bottom: 2px solid var(--p-primary-color);
+    background: var(--p-content-background);
+  }
+
+  &__title {
+    font-weight: 600;
+  }
+
+  &__scale,
+  &__subtotal {
+    color: var(--p-text-muted-color);
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+}
+
+.lh-session__breakdown {
+  margin-left: 0.5rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.lh-summary-block {
+  & + & {
+    margin-top: 0.75rem;
+  }
+
+  &__head {
+    margin: 0.25rem 0 0.5rem;
+    color: var(--p-text-muted-color);
+    font-size: 0.875rem;
+
+    b {
+      color: var(--p-text-color);
+    }
+  }
+}
+
 .lh-hist {
   // The grid lives on the container so labels/counts align across every row and
   // the label column grows to fit its widest content (e.g. "Specjalne").

@@ -115,9 +115,9 @@ model GradeScale {
   discipline Discipline?
   createdAt  DateTime    @default(now())
 
-  user     User              @relation(fields: [userId], references: [id])
-  grades   Grade[]
-  sessions ClimbingSession[]
+  user   User           @relation(fields: [userId], references: [id])
+  grades Grade[]
+  blocks SessionBlock[]
 
   @@index([userId])
 }
@@ -138,16 +138,17 @@ model Grade {
   @@index([scaleId])
 }
 
-/// A climbing session. HISTOGRAM sessions carry a `scaleId` and `SessionEntry`
-/// rows; COMPETITION sessions carry a `compConfig` and `CompetitionEntry` rows
-/// instead. Time/kcal are manual (no Strava in the MVP). Owned per-user.
+/// A climbing session. HISTOGRAM sessions carry 1–2 `SessionBlock`s (one per
+/// discipline — two make a combined boulder + rope training, #67); COMPETITION
+/// sessions carry a `compConfig`, a session-level `discipline` and
+/// `CompetitionEntry` rows instead. Time/kcal/notes are shared by the whole
+/// session (manual, no Strava in the MVP). Owned per-user.
 model ClimbingSession {
   id          String        @id @default(uuid())
   userId      String
   date        DateTime // full, timezone-aware moment — never zeroed (see dates convention)
-  discipline  Discipline    @default(BOULDER)
+  discipline  Discipline? // COMPETITION only; HISTOGRAM disciplines live on its blocks
   format      SessionFormat @default(HISTOGRAM)
-  scaleId     String? // required for HISTOGRAM, NULL for COMPETITION
   compConfig  Json? // { zoneCount: 1|2, flashTracked: bool, positionCount: int }
   durationMin Int?
   kcal        Int?
@@ -156,26 +157,43 @@ model ClimbingSession {
   createdAt   DateTime      @default(now())
 
   user               User               @relation(fields: [userId], references: [id])
-  scale              GradeScale?        @relation(fields: [scaleId], references: [id])
-  entries            SessionEntry[]
+  blocks             SessionBlock[]
   competitionEntries CompetitionEntry[]
 
   @@index([userId, date])
 }
 
-/// One histogram row: `count` ascents at a given grade. `gradeId: NULL` is the
-/// "Specjalne" bucket (unrated routes); every difficulty filter skips it
-/// naturally (ticket 002/017). Ownership flows through the parent session.
-model SessionEntry {
-  id        String  @id @default(uuid())
-  sessionId String
-  gradeId   String? // NULL = "Specjalne"
-  count     Int
+/// One discipline of a HISTOGRAM session (#67): its discipline, the scale it
+/// was graded on and its histogram rows. A session has at most one block per
+/// discipline; boulder sorts first (enum order).
+model SessionBlock {
+  id         String     @id @default(uuid())
+  sessionId  String
+  discipline Discipline
+  scaleId    String
 
   session ClimbingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  grade   Grade?          @relation(fields: [gradeId], references: [id])
+  scale   GradeScale      @relation(fields: [scaleId], references: [id])
+  entries SessionEntry[]
 
-  @@index([sessionId])
+  @@unique([sessionId, discipline])
+  @@index([scaleId])
+}
+
+/// One histogram row: `count` ascents at a given grade within a block.
+/// `gradeId: NULL` is the "Specjalne" bucket (unrated routes); every difficulty
+/// filter skips it naturally (ticket 002/017). Ownership flows through the
+/// block's parent session.
+model SessionEntry {
+  id      String  @id @default(uuid())
+  blockId String
+  gradeId String? // NULL = "Specjalne"
+  count   Int
+
+  block SessionBlock @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  grade Grade?       @relation(fields: [gradeId], references: [id])
+
+  @@index([blockId])
 }
 
 /// One competition position result (ticket 017/019). Zone/top/flash are the

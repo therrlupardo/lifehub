@@ -27,6 +27,16 @@ _Avoid_: typ sesji.
 **Format** (zawodów):
 Konfiguracja sesji zawodów generująca listę dróg: liczba zon na drodze (1–2), czy liczymy flashe, liczba dróg (`positionCount`).
 
+**Trening łączony**:
+Sesja w trybie **Trening** obejmująca bulder i linę naraz (#67). W kroku 1 dyscyplina ma trzy opcje: Bulder / Lina / Bulder + lina; w trybie **Zawody** opcji łączonej nie ma. Czas, kcal i notatka są wspólne dla całej sesji, histogram i szczyt są osobno dla każdej dyscypliny.
+
+**Blok** (dyscypliny):
+Część sesji treningowej z jedną dyscypliną: dyscyplina, skala i histogram przejść (`SessionBlock` z wpisami `SessionEntry`). Sesja ma 1 blok albo 2 (trening łączony, bulder pierwszy). Sesja zawodów nie ma bloków, a jej dyscyplina siedzi na sesji.
+_Avoid_: część, segment.
+
+**Reguły celów dla treningu łączonego**:
+`climbing.sessions` z filtrem `discipline` liczy sesję łączoną do **obu** filtrów, a bez filtra raz. `climbing.ascents` liczy przejścia według dyscypliny **bloku**, nie sesji. `climbing.maxGrade` czyta bloki ocenione na danej skali.
+
 ### Zawody
 
 **Droga**:
@@ -106,6 +116,7 @@ Trafione „zmatowanie" w rozdaniu (deklaracja poprzednika okazała się najwyż
 
 - Jedna **Sesja** w trybie **Zawody** ma jeden **Format** i N **Dróg** (`positionCount`).
 - Każda **Droga** ma jedną **Pozycję** (numer) i jeden **Poziom** na **Drabince**.
+- Jedna **Sesja** w trybie **Trening** ma 1–2 **Bloki**, najwyżej jeden na dyscyplinę.
 - **Poziom** wylicza się jednoznacznie na `CompetitionEntry(position, zonesReached, top, flash)` — i odwrotnie.
 
 ## Example dialogue

@@ -5,7 +5,7 @@ import type {
   ContributionContext,
   ContributionSource,
 } from '../../goals/contribution-source';
-import { readDiscipline } from './climbing-sessions.source';
+import { disciplineWhere, readDiscipline } from './climbing-sessions.source';
 
 /**
  * Sums ascents (SUM of histogram `count`). Two modes (ticket 017):
@@ -17,6 +17,9 @@ import { readDiscipline } from './climbing-sessions.source';
  *   entries at or above its `rank` in the same scale count. Gradeless entries
  *   and competition tops are skipped naturally (a difficulty filter can't match
  *   a missing grade).
+ *
+ * A `discipline` filter applies per block, not per session (#67): in a combined
+ * boulder + rope session only the matching block's ascents count.
  */
 @Injectable()
 export class ClimbingAscentsSource implements ContributionSource {
@@ -47,17 +50,30 @@ export class ClimbingAscentsSource implements ContributionSource {
       scaleId = grade.scaleId;
     }
 
+    const blockWhere = {
+      ...(discipline ? { discipline } : {}),
+      ...(scaleId ? { scaleId } : {}),
+    };
     const sessions = await this.prisma.climbingSession.findMany({
       where: {
         userId: ctx.userId,
-        ...(discipline ? { discipline } : {}),
-        ...(scaleId ? { scaleId } : {}),
+        ...disciplineWhere(discipline),
+        ...(scaleId ? { blocks: { some: { scaleId } } } : {}),
       },
       select: {
         id: true,
         date: true,
-        entries: {
-          select: { id: true, count: true, grade: { select: { rank: true } } },
+        blocks: {
+          where: blockWhere,
+          select: {
+            entries: {
+              select: {
+                id: true,
+                count: true,
+                grade: { select: { rank: true } },
+              },
+            },
+          },
         },
         competitionEntries: { select: { id: true, top: true } },
       },
@@ -65,7 +81,7 @@ export class ClimbingAscentsSource implements ContributionSource {
 
     const contributions: Contribution[] = [];
     for (const session of sessions) {
-      for (const entry of session.entries) {
+      for (const entry of session.blocks.flatMap((b) => b.entries)) {
         if (minRank !== null) {
           // Difficulty-filtered: skip gradeless entries and those below rank.
           if (entry.grade && entry.grade.rank >= minRank) {

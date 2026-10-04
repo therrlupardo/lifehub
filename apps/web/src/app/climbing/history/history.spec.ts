@@ -11,15 +11,21 @@ import type { SessionListItem, SessionPage } from '../climbing.service';
 const item = (over: Partial<SessionListItem> = {}): SessionListItem => ({
   id: 's1',
   date: '2026-07-22T18:30:00+02:00',
-  discipline: 'BOULDER',
+  disciplines: ['BOULDER'],
   format: 'HISTOGRAM',
-  scaleName: 'Font',
   name: null,
   totalAscents: 11,
-  histogram: [
-    { label: '4', count: 4, special: false },
-    { label: '5', count: 6, special: false },
-    { label: 'Specjalne', count: 1, special: true },
+  blocks: [
+    {
+      discipline: 'BOULDER',
+      scaleName: 'Font',
+      totalAscents: 11,
+      histogram: [
+        { label: '4', count: 4, special: false },
+        { label: '5', count: 6, special: false },
+        { label: 'Specjalne', count: 1, special: true },
+      ],
+    },
   ],
   durationMin: 90,
   kcal: 500,
@@ -87,6 +93,71 @@ describe('History (#44)', () => {
     );
   });
 
+  it('renders a combined session with a badge and one mini-summary per block (#67)', () => {
+    const combo = item({
+      disciplines: ['BOULDER', 'ROPE'],
+      totalAscents: 14,
+      blocks: [
+        {
+          discipline: 'BOULDER',
+          scaleName: 'Murall',
+          totalAscents: 9,
+          histogram: [
+            { label: '5', count: 4, special: false },
+            { label: '6', count: 5, special: false },
+            { label: '7', count: 0, special: false },
+          ],
+        },
+        {
+          discipline: 'ROPE',
+          scaleName: 'Francuska',
+          totalAscents: 5,
+          histogram: [
+            { label: '6a', count: 3, special: false },
+            { label: '6b', count: 1, special: false },
+            { label: 'Specjalne', count: 1, special: true },
+          ],
+        },
+      ],
+    });
+    const fixture = flushFirstPage({ items: [combo], nextCursor: null });
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(
+      el.querySelector('[data-testid="combo-badge"]')?.textContent?.trim(),
+    ).toBe('Bulder + lina');
+    expect(el.querySelector('.lh-history__tags')?.textContent).toContain(
+      'Murall · Francuska',
+    );
+    expect(el.querySelector('.lh-history__stat')?.textContent).toContain('14');
+    const boulder = el.querySelector('[data-testid="mini-BOULDER"]');
+    const rope = el.querySelector('[data-testid="mini-ROPE"]');
+    expect(boulder?.textContent).toMatch(/9\s*· szczyt\s*6/);
+    expect(rope?.textContent).toMatch(/5\s*· szczyt\s*6b/);
+    expect(el.querySelectorAll('.lh-history__bar').length).toBe(6);
+
+    // Expanded: one labelled histogram per block, shared time/kcal once.
+    el.querySelector<HTMLButtonElement>('.lh-history__row')?.click();
+    fixture.detectChanges();
+    const heads = [...el.querySelectorAll('.lh-history__hist-head')].map((h) =>
+      h.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(heads).toEqual([
+      'Bulder · Murall · 9 przejść',
+      'Lina · Francuska · 5 przejść',
+    ]);
+    expect(el.querySelectorAll('.lh-history__facts').length).toBe(1);
+  });
+
+  it('labels a single-discipline session without a badge', () => {
+    const fixture = flushFirstPage({ items: [item()], nextCursor: null });
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="combo-badge"]')).toBeNull();
+    const tags = el.querySelector('.lh-history__tags')?.textContent ?? '';
+    expect(tags.replace(/\s+/g, ' ').trim()).toBe('Bulder · Font');
+  });
+
   it('shows the empty state when there are no sessions', () => {
     const fixture = flushFirstPage({ items: [], nextCursor: null });
     const el = fixture.nativeElement as HTMLElement;
@@ -125,7 +196,7 @@ describe('History (#44)', () => {
 
   it('shows the competition name on a COMPETITION row', () => {
     const fixture = flushFirstPage({
-      items: [item({ format: 'COMPETITION', name: 'MP 2026' })],
+      items: [item({ format: 'COMPETITION', name: 'MP 2026', blocks: [] })],
       nextCursor: null,
     });
     const el = fixture.nativeElement as HTMLElement;
@@ -137,7 +208,7 @@ describe('History (#44)', () => {
 
   it('falls back to "zawody" when a competition row has no name', () => {
     const fixture = flushFirstPage({
-      items: [item({ format: 'COMPETITION', name: null })],
+      items: [item({ format: 'COMPETITION', name: null, blocks: [] })],
       nextCursor: null,
     });
     const el = fixture.nativeElement as HTMLElement;

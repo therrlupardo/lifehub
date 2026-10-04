@@ -129,12 +129,46 @@
     }
   }
 
+  // Collapsed per-block mini-summaries; a combined session (#67) puts its
+  // two blocks side by side.
+  &__minis {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0 1rem 0.7rem;
+
+    &--two {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  &__mini-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.25rem;
+    margin-bottom: 0.3rem;
+    font-size: 0.72rem;
+    color: var(--p-text-muted-color);
+
+    b {
+      color: var(--p-text-color);
+    }
+  }
+
+  &__badge {
+    display: inline-block;
+    margin-right: 0.35rem;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--p-primary-color) 14%, transparent);
+    color: var(--p-primary-color);
+    font-weight: 600;
+  }
+
   &__bars {
     display: flex;
     align-items: flex-end;
     gap: 3px;
     height: 34px;
-    padding: 0 1rem 0.7rem;
   }
 
   &__bar {
@@ -158,6 +192,12 @@
   &__hist {
     display: grid;
     gap: 0.35rem;
+  }
+
+  &__hist-head {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--p-text-muted-color);
   }
 
   &__hist-row {

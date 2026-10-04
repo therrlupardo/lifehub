@@ -2,15 +2,31 @@ import { BadRequestException } from '@nestjs/common';
 import { Discipline, SessionFormat } from '@lifehub/database';
 import {
   CreateSessionDto,
+  SessionBlockDto,
   validateCreateGradeScale,
   validateCreateSession,
 } from './climbing.dto';
 
+const boulderBlock = (
+  over: Partial<SessionBlockDto> = {},
+): SessionBlockDto => ({
+  discipline: Discipline.BOULDER,
+  scaleId: 'scaleA',
+  entries: [{ gradeId: 'g1', count: 3 }],
+  ...over,
+});
+
+const ropeBlock = (over: Partial<SessionBlockDto> = {}): SessionBlockDto => ({
+  discipline: Discipline.ROPE,
+  scaleId: 'scaleR',
+  entries: [{ gradeId: 'r1', count: 2 }],
+  ...over,
+});
+
 const histogram = (over: Partial<CreateSessionDto> = {}): CreateSessionDto => ({
   date: '2026-05-01T18:30:00+02:00',
   format: SessionFormat.HISTOGRAM,
-  scaleId: 'scaleA',
-  entries: [{ gradeId: 'g1', count: 3 }],
+  blocks: [boulderBlock()],
   ...over,
 });
 
@@ -38,14 +54,75 @@ describe('validateCreateSession — HISTOGRAM', () => {
   it('accepts a "Specjalne" entry with null gradeId', () => {
     expect(() =>
       validateCreateSession(
-        histogram({ entries: [{ gradeId: null, count: 2 }] }),
+        histogram({
+          blocks: [boulderBlock({ entries: [{ gradeId: null, count: 2 }] })],
+        }),
       ),
     ).not.toThrow();
   });
 
-  it('rejects a histogram without scaleId', () => {
+  it('accepts a combined boulder + rope session (#67)', () => {
     expect(() =>
-      validateCreateSession(histogram({ scaleId: undefined })),
+      validateCreateSession(
+        histogram({ blocks: [boulderBlock(), ropeBlock()] }),
+      ),
+    ).not.toThrow();
+  });
+
+  it('rejects a histogram without blocks', () => {
+    expect(() =>
+      validateCreateSession(histogram({ blocks: undefined })),
+    ).toThrow(BadRequestException);
+    expect(() => validateCreateSession(histogram({ blocks: [] }))).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('rejects more than two blocks', () => {
+    expect(() =>
+      validateCreateSession(
+        histogram({ blocks: [boulderBlock(), ropeBlock(), ropeBlock()] }),
+      ),
+    ).toThrow(BadRequestException);
+  });
+
+  it('rejects two blocks of the same discipline', () => {
+    expect(() =>
+      validateCreateSession(
+        histogram({ blocks: [boulderBlock(), boulderBlock()] }),
+      ),
+    ).toThrow('duplicate block for discipline BOULDER');
+  });
+
+  it('rejects a block without scaleId', () => {
+    expect(() =>
+      validateCreateSession(
+        histogram({ blocks: [boulderBlock({ scaleId: '' })] }),
+      ),
+    ).toThrow(BadRequestException);
+  });
+
+  it('rejects a block without entries', () => {
+    expect(() =>
+      validateCreateSession(
+        histogram({ blocks: [boulderBlock({ entries: [] })] }),
+      ),
+    ).toThrow(BadRequestException);
+  });
+
+  it('rejects an invalid block discipline', () => {
+    expect(() =>
+      validateCreateSession(
+        histogram({
+          blocks: [boulderBlock({ discipline: 'SPEED' as Discipline })],
+        }),
+      ),
+    ).toThrow(BadRequestException);
+  });
+
+  it('rejects a session-level discipline on a histogram', () => {
+    expect(() =>
+      validateCreateSession(histogram({ discipline: Discipline.ROPE })),
     ).toThrow(BadRequestException);
   });
 
@@ -62,7 +139,9 @@ describe('validateCreateSession — HISTOGRAM', () => {
   it('rejects a non-positive count', () => {
     expect(() =>
       validateCreateSession(
-        histogram({ entries: [{ gradeId: 'g1', count: 0 }] }),
+        histogram({
+          blocks: [boulderBlock({ entries: [{ gradeId: 'g1', count: 0 }] })],
+        }),
       ),
     ).toThrow(BadRequestException);
   });
@@ -79,9 +158,9 @@ describe('validateCreateSession — COMPETITION', () => {
     expect(() => validateCreateSession(competition())).not.toThrow();
   });
 
-  it('rejects a competition carrying scaleId', () => {
+  it('rejects a competition carrying blocks', () => {
     expect(() =>
-      validateCreateSession(competition({ scaleId: 'scaleA' })),
+      validateCreateSession(competition({ blocks: [boulderBlock()] })),
     ).toThrow(BadRequestException);
   });
 

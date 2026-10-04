@@ -8,7 +8,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { form, FormField, required } from '@angular/forms/signals';
+import { form, FormField } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -23,6 +23,7 @@ import {
   CreateSessionRequest,
   Discipline,
   GradeScale,
+  SessionBlockInput,
   SessionEntryInput,
 } from '../climbing.service';
 import {
@@ -37,14 +38,30 @@ import { CompetitionStep } from '../competition/competition-step';
 const SPECIAL = '__special__';
 
 const LAST_DISCIPLINE = 'lh.climbing.lastDiscipline';
+/** Pre-#67 single remembered scale; still read as a fallback when seeding. */
 const LAST_SCALE = 'lh.climbing.lastScaleId';
+const lastScaleKey = (d: Discipline): string => `${LAST_SCALE}.${d}`;
 
-/** The whole session as one signal-form model. */
+/** Block order: boulder first, then rope (#67). */
+const DISCIPLINES: readonly Discipline[] = ['BOULDER', 'ROPE'];
+const DISCIPLINE_LABEL: Record<Discipline, string> = {
+  BOULDER: 'Bulder',
+  ROPE: 'Lina',
+};
+
+/** Step-1 discipline pick — one discipline, or a combined training (#67). */
+type DisciplineChoice = Discipline | 'COMBO';
+
+/**
+ * The whole session as one signal-form model. Scale and counts are kept per
+ * discipline, so switching between Bulder / Lina / Bulder + lina never loses
+ * what was entered for the other one.
+ */
 interface SessionModel {
   date: Date;
-  discipline: Discipline;
-  scaleId: string | null;
-  counts: Record<string, number>;
+  discipline: DisciplineChoice;
+  scaleIds: Record<Discipline, string | null>;
+  counts: Record<Discipline, Record<string, number>>;
   hours: number | null;
   minutes: number | null;
   seconds: number | null;
@@ -83,15 +100,45 @@ interface HistogramBar {
   percent: number;
 }
 
-function initialDiscipline(): Discipline {
+/** One discipline block of the session, as steps 2 and 3 render it. */
+interface BlockView {
+  discipline: Discipline;
+  label: string;
+  scale: GradeScale | undefined;
+  total: number;
+  /** Hardest graded rung with ascents ("Szczyt sesji"); null when none. */
+  peak: string | null;
+  histogram: HistogramBar[];
+}
+
+function initialDiscipline(): DisciplineChoice {
   const last = localStorage.getItem(LAST_DISCIPLINE);
-  return last === 'ROPE' ? 'ROPE' : 'BOULDER';
+  return last === 'ROPE' || last === 'COMBO' ? last : 'BOULDER';
+}
+
+/**
+ * The scale to preselect for a discipline: the one last used for it, else the
+ * pre-#67 remembered scale if it fits the discipline, else the first scale
+ * hinted for it, else the first scale at all.
+ */
+function seedScale(list: GradeScale[], d: Discipline): string {
+  const fits = (s: GradeScale) => s.discipline === null || s.discipline === d;
+  const byId = (id: string | null) => list.find((s) => s.id === id);
+  const legacy = byId(localStorage.getItem(LAST_SCALE));
+  return (
+    byId(localStorage.getItem(lastScaleKey(d)))?.id ??
+    (legacy && fits(legacy) ? legacy.id : undefined) ??
+    list.find((s) => s.discipline === d)?.id ??
+    list[0].id
+  );
 }
 
 /**
  * Three-step climbing-session entry (ticket 011): (1) when/discipline/scale,
  * (2) per-grade −/+ steppers plus the "Specjalne" bucket, (3) metadata and a
- * histogram summary. The whole session is one Angular signal form bound to
+ * histogram summary. A combined training (#67) shows one block per discipline
+ * in steps 2–3 (boulder first), each on its own scale; time, kcal and the note
+ * stay shared. The whole session is one Angular signal form bound to
  * PrimeNG inputs; scales load through an httpResource. The entry is created
  * AFTER the session — histogram only, no per-ascent timestamps (competitions
  * are a separate flow, #19).
@@ -132,8 +179,8 @@ export class SessionEntry {
   protected readonly model = signal<SessionModel>({
     date: new Date(),
     discipline: initialDiscipline(),
-    scaleId: null,
-    counts: {},
+    scaleIds: { BOULDER: null, ROPE: null },
+    counts: { BOULDER: {}, ROPE: {} },
     hours: null,
     minutes: null,
     seconds: null,
@@ -141,17 +188,21 @@ export class SessionEntry {
     notes: '',
   });
 
-  /** Signal form over the model; a real form, not scattered signals. */
-  protected readonly sessionForm = form(this.model, (path) => {
-    required(path.scaleId, { message: 'Wybierz skalę' });
-  });
+  /**
+   * Signal form over the model; a real form, not scattered signals. Which
+   * scales are required depends on the discipline pick, so `canLeaveStep1`
+   * guards them instead of a static `required`.
+   */
+  protected readonly sessionForm = form(this.model);
 
   /** Today's local midnight — the datepicker must never allow the future. */
   protected readonly maxDate = new Date();
   protected readonly disciplineOptions = [
-    { label: 'Boulder', value: 'BOULDER' as Discipline },
-    { label: 'Lina', value: 'ROPE' as Discipline },
+    { label: 'Bulder', value: 'BOULDER' as DisciplineChoice },
+    { label: 'Lina', value: 'ROPE' as DisciplineChoice },
+    { label: 'Bulder + lina', value: 'COMBO' as DisciplineChoice },
   ];
+  protected readonly disciplineLabel = DISCIPLINE_LABEL;
   protected readonly specialKey = SPECIAL;
 
   /**
@@ -194,41 +245,72 @@ export class SessionEntry {
   protected readonly submitting = signal(false);
   protected readonly error = signal(false);
 
-  protected readonly selectedScale = computed(() =>
-    this.scales.value().find((s) => s.id === this.model().scaleId),
+  protected readonly isCombo = computed(
+    () => this.model().discipline === 'COMBO',
+  );
+
+  /** Disciplines the session covers, in block order (boulder first). */
+  protected readonly activeDisciplines = computed<Discipline[]>(() => {
+    const d = this.model().discipline;
+    return d === 'COMBO' ? [...DISCIPLINES] : [d];
+  });
+
+  /** One view per active discipline: its scale, subtotal, peak, histogram. */
+  protected readonly blocks = computed<BlockView[]>(() =>
+    this.activeDisciplines().map((d) => this.blockView(d)),
   );
 
   protected readonly totalAscents = computed(() =>
-    Object.values(this.model().counts).reduce((sum, n) => sum + n, 0),
+    this.blocks().reduce((sum, b) => sum + b.total, 0),
   );
 
-  /** Non-zero rows (rungs then Specjalne) scaled to the busiest bucket. */
-  protected readonly histogram = computed<HistogramBar[]>(() => {
-    const counts = this.model().counts;
+  constructor() {
+    // Seed each discipline's scale once the list arrives (see `seedScale`).
+    effect(() => {
+      const list = this.scales.value();
+      const { scaleIds } = this.model();
+      if (list.length === 0 || DISCIPLINES.every((d) => scaleIds[d] !== null))
+        return;
+      this.model.update((m) => ({
+        ...m,
+        scaleIds: {
+          BOULDER: m.scaleIds.BOULDER ?? seedScale(list, 'BOULDER'),
+          ROPE: m.scaleIds.ROPE ?? seedScale(list, 'ROPE'),
+        },
+      }));
+    });
+  }
+
+  private blockView(d: Discipline): BlockView {
+    const counts = this.model().counts[d];
+    const scale = this.scales
+      .value()
+      .find((s) => s.id === this.model().scaleIds[d]);
+    const grades = [...(scale?.grades ?? [])].sort((a, b) => a.rank - b.rank);
+
+    // Non-zero rows (rungs then Specjalne) scaled to the busiest bucket.
     const rows: Omit<HistogramBar, 'percent'>[] = [];
-    for (const grade of this.selectedScale()?.grades ?? []) {
+    for (const grade of grades) {
       const count = counts[grade.id] ?? 0;
       if (count > 0) rows.push({ label: grade.label, count });
     }
+    // Rungs are rank-ascending, so the last graded row is the hardest.
+    const peak = rows.length > 0 ? rows[rows.length - 1].label : null;
     const special = counts[SPECIAL] ?? 0;
     if (special > 0) rows.push({ label: 'Specjalne', count: special });
-
     const max = Math.max(1, ...rows.map((r) => r.count));
-    return rows.map((r) => ({
-      ...r,
-      percent: Math.round((r.count / max) * 100),
-    }));
-  });
 
-  constructor() {
-    // Seed the scale once the list arrives: last-used, else the first scale.
-    effect(() => {
-      const list = this.scales.value();
-      if (list.length === 0 || this.model().scaleId !== null) return;
-      const last = localStorage.getItem(LAST_SCALE);
-      const chosen = list.find((s) => s.id === last)?.id ?? list[0].id;
-      this.model.update((m) => ({ ...m, scaleId: chosen }));
-    });
+    return {
+      discipline: d,
+      label: DISCIPLINE_LABEL[d],
+      scale,
+      total: rows.reduce((sum, r) => sum + r.count, 0),
+      peak,
+      histogram: rows.map((r) => ({
+        ...r,
+        percent: Math.round((r.count / max) * 100),
+      })),
+    };
   }
 
   /** Jump straight to any step from the step tabs (scale is auto-seeded). */
@@ -250,25 +332,29 @@ export class SessionEntry {
     return `${labels[0]}-${labels[labels.length - 1]}`;
   }
 
-  protected countOf(key: string): number {
-    return this.model().counts[key] ?? 0;
+  protected countOf(d: Discipline, key: string): number {
+    return this.model().counts[d][key] ?? 0;
   }
 
-  protected increment(key: string): void {
+  protected increment(d: Discipline, key: string): void {
+    this.setCount(d, key, this.countOf(d, key) + 1);
+  }
+
+  protected decrement(d: Discipline, key: string): void {
+    this.setCount(d, key, Math.max(0, this.countOf(d, key) - 1));
+  }
+
+  private setCount(d: Discipline, key: string, value: number): void {
     this.model.update((m) => ({
       ...m,
-      counts: { ...m.counts, [key]: (m.counts[key] ?? 0) + 1 },
+      counts: { ...m.counts, [d]: { ...m.counts[d], [key]: value } },
     }));
   }
 
-  protected decrement(key: string): void {
-    this.model.update((m) => ({
-      ...m,
-      counts: { ...m.counts, [key]: Math.max(0, (m.counts[key] ?? 0) - 1) },
-    }));
-  }
-
-  /** Switches session mode; entering COMP forces the boulder-only discipline. */
+  /**
+   * Switches session mode; entering COMP forces the boulder-only discipline,
+   * so a combined pick falls back to Bulder (combined is training-only, #67).
+   */
   protected setMode(mode: 'SCALE' | 'COMP'): void {
     this.mode.set(mode);
     if (mode === 'COMP') {
@@ -310,7 +396,8 @@ export class SessionEntry {
 
   protected canLeaveStep1(): boolean {
     if (this.mode() === 'COMP') return this.competitionName().trim() !== '';
-    return this.model().scaleId !== null;
+    const { scaleIds } = this.model();
+    return this.activeDisciplines().every((d) => scaleIds[d] !== null);
   }
 
   protected next(): void {
@@ -348,10 +435,8 @@ export class SessionEntry {
       return;
     }
 
-    if (model.scaleId === null || this.totalAscents() === 0) return;
-    this.send(this.buildRequest(model, model.scaleId), () =>
-      this.rememberChoices(model),
-    );
+    if (!this.canLeaveStep1() || this.totalAscents() === 0) return;
+    this.send(this.buildRequest(model), () => this.rememberChoices(model));
   }
 
   /** Shared save flow: POST the session, toast, and redirect on success. */
@@ -376,27 +461,33 @@ export class SessionEntry {
     });
   }
 
-  private buildRequest(
-    model: SessionModel,
-    scaleId: string,
-  ): CreateSessionRequest {
-    const entries: SessionEntryInput[] = [];
-    for (const grade of this.selectedScale()?.grades ?? []) {
-      const count = model.counts[grade.id] ?? 0;
-      if (count > 0) entries.push({ gradeId: grade.id, count });
+  /**
+   * One block per active discipline that has ascents — a combined pick with an
+   * empty half saves as a single-discipline session.
+   */
+  private buildRequest(model: SessionModel): CreateSessionRequest {
+    const blocks: SessionBlockInput[] = [];
+    for (const block of this.blocks()) {
+      const scaleId = model.scaleIds[block.discipline];
+      const counts = model.counts[block.discipline];
+      if (!scaleId || block.total === 0) continue;
+      const entries: SessionEntryInput[] = [];
+      for (const grade of block.scale?.grades ?? []) {
+        const count = counts[grade.id] ?? 0;
+        if (count > 0) entries.push({ gradeId: grade.id, count });
+      }
+      const special = counts[SPECIAL] ?? 0;
+      if (special > 0) entries.push({ gradeId: null, count: special });
+      blocks.push({ discipline: block.discipline, scaleId, entries });
     }
-    const special = model.counts[SPECIAL] ?? 0;
-    if (special > 0) entries.push({ gradeId: null, count: special });
 
     return {
       date: toEventDate(model.date).toISOString(),
-      discipline: model.discipline,
       format: 'HISTOGRAM',
-      scaleId,
       durationMin: this.durationMin(model),
       kcal: model.kcal ?? undefined,
       notes: model.notes.trim() || undefined,
-      entries,
+      blocks,
     };
   }
 
@@ -412,8 +503,12 @@ export class SessionEntry {
     return total > 0 ? Math.round(total) : undefined;
   }
 
+  /** "Remember the last training": the discipline pick and each used scale. */
   private rememberChoices(model: SessionModel): void {
     localStorage.setItem(LAST_DISCIPLINE, model.discipline);
-    if (model.scaleId) localStorage.setItem(LAST_SCALE, model.scaleId);
+    for (const d of this.activeDisciplines()) {
+      const scaleId = model.scaleIds[d];
+      if (scaleId) localStorage.setItem(lastScaleKey(d), scaleId);
+    }
   }
 }

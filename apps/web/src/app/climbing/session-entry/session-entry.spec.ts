@@ -20,6 +20,16 @@ const SCALE: GradeScale = {
   ],
 };
 
+const ROPE_SCALE: GradeScale = {
+  id: 'scale-r',
+  name: 'Francuska',
+  discipline: 'ROPE',
+  grades: [
+    { id: 'r1', scaleId: 'scale-r', rank: 1, label: '6a' },
+    { id: 'r2', scaleId: 'scale-r', rank: 2, label: '6b' },
+  ],
+};
+
 describe('SessionEntry', () => {
   let httpMock: HttpTestingController;
   let messages: MessageService;
@@ -110,13 +120,18 @@ describe('SessionEntry', () => {
     const req = httpMock.expectOne('/api/climbing/sessions');
     const body = req.request.body;
     expect(body.format).toBe('HISTOGRAM');
-    expect(body.scaleId).toBe('scale-1');
-    expect(body.discipline).toBe('BOULDER');
+    expect(body.discipline).toBeUndefined();
     expect(typeof body.date).toBe('string');
-    expect(body.entries).toEqual([
-      { gradeId: 'g4', count: 2 },
-      { gradeId: 'g5', count: 1 },
-      { gradeId: null, count: 1 },
+    expect(body.blocks).toEqual([
+      {
+        discipline: 'BOULDER',
+        scaleId: 'scale-1',
+        entries: [
+          { gradeId: 'g4', count: 2 },
+          { gradeId: 'g5', count: 1 },
+          { gradeId: null, count: 1 },
+        ],
+      },
     ]);
     req.flush({ id: 'session-1' });
 
@@ -142,6 +157,156 @@ describe('SessionEntry', () => {
       true,
     );
     httpMock.expectNone('/api/climbing/sessions');
+  });
+
+  describe('combined boulder + rope training (#67)', () => {
+    type Combo = {
+      model: {
+        update: (fn: (m: { discipline: string }) => object) => void;
+        (): { discipline: string; scaleIds: Record<string, string | null> };
+      };
+      setMode: (m: 'SCALE' | 'COMP') => void;
+    };
+
+    // Saving redirects to history; the test router has no such route.
+    beforeEach(() => {
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    });
+
+    function pickCombo(fixture: ComponentFixture<SessionEntry>) {
+      const c = fixture.componentInstance as unknown as Combo;
+      c.model.update((m) => ({ ...m, discipline: 'COMBO' }));
+      TestBed.tick();
+      return c;
+    }
+
+    function clickIn(
+      fixture: ComponentFixture<SessionEntry>,
+      block: string,
+      testid: string,
+    ) {
+      const host = el(fixture, block).querySelector<HTMLElement>(
+        `[data-testid="${testid}"]`,
+      );
+      if (!host) throw new Error(`missing ${testid} in ${block}`);
+      (host.querySelector('button') ?? host).click();
+      TestBed.tick();
+    }
+
+    it('seeds each discipline with its own scale and shows two scale pickers', async () => {
+      const fixture = await renderWithScales([SCALE, ROPE_SCALE]);
+      const c = pickCombo(fixture);
+
+      expect(c.model().scaleIds).toEqual({
+        BOULDER: 'scale-1',
+        ROPE: 'scale-r',
+      });
+      expect(el(fixture, 'scale-select-BOULDER')).toBeTruthy();
+      expect(el(fixture, 'scale-select-ROPE')).toBeTruthy();
+    });
+
+    it('renders boulder then rope blocks with subtotals and a breakdown', async () => {
+      const fixture = await renderWithScales([SCALE, ROPE_SCALE]);
+      pickCombo(fixture);
+      click(fixture, 'next-button'); // → step 2
+
+      const blocks = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '[data-testid^="block-"]',
+      );
+      expect([...blocks].map((b) => b.getAttribute('data-testid'))).toEqual([
+        'block-BOULDER',
+        'block-ROPE',
+      ]);
+
+      clickIn(fixture, 'block-BOULDER', 'inc-4');
+      clickIn(fixture, 'block-BOULDER', 'inc-5');
+      clickIn(fixture, 'block-ROPE', 'inc-2');
+
+      expect(el(fixture, 'subtotal-BOULDER').textContent).toContain('2');
+      expect(el(fixture, 'subtotal-ROPE').textContent).toContain('1');
+      expect(el(fixture, 'total-ascents').textContent).toContain('3');
+      expect(el(fixture, 'total-breakdown').textContent).toMatch(
+        /Bulder: 2\s*·\s*Lina: 1/,
+      );
+    });
+
+    it('posts one block per discipline with shared time, kcal and note', async () => {
+      const fixture = await renderWithScales([SCALE, ROPE_SCALE]);
+      pickCombo(fixture);
+      click(fixture, 'next-button'); // → step 2
+      clickIn(fixture, 'block-BOULDER', 'inc-5');
+      clickIn(fixture, 'block-ROPE', 'inc-2');
+      clickIn(fixture, 'block-ROPE', 'inc-special');
+      click(fixture, 'next-button'); // → step 3
+
+      expect(el(fixture, 'summary-BOULDER').textContent).toContain('5');
+      expect(
+        el(fixture, 'summary-ROPE').querySelector('[data-testid="peak"]')
+          ?.textContent,
+      ).toBe('6b');
+
+      click(fixture, 'save-button');
+      const req = httpMock.expectOne('/api/climbing/sessions');
+      expect(req.request.body.blocks).toEqual([
+        {
+          discipline: 'BOULDER',
+          scaleId: 'scale-1',
+          entries: [{ gradeId: 'g5', count: 1 }],
+        },
+        {
+          discipline: 'ROPE',
+          scaleId: 'scale-r',
+          entries: [
+            { gradeId: 'r2', count: 1 },
+            { gradeId: null, count: 1 },
+          ],
+        },
+      ]);
+      req.flush({ id: 's-combo' });
+
+      // "Remember the last training" covers the combined pick and both scales.
+      expect(localStorage.getItem('lh.climbing.lastDiscipline')).toBe('COMBO');
+      expect(localStorage.getItem('lh.climbing.lastScaleId.BOULDER')).toBe(
+        'scale-1',
+      );
+      expect(localStorage.getItem('lh.climbing.lastScaleId.ROPE')).toBe(
+        'scale-r',
+      );
+    });
+
+    it('drops an empty half — a combined pick with no rope saves boulder only', async () => {
+      const fixture = await renderWithScales([SCALE, ROPE_SCALE]);
+      pickCombo(fixture);
+      click(fixture, 'next-button');
+      clickIn(fixture, 'block-BOULDER', 'inc-4');
+      click(fixture, 'next-button');
+      click(fixture, 'save-button');
+
+      const req = httpMock.expectOne('/api/climbing/sessions');
+      expect(
+        req.request.body.blocks.map(
+          (b: { discipline: string }) => b.discipline,
+        ),
+      ).toEqual(['BOULDER']);
+      req.flush({ id: 's1' });
+    });
+
+    it('restores the combined pick and per-discipline scales from the last training', async () => {
+      localStorage.setItem('lh.climbing.lastDiscipline', 'COMBO');
+      localStorage.setItem('lh.climbing.lastScaleId.ROPE', 'scale-r');
+      const fixture = await renderWithScales([SCALE, ROPE_SCALE]);
+      const c = fixture.componentInstance as unknown as Combo;
+
+      expect(c.model().discipline).toBe('COMBO');
+      expect(c.model().scaleIds['ROPE']).toBe('scale-r');
+    });
+
+    it('switching to COMP falls back to Bulder', async () => {
+      const fixture = await renderWithScales([SCALE, ROPE_SCALE]);
+      const c = pickCombo(fixture);
+      c.setMode('COMP');
+      expect(c.model().discipline).toBe('BOULDER');
+    });
   });
 
   describe('competition mode', () => {
@@ -306,7 +471,7 @@ describe('SessionEntry', () => {
       expect(el(fixture, 'comp-tile-zones').textContent).toContain('2');
     });
 
-    it('submit() in COMP posts a competition session and skips scaleId', async () => {
+    it('submit() in COMP posts a competition session without blocks', async () => {
       const fixture = await renderWithScales();
       const component = fixture.componentInstance as unknown as {
         setMode: (m: 'SCALE' | 'COMP') => void;
@@ -342,7 +507,7 @@ describe('SessionEntry', () => {
         top: true,
         flash: false,
       });
-      expect(body.scaleId).toBeUndefined();
+      expect(body.blocks).toBeUndefined();
       req.flush({ id: 'session-2' });
 
       expect(addSpy).toHaveBeenCalledWith(
