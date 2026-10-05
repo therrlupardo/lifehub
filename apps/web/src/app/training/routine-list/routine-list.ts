@@ -1,15 +1,12 @@
 import { httpResource } from '@angular/common/http';
 import { Component, ViewEncapsulation } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { TrainingType } from '@lifehub/domain';
-import { routineSummary } from '../routine-summary';
+import {
+  formatRoutineSummary,
+  routineSummary,
+  TRAINING_TYPE_LABEL,
+} from '../routine-summary';
 import { RoutineDto } from '../training.service';
-
-const TYPE_LABEL: Record<TrainingType, string> = {
-  stretching: 'Rozciąganie',
-  strength: 'Siła',
-  hangboard: 'Hangboard',
-};
 
 /**
  * Routine list (Etap 2 — home training): every reusable routine as a card,
@@ -29,11 +26,11 @@ export class RoutineList {
     { defaultValue: [] },
   );
 
-  protected typeLabel(type: TrainingType): string {
-    return TYPE_LABEL[type];
+  protected typeLabel(type: RoutineDto['type']): string {
+    return TRAINING_TYPE_LABEL[type];
   }
 
-  protected summary(routine: RoutineDto) {
-    return routineSummary(routine.items);
+  protected summary(routine: RoutineDto): string {
+    return formatRoutineSummary(routineSummary(routine.items));
   }
 }

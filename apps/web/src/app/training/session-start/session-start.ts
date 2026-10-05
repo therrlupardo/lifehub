@@ -8,23 +8,20 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import type { TrainingType } from '@lifehub/domain';
 import { DoseLabelPipe } from '../../shared/dose-label/dose-label.pipe';
 import { AudioCueService } from '../player/audio-cue.service';
 import { TrainingPlayer } from '../player/training-player';
-import { routineSummary } from '../routine-summary';
+import {
+  formatRoutineSummary,
+  routineSummary,
+  TRAINING_TYPE_LABEL,
+} from '../routine-summary';
 import {
   RoutineDto,
   TrainingService,
   TrainingSessionDto,
 } from '../training.service';
 import { BackLink } from '../../shared/back-link/back-link';
-
-const TYPE_LABEL: Record<TrainingType, string> = {
-  stretching: 'Rozciąganie',
-  strength: 'Siła',
-  hangboard: 'Hangboard',
-};
 
 /**
  * Session-start screen (Etap 2 — home training): shows the chosen routine's
@@ -64,14 +61,13 @@ export class SessionStart {
   protected readonly starting = signal(false);
   protected readonly startError = signal(false);
 
-  protected readonly summary = computed(() => {
-    const r = this.routine.value();
-    return r ? routineSummary(r.items) : null;
+  /** "Rozciąganie, 6 ćwiczeń, 10 serii, ~10 minut". */
+  protected readonly subtitle = computed(() => {
+    const routine = this.routine.value();
+    if (!routine) return null;
+    const summary = formatRoutineSummary(routineSummary(routine.items));
+    return `${TRAINING_TYPE_LABEL[routine.type]}, ${summary}`;
   });
-
-  protected typeLabel(type: TrainingType): string {
-    return TYPE_LABEL[type];
-  }
 
   /** Creates the session, then swaps this screen for the player.
    * The audio context is primed synchronously here, inside the click

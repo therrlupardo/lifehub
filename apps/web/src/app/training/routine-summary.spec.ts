@@ -1,5 +1,5 @@
 import type { RoutineItemDto } from './training.service';
-import { routineSummary } from './routine-summary';
+import { formatRoutineSummary, routineSummary } from './routine-summary';
 
 function item(overrides: Partial<RoutineItemDto> = {}): RoutineItemDto {
   return {
@@ -47,5 +47,19 @@ describe('routineSummary', () => {
   it('returns zeros for an empty routine', () => {
     const summary = routineSummary([]);
     expect(summary).toEqual({ exerciseCount: 0, setCount: 0, minutes: 1 });
+  });
+});
+
+describe('formatRoutineSummary', () => {
+  it('declines every count in Polish', () => {
+    expect(
+      formatRoutineSummary({ exerciseCount: 1, setCount: 3, minutes: 5 }),
+    ).toBe('1 ćwiczenie, 3 serie, ~5 minut');
+    expect(
+      formatRoutineSummary({ exerciseCount: 6, setCount: 10, minutes: 22 }),
+    ).toBe('6 ćwiczeń, 10 serii, ~22 minuty');
+    expect(
+      formatRoutineSummary({ exerciseCount: 12, setCount: 21, minutes: 1 }),
+    ).toBe('12 ćwiczeń, 21 serii, ~1 minuta');
   });
 });
