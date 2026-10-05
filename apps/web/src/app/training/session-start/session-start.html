@@ -16,12 +16,10 @@
   </div>
   } @else if (routine.value(); as r) {
   <header class="lh-session-start__head">
-    <p class="lh-session-start__eyebrow">{{ typeLabel(r.type) }}</p>
     <h1 class="lh-session-start__title">{{ r.name }}</h1>
-    @if (summary(); as s) {
-    <p class="lh-session-start__summary">
-      {{ s.exerciseCount }} ćwiczeń · {{ s.setCount }} serii · ~{{ s.minutes }}
-      min
+    @if (subtitle(); as subtitle) {
+    <p class="lh-session-start__summary" data-testid="session-start-subtitle">
+      {{ subtitle }}
     </p>
     }
   </header>

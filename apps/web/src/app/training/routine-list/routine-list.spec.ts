@@ -71,7 +71,7 @@ describe('RoutineList', () => {
     expect(card?.textContent).toContain('Wieczorne rozciąganie');
     expect(card?.textContent).toContain('Rozciąganie');
     // 2 sets * (45s + 15s) = 120s = 2min
-    expect(card?.textContent).toContain('1 ćwiczeń · 2 serii · ~2 min');
+    expect(card?.textContent).toContain('1 ćwiczenie, 2 serie, ~2 minuty');
   });
 
   it('shows an empty state when there are no routines', async () => {

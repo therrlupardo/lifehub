@@ -28,11 +28,7 @@
         <span class="lh-routines__body">
           <b class="lh-routines__name">{{ routine.name }}</b>
           <span class="lh-routines__type">{{ typeLabel(routine.type) }}</span>
-          <span class="lh-routines__summary">
-            {{ summary(routine).exerciseCount }} ćwiczeń · {{
-            summary(routine).setCount }} serii · ~{{ summary(routine).minutes }}
-            min
-          </span>
+          <span class="lh-routines__summary"> {{ summary(routine) }} </span>
         </span>
       </a>
     </li>
