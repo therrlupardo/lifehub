@@ -34,6 +34,7 @@ import {
 import { Icon } from '../../shared/icon/icon';
 import { CompetitionMap } from '../competition/competition-map';
 import { CompetitionStep } from '../competition/competition-step';
+import { BackLink } from '../../shared/back-link/back-link';
 
 /** Sentinel key for the ungraded "Specjalne" bucket in the counts map. */
 const SPECIAL = '__special__';
@@ -164,6 +165,7 @@ function seedScale(list: GradeScale[], d: Discipline, combo: boolean): string {
 @Component({
   selector: 'lh-session-entry',
   imports: [
+    BackLink,
     FormsModule,
     FormField,
     ButtonModule,

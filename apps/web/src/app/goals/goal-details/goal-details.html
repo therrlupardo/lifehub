@@ -1,7 +1,5 @@
 <div class="lh-goal-details">
-  <a class="lh-goal-details__back" routerLink="/goals">
-    <i class="pi pi-arrow-left" aria-hidden="true"></i> Cele
-  </a>
+  <lh-back-link link="/goals" label="Cele" />
 
   @if (notFound()) {
   <div class="lh-goal-details__state" data-testid="goal-not-found">
