@@ -1,13 +1,6 @@
 import { Pipe, PipeTransform } from '@angular/core';
 import type { GoalSourceKey } from '@lifehub/domain';
-
-/** Polish UI names of the contribution sources (CONTEXT.md → "Źródło wkładu"). */
-const GOAL_SOURCE_LABEL: Record<GoalSourceKey, string> = {
-  manual: 'Wpisy ręczne',
-  'climbing.sessions': 'Sesje wspinaczkowe',
-  'climbing.ascents': 'Przejścia',
-  'climbing.maxGrade': 'Najtrudniejszy stopień',
-};
+import { GOAL_SOURCE_LABELS } from './goal-labels';
 
 /**
  * Polish label of a goal's contribution source, e.g. `"Przejścia"`.
@@ -17,6 +10,6 @@ const GOAL_SOURCE_LABEL: Record<GoalSourceKey, string> = {
 @Pipe({ name: 'goalSourceLabel' })
 export class GoalSourceLabelPipe implements PipeTransform {
   transform(sourceKey: GoalSourceKey): string {
-    return GOAL_SOURCE_LABEL[sourceKey];
+    return GOAL_SOURCE_LABELS[sourceKey];
   }
 }
