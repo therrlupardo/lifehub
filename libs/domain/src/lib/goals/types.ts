@@ -24,16 +24,6 @@ export interface GoalStateInput {
   target: number;
   contributions: Contribution[];
   year: number;
-  /** "Now" for pace and freeze. */
-  asOf: Date;
-}
-
-/** Pace (CUMULATIVE only): progress so far vs. the linearly expected value. */
-export interface Pace {
-  asOf: Date;
-  currentToDate: number;
-  expected: number;
-  delta: number;
 }
 
 /** Computed goal state. */
@@ -42,6 +32,4 @@ export interface GoalState {
   /** CUMULATIVE: annual sum. THRESHOLD: best contribution, or `null` when none. */
   current: number | null;
   achieved: boolean;
-  /** `null` for THRESHOLD (pace is meaningless there). */
-  pace: Pace | null;
 }

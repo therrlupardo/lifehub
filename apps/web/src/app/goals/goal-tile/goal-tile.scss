@@ -2,11 +2,11 @@
 
 // ViewEncapsulation.None: every selector is scoped by the `lh-tile` BEM prefix.
 // The card surface, track and fill come from the shared mixins so the tile
-// inherits the aurora skin; only layout and the pace accents are set here.
+// inherits the aurora skin; only layout and the achieved accent are set here.
 
-// Local "ahead of plan" accent — no green theme/`--lh` token exists, so keep
-// it as a literal (behind uses the shared `--lh-danger`).
-$lh-tile-ahead: #16a34a;
+// Local "achieved" accent — no green theme/`--lh` token exists, so keep it as
+// a literal.
+$lh-tile-achieved: #16a34a;
 
 .lh-tile {
   @include surface;
@@ -27,7 +27,7 @@ $lh-tile-ahead: #16a34a;
   }
 
   &__badge {
-    color: $lh-tile-ahead;
+    color: $lh-tile-achieved;
     font-weight: 700;
   }
 
@@ -55,28 +55,5 @@ $lh-tile-ahead: #16a34a;
 
   &__fill {
     @include progress-fill;
-  }
-
-  &__pace {
-    @include numeric;
-
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin: 0.625rem 0 0;
-    font-size: 0.8125rem;
-
-    &--ahead {
-      color: $lh-tile-ahead;
-    }
-
-    &--behind {
-      color: var(--lh-danger);
-    }
-  }
-
-  &__expected {
-    color: var(--p-text-muted-color);
   }
 }

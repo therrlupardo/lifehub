@@ -18,7 +18,7 @@ const GOALS: GoalView[] = [
     sourceKey: 'climbing.maxGrade',
     shape: 'THRESHOLD',
     display: { target: '7a', current: '7a' },
-    state: { target: 7, current: 7, achieved: true, pace: null },
+    state: { target: 7, current: 7, achieved: true },
   }),
 ];
 

@@ -56,13 +56,8 @@ export class GoalsController {
   async list(
     @CurrentUser() userId: string,
     @Query('year') year?: string,
-    @Query('asOf') asOf?: string,
   ): Promise<GoalView[]> {
-    return this.goals.list(
-      userId,
-      this.resolveYear(year),
-      this.resolveAsOf(asOf),
-    );
+    return this.goals.list(userId, this.resolveYear(year));
   }
 
   /** A single goal with its definition, editability and state. */
@@ -70,9 +65,8 @@ export class GoalsController {
   async getOne(
     @CurrentUser() userId: string,
     @Param('id') id: string,
-    @Query('asOf') asOf?: string,
   ): Promise<GoalView> {
-    return this.goals.getView(userId, id, this.resolveAsOf(asOf));
+    return this.goals.getView(userId, id);
   }
 
   /** Edit a goal's definition — only while the goal is `OPEN`. */
@@ -103,15 +97,5 @@ export class GoalsController {
       throw new BadRequestException('year must be a four-digit year');
     }
     return Number(year);
-  }
-
-  /** Parses the optional `asOf` query into a Date, defaulting to now. */
-  private resolveAsOf(asOf?: string): Date {
-    if (asOf === undefined) return this.goals.now();
-    const date = new Date(asOf);
-    if (Number.isNaN(date.getTime())) {
-      throw new BadRequestException('asOf must be a valid ISO date');
-    }
-    return date;
   }
 }

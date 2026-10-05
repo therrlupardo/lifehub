@@ -1,8 +1,8 @@
 import type { GoalView } from '@lifehub/domain';
 
 /**
- * Test-only builder of a `GoalView` (a CUMULATIVE sessions goal, 40/100,
- * behind pace) for the goal specs; override any field per case.
+ * Test-only builder of a `GoalView` (a CUMULATIVE sessions goal, 40/100) for
+ * the goal specs; override any field per case.
  */
 export function makeGoalView(overrides: Partial<GoalView> = {}): GoalView {
   return {
@@ -22,12 +22,6 @@ export function makeGoalView(overrides: Partial<GoalView> = {}): GoalView {
       target: 100,
       current: 40,
       achieved: false,
-      pace: {
-        asOf: new Date('2026-07-01T00:00:00Z'),
-        currentToDate: 40,
-        expected: 50,
-        delta: -10,
-      },
     },
     ...overrides,
   };

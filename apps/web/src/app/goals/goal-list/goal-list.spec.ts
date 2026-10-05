@@ -18,7 +18,7 @@ const GOALS: GoalView[] = [
     sourceKey: 'climbing.maxGrade',
     shape: 'THRESHOLD',
     display: { target: '7a', current: '6b+' },
-    state: { target: 12, current: 11, achieved: false, pace: null },
+    state: { target: 12, current: 11, achieved: false },
   }),
 ];
 
@@ -100,7 +100,7 @@ describe('GoalList', () => {
           id: 'frozen',
           year: 2024,
           editability: 'FROZEN',
-          state: { target: 10, current: 12, achieved: true, pace: null },
+          state: { target: 10, current: 12, achieved: true },
         }),
       ]),
     );

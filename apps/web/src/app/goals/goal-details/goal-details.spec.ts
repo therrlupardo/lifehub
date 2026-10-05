@@ -29,7 +29,7 @@ const goal = (overrides: Partial<GoalView> = {}): GoalView => ({
   targetValue: 100,
   targetFactor: null,
   editability: 'OPEN',
-  state: { target: 100, current: 40, achieved: false, pace: null },
+  state: { target: 100, current: 40, achieved: false },
   display: null,
   ...overrides,
 });

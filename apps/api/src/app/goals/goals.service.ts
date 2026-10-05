@@ -30,7 +30,7 @@ const MAX_GRADE_SOURCE = 'climbing.maxGrade';
 
 /**
  * Goal definitions and their live state. Always scoped by `userId`.
- * State is computed at `asOf`; editability always uses the real clock (`now()`).
+ * Editability always uses the real clock (`now()`).
  */
 @Injectable()
 export class GoalsService {
@@ -41,28 +41,26 @@ export class GoalsService {
     private readonly registry: ContributionSourceRegistry,
   ) {}
 
-  /** Server clock — the default "now" for pace and the clock for editability. */
+  /** Server clock — the clock for editability and the default goal year. */
   now(): Date {
     return new Date();
   }
 
   // region read
 
-  /** One goal owned by the user as a `GoalView`, its state computed at `asOf`. */
-  async getView(userId: string, goalId: string, asOf: Date): Promise<GoalView> {
+  /** One goal owned by the user as a `GoalView`. */
+  async getView(userId: string, goalId: string): Promise<GoalView> {
     const goal = await this.findOwnedGoal(userId, goalId);
-    return this.toView(goal, asOf);
+    return this.toView(goal);
   }
 
-  /** The user's goals for `year` as `GoalView`s, their state computed at `asOf`. */
-  async list(userId: string, year: number, asOf: Date): Promise<GoalView[]> {
+  /** The user's goals for `year` as `GoalView`s. */
+  async list(userId: string, year: number): Promise<GoalView[]> {
     const goals = await this.prisma.goal.findMany({
       where: { userId, year },
       orderBy: { createdAt: 'asc' },
     });
-    const views = await Promise.all(
-      goals.map((goal) => this.toView(goal, asOf)),
-    );
+    const views = await Promise.all(goals.map((goal) => this.toView(goal)));
     this.logger.log(
       `Computed ${views.length} goals for user ${userId} in ${year}`,
     );
@@ -115,8 +113,7 @@ export class GoalsService {
     dto: UpdateGoalDto,
   ): Promise<GoalView> {
     const goal = await this.findOwnedGoal(userId, goalId);
-    const now = this.now();
-    assertGoalEditable(goal.year, now, ['OPEN']);
+    assertGoalEditable(goal.year, this.now(), ['OPEN']);
 
     const shape = dto.shape ?? goal.shape;
     assertShapeMatchesSource(goal.sourceKey, shape);
@@ -150,7 +147,7 @@ export class GoalsService {
     this.logger.log(
       `Updated goal ${goal.id} (fields=${Object.keys(dto).join(',')})`,
     );
-    return this.toView(updated, now);
+    return this.toView(updated);
   }
 
   /**
@@ -187,8 +184,8 @@ export class GoalsService {
     return (goal.params ?? {}) as Record<string, unknown>;
   }
 
-  private async toView(goal: Goal, asOf: Date): Promise<GoalView> {
-    const state = await this.computeFor(goal, asOf);
+  private async toView(goal: Goal): Promise<GoalView> {
+    const state = await this.computeFor(goal);
     return {
       id: goal.id,
       name: goal.name,
@@ -277,7 +274,7 @@ export class GoalsService {
     }
   }
 
-  private async computeFor(goal: Goal, asOf: Date): Promise<GoalState> {
+  private async computeFor(goal: Goal): Promise<GoalState> {
     const source = this.registry.get(goal.sourceKey);
     const context: ContributionContext = {
       userId: goal.userId,
@@ -293,7 +290,6 @@ export class GoalsService {
       target,
       contributions,
       year: goal.year,
-      asOf,
     });
   }
 
