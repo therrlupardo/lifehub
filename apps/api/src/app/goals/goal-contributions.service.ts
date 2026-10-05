@@ -7,6 +7,7 @@ import {
 } from '@lifehub/domain';
 import { ContributionSourceRegistry } from './contribution-source.registry';
 import { type OwnedGoal, OwnedGoalLookup } from './owned-goal.lookup';
+import { loadGradeLabelsByRank } from './grade-labels';
 
 /**
  * A goal's contribution history (`GET /api/goals/:id/contributions`, #48):
@@ -86,12 +87,10 @@ export class GoalContributionsService {
       );
       return () => null;
     }
-    const grades = await this.prisma.grade.findMany({
-      where: { scaleId },
-      select: { rank: true, label: true },
-    });
-    const labelByRank = new Map(
-      grades.map((grade) => [grade.rank, grade.label]),
+    const labelByRank = await loadGradeLabelsByRank(
+      this.prisma,
+      goal.userId,
+      scaleId,
     );
     return (contribution) => {
       const label = labelByRank.get(contribution.value);

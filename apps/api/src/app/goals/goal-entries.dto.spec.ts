@@ -2,14 +2,14 @@ import { BadRequestException } from '@nestjs/common';
 import { type CreateEntryDto, validateManualEntry } from './goal-entries.dto';
 
 describe('validateManualEntry', () => {
-  it('normalizes a valid entry — trimmed note, Date eventDate', () => {
+  it('normalizes a valid entry — trimmed note, Polish calendar day', () => {
     expect(
       validateManualEntry(
         { eventDate: '2026-05-01T10:30:00+02:00', value: 2, note: '  run  ' },
         2026,
       ),
     ).toEqual({
-      eventDate: new Date('2026-05-01T10:30:00+02:00'),
+      eventDate: new Date('2026-05-01T00:00:00Z'),
       value: 2,
       note: 'run',
     });
@@ -22,17 +22,17 @@ describe('validateManualEntry', () => {
         2026,
       ),
     ).toEqual({
-      eventDate: new Date('2026-05-01T10:30:00Z'),
+      eventDate: new Date('2026-05-01T00:00:00Z'),
       value: -1,
       note: null,
     });
   });
 
-  it('decides the year in Polish time', () => {
+  it('decides the year and day in Polish time', () => {
     // 2025-12-31 23:30 UTC is already 1 January 2026 in Warsaw.
     const body = { eventDate: '2025-12-31T23:30:00Z', value: 1 };
     expect(validateManualEntry(body, 2026).eventDate).toEqual(
-      new Date('2025-12-31T23:30:00Z'),
+      new Date('2026-01-01T00:00:00Z'),
     );
     expect(() => validateManualEntry(body, 2025)).toThrow(BadRequestException);
   });

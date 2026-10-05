@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Goal, Prisma, PrismaService } from '@lifehub/database';
+import { loadGradeLabelsByRank } from './grade-labels';
 import {
   computeGoalState,
   goalEditability,
@@ -66,18 +67,6 @@ export class GoalsService {
       `Computed ${views.length} goals for user ${userId} in ${year}`,
     );
     return views;
-  }
-
-  /** Returns the `sourceKey` of a goal owned by the user (or throws NotFound). */
-  async findSourceKey(userId: string, goalId: string): Promise<string> {
-    const goal = await this.prisma.goal.findFirst({
-      where: { id: goalId, userId },
-      select: { sourceKey: true },
-    });
-    if (!goal) {
-      throw new NotFoundException(`Goal ${goalId} not found`);
-    }
-    return goal.sourceKey;
   }
 
   // endregion
@@ -231,12 +220,10 @@ export class GoalsService {
       this.logger.warn(`Goal ${goal.id} has no scaleId — no grade labels`);
       return null;
     }
-    const grades = await this.prisma.grade.findMany({
-      where: { scaleId, scale: { userId: goal.userId } },
-      select: { rank: true, label: true },
-    });
-    const labelByRank = new Map(
-      grades.map((grade) => [grade.rank, grade.label]),
+    const labelByRank = await loadGradeLabelsByRank(
+      this.prisma,
+      goal.userId,
+      scaleId,
     );
     const labelOf = (rank: number): string => {
       const label = labelByRank.get(rank);

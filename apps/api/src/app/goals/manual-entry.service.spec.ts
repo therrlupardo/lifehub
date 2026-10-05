@@ -95,7 +95,7 @@ describe('ManualEntryService', () => {
   });
 
   describe('create', () => {
-    it('writes a validated entry scoped by userId and goalId, preserving the time', async () => {
+    it('writes a validated entry scoped by userId and goalId, storing the Polish calendar day', async () => {
       const { service, manualEntry } = buildService();
 
       await expect(
@@ -105,7 +105,7 @@ describe('ManualEntryService', () => {
         data: {
           userId: 'u1',
           goalId: 'g1',
-          eventDate: new Date('2026-05-01T10:30:00+02:00'),
+          eventDate: new Date('2026-05-01T00:00:00Z'),
           value: 2,
           note: 'run',
         },
@@ -177,7 +177,7 @@ describe('ManualEntryService', () => {
       expect(manualEntry.update).toHaveBeenCalledWith({
         where: { id: 'm1' },
         data: {
-          eventDate: new Date('2026-05-01T10:30:00+02:00'),
+          eventDate: new Date('2026-05-01T00:00:00Z'),
           value: 2,
           note: 'run',
         },
