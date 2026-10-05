@@ -119,7 +119,7 @@ Zobowiązanie na jeden rok kalendarzowy, liczone na żywo z wkładów. Jego toż
 _Avoid_: cel (bez kontekstu roku), target.
 
 **Źródło wkładu**:
-Moduł, z którego cel czerpie wkłady (np. sesje wspinaczkowe, przejścia, maks. stopień, wpisy ręczne). Jeden cel ma dokładnie jedno źródło.
+Moduł, z którego cel czerpie wkłady (np. sesje wspinaczkowe, przejścia, maks. stopień albo źródło ręczne). Jeden cel ma dokładnie jedno źródło. Źródło ręczne nazywa się w UI **Inne cele**: służy celom, których żaden moduł jeszcze nie liczy.
 _Avoid_: metryka, strategia.
 
 **Wkład**:
@@ -130,8 +130,8 @@ Wkład dopisany ręcznie do celu o źródle ręcznym. Wisi na konkretnym celu i 
 _Avoid_: ManualEntry (w rozmowie), korekta.
 
 **Kształt celu**:
-**Suma w roku** (wkłady się sumują, ma sens tempo) albo **najlepszy wynik** (liczy się jeden najlepszy wkład, bez tempa). Wynika ze źródła; swobodny wybór daje tylko źródło ręczne.
-_Avoid_: CUMULATIVE/THRESHOLD (w UI).
+**Suma w roku** (wkłady się sumują) albo **najlepszy wynik** (liczy się jeden najlepszy wkład). Wynika ze źródła; swobodny wybór daje tylko źródło ręczne.
+_Avoid_: CUMULATIVE/THRESHOLD (w UI). Cel nie ma „tempa” ani „planu na dziś”: postęp nie musi być liniowy.
 
 **Zamrożenie**:
 Stan celu po zakończeniu okna uzupełnień jego roku: cel jest trwale tylko do odczytu (bez edycji, wpisów i usuwania), wynik zostaje w historii. Nie ma automatycznego przeniesienia na nowy rok.

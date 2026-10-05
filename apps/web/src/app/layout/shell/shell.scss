@@ -43,15 +43,6 @@
     font-size: 0.8125rem;
   }
 
-  &__navlabel {
-    @include caption;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--p-text-muted-color);
-    padding: 0.5rem 0.75rem 0.25rem;
-    margin: 0;
-  }
-
   &__nav {
     display: flex;
     flex-direction: column;
