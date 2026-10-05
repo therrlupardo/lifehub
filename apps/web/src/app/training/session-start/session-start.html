@@ -2,6 +2,7 @@
 <lh-training-player [routine]="routine.value()!" [session]="s" />
 } @else {
 <div class="lh-session-start">
+  <lh-back-link link="/training/routines" label="Trening" />
   @if (routine.isLoading()) {
   <p class="lh-session-start__state" data-testid="session-start-loading">
     Ładowanie…

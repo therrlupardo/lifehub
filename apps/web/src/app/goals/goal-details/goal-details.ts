@@ -18,6 +18,7 @@ import { GoalsService } from '../goals.service';
 import { apiErrorMessage } from './api-error-message';
 import { GoalContributions } from './goal-contributions';
 import { ManualEntries } from './manual-entries';
+import { BackLink } from '../../shared/back-link/back-link';
 
 /**
  * Szczegóły celu (#48): header with source and year, the progress tile, an
@@ -32,6 +33,7 @@ import { ManualEntries } from './manual-entries';
     ButtonModule,
     ConfirmDialog,
     GoalSourceLabelPipe,
+    BackLink,
     GoalTile,
     GoalContributions,
     ManualEntries,

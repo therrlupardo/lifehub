@@ -18,6 +18,7 @@ import {
   TrainingService,
   TrainingSessionDto,
 } from '../training.service';
+import { BackLink } from '../../shared/back-link/back-link';
 
 const TYPE_LABEL: Record<TrainingType, string> = {
   stretching: 'Rozciąganie',
@@ -38,7 +39,7 @@ const TYPE_LABEL: Record<TrainingType, string> = {
  */
 @Component({
   selector: 'lh-session-start',
-  imports: [TrainingPlayer, DoseLabelPipe],
+  imports: [TrainingPlayer, DoseLabelPipe, BackLink],
   templateUrl: './session-start.html',
   styleUrl: './session-start.scss',
   encapsulation: ViewEncapsulation.None,

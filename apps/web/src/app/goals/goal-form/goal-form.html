@@ -1,13 +1,9 @@
 <section class="lh-goal-form">
   <header class="lh-goal-form__head">
-    <a
-      class="lh-goal-form__back"
-      [routerLink]="isEdit() ? ['/goals', goalId()] : ['/goals']"
-      data-testid="goal-form-cancel"
-    >
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>
-      <span>{{ isEdit() ? 'Wróć do celu' : 'Cele' }}</span>
-    </a>
+    <lh-back-link
+      [link]="isEdit() ? ['/goals', goalId()] : ['/goals']"
+      [label]="isEdit() ? 'Wróć do celu' : 'Cele'"
+    />
     <h1 class="lh-goal-form__title">
       {{ isEdit() ? 'Edycja celu' : 'Nowy cel roczny' }}
     </h1>

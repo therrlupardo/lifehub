@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { form, FormField } from '@angular/forms/signals';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   creatableGoalYears,
   goalYearOf,
@@ -36,6 +36,7 @@ import {
 } from '../../climbing/climbing.service';
 import { GOAL_SOURCE_LABELS, goalEditabilityNote } from '../goal-labels';
 import { GoalsService } from '../goals.service';
+import { BackLink } from '../../shared/back-link/back-link';
 
 // region model
 
@@ -152,7 +153,7 @@ function sortedGrades(scale: GradeScale | undefined): Grade[] {
   selector: 'lh-goal-form',
   imports: [
     FormField,
-    RouterLink,
+    BackLink,
     ButtonModule,
     InputNumberModule,
     InputTextModule,
