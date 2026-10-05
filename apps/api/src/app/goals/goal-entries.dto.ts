@@ -1,5 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { goalYearOf, type ManualEntryRequest } from '@lifehub/domain';
+import {
+  goalCalendarDay,
+  goalYearOf,
+  type ManualEntryRequest,
+} from '@lifehub/domain';
 
 /** `POST` / `PATCH /api/goals/:id/entries[/:entryId]` body (untrusted). */
 export type CreateEntryDto = ManualEntryRequest;
@@ -41,7 +45,12 @@ export function validateManualEntry(
   if (dto.value === 0) {
     throw new BadRequestException('value must not be zero');
   }
-  return { eventDate, value: dto.value, note: normalizeNote(dto.note) };
+  return {
+    // `eventDate` is a date-only column: store the Polish calendar day.
+    eventDate: goalCalendarDay(eventDate),
+    value: dto.value,
+    note: normalizeNote(dto.note),
+  };
 }
 
 /** Trims the note; an absent or blank note becomes `null`. */

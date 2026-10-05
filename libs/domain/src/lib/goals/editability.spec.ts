@@ -1,4 +1,9 @@
-import { creatableGoalYears, goalEditability, goalYearOf } from './editability';
+import {
+  creatableGoalYears,
+  goalCalendarDay,
+  goalEditability,
+  goalYearOf,
+} from './editability';
 
 describe('goalEditability', () => {
   it('is OPEN during the goal year', () => {
@@ -51,5 +56,19 @@ describe('creatableGoalYears', () => {
 describe('goalYearOf', () => {
   it('reads the year in Polish time', () => {
     expect(goalYearOf(new Date('2026-12-31T23:30:00Z'))).toBe(2027);
+  });
+});
+
+describe('goalCalendarDay', () => {
+  it('keeps the Polish calendar day just after midnight', () => {
+    expect(goalCalendarDay(new Date('2025-12-31T23:30:00Z'))).toEqual(
+      new Date('2026-01-01T00:00:00Z'),
+    );
+  });
+
+  it('keeps the day at local noon', () => {
+    expect(goalCalendarDay(new Date('2026-05-10T10:00:00Z'))).toEqual(
+      new Date('2026-05-10T00:00:00Z'),
+    );
   });
 });

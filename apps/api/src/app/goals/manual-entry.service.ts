@@ -44,7 +44,6 @@ export class ManualEntryService {
   ): Promise<ManualEntryView> {
     const goal = await this.findMutableManualGoal(userId, goalId, now);
     const entry = validateManualEntry(dto, goal.year);
-    // Trust the incoming timezone-aware moment as-is — never clear the time.
     const row = await this.prisma.manualEntry.create({
       data: { userId, goalId, ...entry },
     });

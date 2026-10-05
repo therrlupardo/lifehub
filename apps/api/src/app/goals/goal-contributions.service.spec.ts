@@ -154,7 +154,7 @@ describe('GoalContributionsService', () => {
     const views = await service.list('u1', 'g1');
 
     expect(gradeFindMany).toHaveBeenCalledWith({
-      where: { scaleId: 'french' },
+      where: { scaleId: 'french', scale: { userId: 'u1' } },
       select: { rank: true, label: true },
     });
     expect(

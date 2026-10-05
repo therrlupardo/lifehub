@@ -56,3 +56,13 @@ export function creatableGoalYears(now: Date): number[] {
 export function goalYearOf(moment: Date): number {
   return polishCalendarDate(moment).year;
 }
+
+/**
+ * The Polish calendar day of `moment` as UTC midnight — the shape a date-only
+ * column stores without shifting the day (an entry at 00:30 on 1 January in
+ * Warsaw stays on 1 January).
+ */
+export function goalCalendarDay(moment: Date): Date {
+  const { year, month, day } = polishCalendarDate(moment);
+  return new Date(Date.UTC(year, month - 1, day));
+}
