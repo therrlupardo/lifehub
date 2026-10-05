@@ -25,20 +25,4 @@
   >
     <div class="lh-tile__fill" [style.width.%]="percent()"></div>
   </div>
-
-  @if (pace(); as pace) {
-  <p
-    class="lh-tile__pace"
-    [class.lh-tile__pace--ahead]="ahead()"
-    [class.lh-tile__pace--behind]="ahead() === false"
-    data-testid="pace"
-  >
-    @if (ahead()) {
-    <span>Przed planem o {{ format(pace.delta) }}</span>
-    } @else {
-    <span>Za planem o {{ format(-pace.delta) }}</span>
-    }
-    <span class="lh-tile__expected">plan: {{ format(pace.expected) }}</span>
-  </p>
-  }
 </article>

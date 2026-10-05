@@ -115,12 +115,10 @@ const maxGradeSource = (ranks: number[]) =>
     ),
   });
 
-const asOf = new Date('2026-06-01T00:00:00Z');
-
 describe('GoalsService.getView', () => {
   it('computes a FIXED/CUMULATIVE goal state through the engine', async () => {
     const { service } = buildService(goalRow(), source());
-    const view = await service.getView('u1', 'g1', asOf);
+    const view = await service.getView('u1', 'g1');
     expect(view.state.target).toBe(100);
     expect(view.state.current).toBe(30);
     expect(view.state.achieved).toBe(false);
@@ -134,17 +132,17 @@ describe('GoalsService.getView', () => {
     });
   });
 
-  it('derives editability from the real clock, not asOf', async () => {
+  it('derives editability from the real clock', async () => {
     const { service } = buildService(goalRow(), source(), {
       now: FROZEN_NOW,
     });
-    const view = await service.getView('u1', 'g1', asOf);
+    const view = await service.getView('u1', 'g1');
     expect(view.editability).toBe('FROZEN');
   });
 
   it('throws NotFound when the goal does not belong to the user', async () => {
     const { service, prisma } = buildService(null, source());
-    await expect(service.getView('u1', 'gX', asOf)).rejects.toBeInstanceOf(
+    await expect(service.getView('u1', 'gX')).rejects.toBeInstanceOf(
       NotFoundException,
     );
     expect(prisma.goal.findFirst).toHaveBeenCalledWith({
@@ -164,7 +162,7 @@ describe('GoalsService.getView', () => {
       }),
       src,
     );
-    const view = await service.getView('u1', 'g1', asOf);
+    const view = await service.getView('u1', 'g1');
     expect(view.state.target).toBe(346.75); // 0.95 × 365
   });
 
@@ -177,7 +175,7 @@ describe('GoalsService.getView', () => {
       }),
       source(), // no qualifyingDays
     );
-    await expect(service.getView('u1', 'g1', asOf)).rejects.toThrow(
+    await expect(service.getView('u1', 'g1')).rejects.toThrow(
       'does not provide qualifying days',
     );
   });
@@ -188,7 +186,7 @@ describe('GoalsService.getView', () => {
         maxGradeGoal(),
         maxGradeSource([1, 2]),
       );
-      const view = await service.getView('u1', 'g1', asOf);
+      const view = await service.getView('u1', 'g1');
       expect(view.display).toEqual({ target: '7a', current: '6b' });
       expect(prisma.grade.findMany).toHaveBeenCalledWith({
         where: { scaleId: 's1', scale: { userId: 'u1' } },
@@ -198,7 +196,7 @@ describe('GoalsService.getView', () => {
 
     it('has a null current label when nothing is climbed yet', async () => {
       const { service } = buildService(maxGradeGoal(), maxGradeSource([]));
-      const view = await service.getView('u1', 'g1', asOf);
+      const view = await service.getView('u1', 'g1');
       expect(view.display).toEqual({ target: '7a', current: null });
     });
 
@@ -207,7 +205,7 @@ describe('GoalsService.getView', () => {
         maxGradeGoal({ targetValue: 9 }),
         maxGradeSource([]),
       );
-      const view = await service.getView('u1', 'g1', asOf);
+      const view = await service.getView('u1', 'g1');
       expect(view.display).toEqual({ target: '9', current: null });
     });
   });
@@ -216,7 +214,7 @@ describe('GoalsService.getView', () => {
 describe('GoalsService.list', () => {
   it('lists only the goals of the requested year', async () => {
     const { service, prisma } = buildService(goalRow(), source());
-    const views = await service.list('u1', 2026, asOf);
+    const views = await service.list('u1', 2026);
     expect(prisma.goal.findMany).toHaveBeenCalledWith({
       where: { userId: 'u1', year: 2026 },
       orderBy: { createdAt: 'asc' },

@@ -106,52 +106,31 @@ describe('GoalsController', () => {
     // 23:30 UTC on 31 Dec 2026 is already 2027 in Warsaw.
     const now = new Date('2026-12-31T23:30:00Z');
     const { controller, goals } = buildController({ now });
-    await controller.list('u1', undefined, undefined);
-    expect(goals.list).toHaveBeenCalledWith('u1', 2027, now);
+    await controller.list('u1', undefined);
+    expect(goals.list).toHaveBeenCalledWith('u1', 2027);
   });
 
   it('GET /goals filters by the year query', async () => {
     const { controller, goals } = buildController();
-    await controller.list('u1', '2025', '2025-12-31T12:00:00Z');
-    expect(goals.list).toHaveBeenCalledWith(
-      'u1',
-      2025,
-      new Date('2025-12-31T12:00:00Z'),
-    );
+    await controller.list('u1', '2025');
+    expect(goals.list).toHaveBeenCalledWith('u1', 2025);
   });
 
   it('GET /goals rejects an invalid year query', async () => {
     const { controller } = buildController();
-    await expect(
-      controller.list('u1', '20x6', undefined),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(controller.list('u1', '20x6')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 
   // endregion
 
   // region GET /goals/:id
 
-  it('GET /goals/:id defaults asOf to now when no query is given', async () => {
+  it('GET /goals/:id forwards the user and goal id to the service', async () => {
     const { controller, goals } = buildController();
-    await controller.getOne('u1', 'g1', undefined);
-    expect(goals.getView).toHaveBeenCalledWith('u1', 'g1', NOW);
-  });
-
-  it('GET /goals/:id parses the asOf query into a Date', async () => {
-    const { controller, goals } = buildController();
-    await controller.getOne('u1', 'g1', '2026-03-15T12:00:00Z');
-    expect(goals.getView).toHaveBeenCalledWith(
-      'u1',
-      'g1',
-      new Date('2026-03-15T12:00:00Z'),
-    );
-  });
-
-  it('GET /goals/:id rejects an invalid asOf query', async () => {
-    const { controller } = buildController();
-    await expect(
-      controller.getOne('u1', 'g1', 'not-a-date'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    await controller.getOne('u1', 'g1');
+    expect(goals.getView).toHaveBeenCalledWith('u1', 'g1');
   });
 
   // endregion

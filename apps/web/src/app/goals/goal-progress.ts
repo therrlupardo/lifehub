@@ -8,7 +8,7 @@ interface GoalProgressLabels {
 }
 
 /** A goal number for display: integers as-is, fractions to one decimal. */
-export function formatGoalNumber(value: number): string {
+function formatGoalNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
