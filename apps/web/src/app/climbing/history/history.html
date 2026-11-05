@@ -137,31 +137,50 @@
           }
         </div>
         }
-        <dl class="lh-history__facts">
-          <div>
-            <dt>Czas</dt>
-            <dd>{{ s.durationMin ? s.durationMin + ' min' : '—' }}</dd>
+        <div class="lh-history__meta">
+          <dl class="lh-history__facts">
+            <div>
+              <dt>Czas</dt>
+              <dd>{{ s.durationMin ? s.durationMin + ' min' : '—' }}</dd>
+            </div>
+            <div>
+              <dt>Kalorie</dt>
+              <dd>{{ s.kcal ? s.kcal + ' kcal' : 'brak pomiaru' }}</dd>
+            </div>
+          </dl>
+          <div class="lh-history__actions">
+            <a
+              pButton
+              class="lh-history__action"
+              [routerLink]="['/climbing/sessions', s.id, 'edit']"
+              [outlined]="true"
+              size="small"
+              aria-label="Edytuj sesję"
+              title="Edytuj"
+              data-testid="edit-session"
+            >
+              <i class="pi pi-pencil" pButtonIcon></i>
+            </a>
+            <button
+              pButton
+              type="button"
+              class="lh-history__action"
+              severity="danger"
+              [outlined]="true"
+              size="small"
+              [loading]="deleting() === s.id"
+              aria-label="Usuń sesję"
+              title="Usuń"
+              (click)="confirmDelete($event, s)"
+              data-testid="delete-session"
+            >
+              <i class="pi pi-trash" pButtonIcon></i>
+            </button>
           </div>
-          <div>
-            <dt>Kalorie</dt>
-            <dd>{{ s.kcal ? s.kcal + ' kcal' : 'brak pomiaru' }}</dd>
-          </div>
-        </dl>
+        </div>
         @if (s.notes) {
         <p class="lh-history__notes">{{ s.notes }}</p>
         }
-        <a
-          pButton
-          class="lh-history__edit"
-          [routerLink]="['/climbing/sessions', s.id, 'edit']"
-          [outlined]="true"
-          size="small"
-          aria-label="Edytuj sesję"
-          title="Edytuj"
-          data-testid="edit-session"
-        >
-          <i class="pi pi-pencil" pButtonIcon></i>
-        </a>
       </div>
       }
     </li>
@@ -179,4 +198,5 @@
     }
   </div>
   }
+  <p-confirmpopup />
 </div>
