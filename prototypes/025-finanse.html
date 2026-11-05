@@ -1,0 +1,834 @@
+<!doctype html>
+<!-- PROTOTYP — do wyrzucenia. Moduł Finanse: kreator miesiąca + dashboard.
+     Pytania (mapa wayfinder/finanse, tickety 011 i 012):
+       1. Jak ma przebiegać comiesięczna sesja (wyciąg → stany kont → wydatki → przychody i zwroty
+          → transakcje ręczne → podsumowanie i notatka), żeby ~60 transakcji ogarnąć w kilkanaście minut?
+          Krok „Wydatki" ma 3 warianty (?kv=A|B|C): lista z akcjami zbiorczymi / po kontrahencie / karta po karcie.
+       2. Jak ma wyglądać dashboard (?dv=A|B|C): kokpit kafelków / opowieść miesiąca / analityczny.
+     Dane: zanonimizowana próbka z października 2026 (bez nazwisk, numerów rachunków i adresów) + syntetyczna
+     historia czerwiec–wrzesień i syntetyczne stany kont. Stan tylko w pamięci. Skóra: aurora (werdykt 021/022). -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>lifehub — prototyp: finanse</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+  .app {
+    --bg: #f6f7fb; --ink: #10131f; --muted: #5a6478; --faint: #8b95a9;
+    --accent: #7b5cff; --accent-soft: rgba(123,92,255,.1); --accent-ring: rgba(123,92,255,.22);
+    --r: 18px; --panel-bg: #ffffff; --panel-border: 1px solid #e7e9f2;
+    --panel-shadow: 0 14px 40px rgba(90,80,180,.12);
+    --field-bg: #f6f7fb; --field-border: 1px solid #e2e4f0;
+    --ok: #12a26a; --ok-soft: rgba(18,162,106,.12); --warn: #d97706; --warn-soft: rgba(217,119,6,.12);
+    --bad: #dc2626; --bad-soft: rgba(220,38,38,.1);
+    --surface: #ffffff; --grid: #eceef5;
+    --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s0: #9aa1b2;
+    --seq0: #eef3fb; --seq1: #c7dbf4; --seq2: #8fb7e8; --seq3: #4f8ddb; --seq4: #1f5fb0;
+    color-scheme: light;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--ink); min-height: 100vh; position: relative;
+  }
+  html[data-theme="dark"] .app {
+    color-scheme: dark;
+    --bg: #08090f; --ink: #eef0f8; --muted: #98a1b8; --faint: #5f6884;
+    --accent: #9d84ff; --accent-soft: rgba(157,132,255,.14); --accent-ring: rgba(157,132,255,.28);
+    --panel-bg: rgba(20,22,34,.85); --panel-border: 1px solid rgba(255,255,255,.09);
+    --panel-shadow: 0 20px 54px rgba(0,0,0,.6);
+    --field-bg: rgba(255,255,255,.045); --field-border: 1px solid rgba(255,255,255,.11);
+    --ok: #34d399; --ok-soft: rgba(52,211,153,.14); --warn: #fbbf24; --warn-soft: rgba(251,191,36,.14);
+    --bad: #f87171; --bad-soft: rgba(248,113,113,.14);
+    --surface: #141622; --grid: rgba(255,255,255,.07);
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9; --s0: #5f6884;
+    --seq0: #172033; --seq1: #1d3a66; --seq2: #23589a; --seq3: #3a7fd0; --seq4: #7fb2f0;
+  }
+  .bg { position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(40% 40% at 15% 0%, rgba(123,92,255,.16), transparent 60%),
+      radial-gradient(38% 38% at 100% 12%, rgba(56,189,248,.14), transparent 60%),
+      radial-gradient(45% 45% at 85% 100%, rgba(236,72,153,.1), transparent 60%); }
+  html[data-theme="dark"] .bg {
+    background:
+      radial-gradient(42% 42% at 12% -2%, rgba(123,92,255,.28), transparent 60%),
+      radial-gradient(40% 40% at 100% 8%, rgba(30,120,200,.22), transparent 60%),
+      radial-gradient(46% 46% at 88% 102%, rgba(200,50,120,.18), transparent 60%), #08090f; }
+  .stage { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: 18px 16px 150px; }
+  header.top { display: flex; align-items: center; gap: 11px; margin-bottom: 14px; flex-wrap: wrap; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-weight: 800; font-size: 13px; flex: none; }
+  header.top .t { flex: 1; min-width: 140px; }
+  header.top b { display: block; font-size: 16px; }
+  header.top small { color: var(--muted); font-size: 12.5px; }
+  .seg { display: inline-flex; background: var(--field-bg); border: var(--field-border); border-radius: 12px; padding: 3px; gap: 2px; }
+  .seg button { border: 0; background: transparent; color: var(--muted); padding: 7px 12px; border-radius: 9px; font: inherit; font-size: 13px; cursor: pointer; }
+  .seg button.on { background: var(--panel-bg); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,.08); font-weight: 600; }
+  .card { background: var(--panel-bg); border: var(--panel-border); box-shadow: var(--panel-shadow);
+    border-radius: var(--r); padding: 16px; margin-bottom: 12px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .card h3 { font-size: 13px; margin: 14px 0 8px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); } .small { font-size: 12.5px; }
+  .btn { border: 0; background: var(--accent); color: #fff; padding: 9px 14px; border-radius: 11px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .btn.ghost { background: var(--field-bg); color: var(--ink); border: var(--field-border); font-weight: 500; }
+  .btn.sm { padding: 5px 9px; font-size: 12.5px; border-radius: 9px; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  input, select, textarea { font: inherit; font-size: 13.5px; color: var(--ink); background: var(--field-bg);
+    border: var(--field-border); border-radius: 10px; padding: 7px 9px; }
+  textarea { width: 100%; min-height: 70px; }
+  input.amt { width: 120px; text-align: right; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; padding: 2px 8px; border-radius: 999px;
+    background: var(--field-bg); border: var(--field-border); color: var(--muted); white-space: nowrap; }
+  .chip.rule { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+  .chip.bank { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .chip.todo { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .chip.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+  .dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; flex: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; color: inherit; }
+  th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 6px; border-bottom: var(--panel-border); }
+  td { padding: 6px 6px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+  td.r, th.r { text-align: right; }
+  .neg { color: var(--ink); } .pos { color: var(--ok); } .loss { color: var(--bad); }
+  option, optgroup { background: var(--surface); color: var(--ink); }
+  tr.sub td { background: var(--field-bg); font-size: 12.5px; }
+  .toggle { border: 0; background: transparent; color: var(--muted); cursor: pointer; font: inherit; padding: 0 4px; }
+  a { color: var(--accent); }
+  .steps { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+  .steps button { flex: none; border: var(--field-border); background: var(--field-bg); color: var(--muted); border-radius: 999px;
+    padding: 6px 11px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .steps button.on { background: var(--accent); color: #fff; border-color: transparent; }
+  .steps button.done { color: var(--ok); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+  .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .kpi { padding: 14px 16px; }
+  .kpi .l { font-size: 12px; color: var(--muted); }
+  .kpi .v { font-size: 26px; font-weight: 700; letter-spacing: -.02em; margin: 4px 0 2px; }
+  .kpi .s { font-size: 12px; color: var(--faint); }
+  .bar { height: 8px; border-radius: 999px; background: var(--field-bg); overflow: hidden; border: var(--field-border); }
+  .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+  .drop { border: 2px dashed var(--accent-ring); border-radius: 14px; padding: 26px; text-align: center; }
+  .eq { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; font-size: 14px; max-width: 460px; }
+  .eq .tot { border-top: var(--panel-border); padding-top: 6px; font-weight: 700; }
+  .triage { text-align: center; padding: 26px 16px; }
+  .triage .big { font-size: 30px; font-weight: 700; margin: 6px 0; }
+  .catgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 14px; text-align: left; }
+  .catgrid button { border: var(--field-border); background: var(--field-bg); color: var(--ink); border-radius: 11px; padding: 9px 10px; font: inherit; font-size: 13px; cursor: pointer; display: flex; gap: 7px; align-items: center; }
+  .catgrid button kbd { margin-left: auto; font-size: 11px; color: var(--faint); }
+  .catgrid button.sugg { outline: 2px solid var(--accent); }
+  .story { font-size: 20px; line-height: 1.45; max-width: 720px; }
+  .story b { color: var(--accent); }
+  details.state { margin-top: 18px; } details.state pre { font-size: 11px; max-height: 300px; overflow: auto; background: var(--field-bg); padding: 10px; border-radius: 10px; }
+  svg text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  svg .gridline { stroke: var(--grid); stroke-width: 1; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  #tip { position: fixed; pointer-events: none; z-index: 50; background: var(--panel-bg); border: var(--panel-border); box-shadow: var(--panel-shadow);
+    border-radius: 10px; padding: 7px 10px; font-size: 12.5px; display: none; color: var(--ink); max-width: 260px; }
+  .switcher { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 4px;
+    background: #10131f; color: #fff; border-radius: 999px; padding: 5px; box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: 13px; }
+  .switcher button { border: 0; background: rgba(255,255,255,.1); color: #fff; width: 32px; height: 32px; border-radius: 999px; cursor: pointer; font-size: 15px; }
+  .switcher span { padding: 0 10px; white-space: nowrap; }
+  .heat td.c { text-align: right; font-size: 12px; border-radius: 6px; }
+  .note { font-size: 12.5px; background: var(--warn-soft); color: var(--ink); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
+  .note b { color: var(--warn); }
+</style>
+
+<div class="app">
+  <div class="bg"></div>
+  <div class="stage" id="root"></div>
+  <div id="tip"></div>
+  <div class="switcher" id="switcher"></div>
+</div>
+
+<script>
+// region dane — zanonimizowana próbka października 2026 (mBank, „Lista operacji")
+// typ: K karta w kraju, I karta internet, B BLIK e-commerce, P BLIK P2P, T przelew, D polecenie zapłaty, O opłata
+const SAMPLE = [
+  ['2026-10-31','Auchan','K','Żywność i chemia domowa',-5.98],
+  ['2026-10-29','Baltrade (sklep budowlany)','I','Remont i ogród',-93.00],
+  ['2026-10-28','Glovo','I','Jedzenie poza domem',-78.82],
+  ['2026-10-28','Lidl','K','Żywność i chemia domowa',-185.67],
+  ['2026-10-27','Google YouTube','I','Streaming',-29.99],
+  ['2026-10-27','Glovo','I','Jedzenie poza domem',-66.24],
+  ['2026-10-25','Glovo','I','Jedzenie poza domem',-66.24],
+  ['2026-10-24','Przelew do: odbiorca nieznany','T','Bez kategorii',-40.47],
+  ['2026-10-23','Glovo','I','Jedzenie poza domem',-79.27],
+  ['2026-10-22','Prime Video','I','Rozrywka - inne',-9.99],
+  ['2026-10-22','Deichmann','K','Odzież i obuwie',-209.98],
+  ['2026-10-22','Carrefour','K','Żywność i chemia domowa',-92.57],
+  ['2026-10-22','Parking — galeria','K','Parking i opłaty',-3.00],
+  ['2026-10-22','Osoba A — „Wielki Gatsby"','P','Wpływy - inne',9.99],
+  ['2026-10-21','Glovo','I','Jedzenie poza domem',-65.79],
+  ['2026-10-21','Przelew własny z: konto oszczędnościowe','T','Lokaty i konto oszcz.',2500.00],
+  ['2026-10-20','Lidl','K','Żywność i chemia domowa',-182.23],
+  ['2026-10-20','Plus (telefon)','B','TV, internet, telefon',-61.98],
+  ['2026-10-18','Amazon','I','Sport i hobby',-99.06],
+  ['2026-10-18','Żabka','K','Żywność i chemia domowa',-22.39],
+  ['2026-10-18','Rower miejski','B','Podróże i wyjazdy',-10.00],
+  ['2026-10-17','Glovo','I','Jedzenie poza domem',-71.89],
+  ['2026-10-16','8a.pl (sprzęt wspinaczkowy)','I','Sport i hobby',-656.99],
+  ['2026-10-16','Amazon','I','Sport i hobby',-9.99],
+  ['2026-10-16','Parking — Norwida','K','Parking i opłaty',-10.00],
+  ['2026-10-16','Biedronka','K','Żywność i chemia domowa',-13.67],
+  ['2026-10-16','Murall (ścianka)','K','Sport i hobby',-49.00],
+  ['2026-10-15','Glovo','I','Jedzenie poza domem',-51.90],
+  ['2026-10-14','Disney Plus','I','Streaming',-59.99],
+  ['2026-10-14','HBO Max','I','Streaming',-19.99],
+  ['2026-10-14','Lidl','K','Żywność i chemia domowa',-278.21],
+  ['2026-10-13','Empik','I','Multimedia, książki i prasa',-244.96],
+  ['2026-10-13','Amazon','I','Sport i hobby',-126.67],
+  ['2026-10-12','Znajomy 1 — „zaliczka domek"','P','Bez kategorii',-200.00],
+  ['2026-10-12','Znajomy 2 — „burger LAN party"','P','Bez kategorii',-62.90],
+  ['2026-10-12','Znajomy 3 — „zakupy LAN party"','P','Bez kategorii',-13.00],
+  ['2026-10-12','Fundacja WWF','D','Płatności - inne',-30.00],
+  ['2026-10-11','Canal+','I','Streaming',-89.00],
+  ['2026-10-11','Żabka','K','Żywność i chemia domowa',-23.47],
+  ['2026-10-11','Spółdzielnia — czynsz','T','Czynsz i wynajem',-1053.53],
+  ['2026-10-11','Netia (internet)','B','TV, internet, telefon',-76.49],
+  ['2026-10-09','Glovo','I','Jedzenie poza domem',-79.92],
+  ['2026-10-08','Auchan','K','Żywność i chemia domowa',-110.80],
+  ['2026-10-08','Osoba A — „platformy streamingowe"','T','Wpływy - inne',65.00],
+  ['2026-10-07','Netflix','I','Streaming',-75.00],
+  ['2026-10-07','Przelew własny z: zamknięty rachunek w innym banku','T','Wpływy - inne',858.01],
+  ['2026-10-05','Lidl','K','Żywność i chemia domowa',-233.40],
+  ['2026-10-04','Wolt','I','Wyjścia i wydarzenia',-56.97],
+  ['2026-10-04','Stacja paliw','K','Paliwo',-330.96],
+  ['2026-10-03','Glovo','I','Jedzenie poza domem',-63.27],
+  ['2026-10-03','Smoki i Lochy (planszówki)','K','Wyjścia i wydarzenia',-18.00],
+  ['2026-10-03','Smoki i Lochy (planszówki)','K','Wyjścia i wydarzenia',-22.00],
+  ['2026-10-03','Smoki i Lochy (planszówki)','K','Wyjścia i wydarzenia',-22.00],
+  ['2026-10-03','Smoki i Lochy (planszówki)','K','Wyjścia i wydarzenia',-22.00],
+  ['2026-10-03','Znajomy 4 — „pizza"','P','Bez kategorii',-42.00],
+  ['2026-10-03','Znajomy 5 — (bez opisu)','P','Zwrot pieniędzy',-15.00],
+  ['2026-10-03','Osoba A — „escape room"','P','Bez kategorii',-50.00],
+  ['2026-10-02','Delta Climb (karnet)','I','Sport i hobby',-600.00],
+  ['2026-10-02','Biedronka','K','Żywność i chemia domowa',-18.48],
+  ['2026-10-01','Opłata za polecenie zapłaty','O','Opłaty i odsetki',-2.00],
+];
+const PREAMBLE = { period: '01.10.2026–31.10.2026', income: 3433.00, expense: -6306.12 };
+const TYPE_NAME = { K: 'karta', I: 'karta online', B: 'BLIK', P: 'BLIK P2P', T: 'przelew', D: 'polecenie zapłaty', O: 'opłata' };
+
+const GROUPS = [
+  { id: 'food', name: 'Jedzenie', slot: 1, cats: [['food.shop', 'sklep'], ['food.order', 'zamówienie']] },
+  { id: 'home', name: 'Dom', slot: 2, cats: [['home.rent', 'czynsz i media'], ['home.net', 'internet i telefon'], ['home.equip', 'wyposażenie i remont']] },
+  { id: 'out', name: 'Wyjścia', slot: 3, cats: [['out.outside', 'na zewnątrz'], ['out.social', 'towarzyskie']] },
+  { id: 'sport', name: 'Sport', slot: 4, cats: [['sport.sport', 'sport']] },
+  { id: 'subs', name: 'Subskrypcje', slot: 5, cats: [['subs.stream', 'streaming'], ['subs.soft', 'oprogramowanie']] },
+  { id: 'transport', name: 'Transport', slot: 6, cats: [['tr.fuel', 'paliwo'], ['tr.park', 'parking i komunikacja']] },
+  { id: 'fun', name: 'Rozrywka', slot: 7, cats: [['fun.gaming', 'gaming'], ['fun.media', 'książki i multimedia']] },
+  { id: 'travel', name: 'Wyjazdy', slot: 0, cats: [['travel.trip', 'wyjazdy i urlopy']] },
+  { id: 'personal', name: 'Osobiste', slot: 0, cats: [['pers.clothes', 'odzież i obuwie'], ['pers.health', 'zdrowie'], ['pers.gifts', 'prezenty i darowizny']] },
+  { id: 'fees', name: 'Opłaty', slot: 0, cats: [['fees.bank', 'bankowe']] },
+];
+const INCOME_CATS = [['inc.work', 'praca'], ['inc.firm', 'praca (firma)'], ['inc.other', 'inne']];
+const CAT = {};
+GROUPS.forEach(g => g.cats.forEach(([id, name]) => CAT[id] = { id, name, group: g }));
+INCOME_CATS.forEach(([id, name]) => CAT[id] = { id, name, group: { id: 'income', name: 'Przychody', slot: 0 } });
+// kategorie do wyboru: bez zarchiwizowanych, chyba że transakcja już ją ma
+const selectableCats = (g, current) => g.cats.filter(([id]) => !state.archivedCats.has(id) || id === current);
+const catLabel = id => id ? `${CAT[id].group.name} · ${CAT[id].name}` : '—';
+const groupColor = g => `var(--s${g.slot})`;
+
+const MBANK_MAP = {
+  'Żywność i chemia domowa': 'food.shop', 'Jedzenie poza domem': 'food.order', 'Streaming': 'subs.stream',
+  'Rozrywka - inne': 'fun.media', 'Remont i ogród': 'home.equip', 'Odzież i obuwie': 'pers.clothes',
+  'Parking i opłaty': 'tr.park', 'TV, internet, telefon': 'home.net', 'Sport i hobby': 'sport.sport',
+  'Podróże i wyjazdy': 'tr.park', 'Multimedia, książki i prasa': 'fun.media', 'Czynsz i wynajem': 'home.rent',
+  'Wyjścia i wydarzenia': 'out.outside', 'Paliwo': 'tr.fuel', 'Opłaty i odsetki': 'fees.bank',
+};
+// reguły „nauczone" we wrześniu (udajemy poprzednią sesję)
+const INITIAL_RULES = { 'Glovo': 'food.order', 'Lidl': 'food.shop', 'Biedronka': 'food.shop', 'Smoki i Lochy (planszówki)': 'out.social',
+  'Delta Climb (karnet)': 'sport.sport', 'Murall (ścianka)': 'sport.sport', 'Netflix': 'subs.stream', 'Spółdzielnia — czynsz': 'home.rent' };
+
+const REFUND_RULES = { 'Osoba A — „platformy streamingowe"': 'subs.stream' };
+// rodzaj konta → klasa; IKE/IKZE/OIPE potrzebne dla limitów
+const ACCOUNT_KINDS = { 'płynne': 'płynne', 'inwestycyjne': 'inwestycyjne', 'IKE': 'emerytalne', 'IKZE': 'emerytalne', 'OIPE': 'emerytalne', 'firmowe': '?' };
+
+const ACCOUNTS = [
+  { id: 'ekonto', name: 'eKonto (mBank)', cls: 'płynne', prev: 4210.55, fromStatement: true },
+  { id: 'savings', name: 'Konto oszczędnościowe', cls: 'płynne', prev: 30000.00, now: 27500.00 },
+  { id: 'closed', name: 'Rachunek w innym banku (zamykany)', cls: 'płynne', prev: 858.01, now: 0 },
+  { id: 'revolut', name: 'Revolut', cls: 'płynne', prev: 412.00, now: 412.00 },
+  { id: 'broker', name: 'Rachunek maklerski + obligacje', cls: 'inwestycyjne', prev: 18400.00, now: 18950.00 },
+  { id: 'ike', name: 'IKE', kind: 'IKE', cls: 'emerytalne', prev: 41200.00, now: 41980.00 },
+  { id: 'ikze', name: 'IKZE', kind: 'IKZE', cls: 'emerytalne', prev: 15300.00, now: 15520.00 },
+  { id: 'oipe', name: 'OIPE', kind: 'OIPE', cls: 'emerytalne', prev: 6100.00, now: 6180.00 },
+  { id: 'firm', name: 'Konto firmowe (JDG)', kind: 'firmowe', cls: '?', prev: 9870.00, now: 12400.00, open: true },
+];
+
+// syntetyczna historia (czerwiec–wrzesień)
+const HISTORY = [
+  { m: '2026-06', income: 12500, groups: { food: 2100, home: 1290, out: 380, sport: 900, subs: 290, transport: 420, fun: 150, travel: 0, personal: 120, fees: 2 }, worth: { 'płynne': 24800, 'inwestycyjne': 16500, 'emerytalne': 57400 }, note: '' },
+  { m: '2026-07', income: 12500, groups: { food: 1950, home: 1290, out: 520, sport: 650, subs: 290, transport: 610, fun: 80, travel: 2400, personal: 0, fees: 2 }, worth: { 'płynne': 21900, 'inwestycyjne': 17100, 'emerytalne': 59100 }, note: 'Urlop w górach.' },
+  { m: '2026-08', income: 12500, groups: { food: 2250, home: 1300, out: 300, sport: 700, subs: 290, transport: 380, fun: 420, travel: 850, personal: 340, fees: 2 }, worth: { 'płynne': 24300, 'inwestycyjne': 17800, 'emerytalne': 60900 }, note: '' },
+  { m: '2026-09', income: 25000, groups: { food: 2050, home: 1310, out: 450, sport: 1250, subs: 290, transport: 400, fun: 120, travel: 0, personal: 90, fees: 2 }, worth: { 'płynne': 35480.56, 'inwestycyjne': 18400, 'emerytalne': 62600 }, note: 'Wypłata za październik przyszła już we wrześniu.' },
+];
+const RECURRING = [
+  { name: 'Czynsz', cycle: 'co miesiąc', amt: 1053.53, prevAmt: 1012.40, fixed: true, cat: 'home.rent' },
+  { name: 'Netia (internet)', cycle: 'co miesiąc', amt: 76.49, fixed: true, cat: 'home.net' },
+  { name: 'Plus (telefon)', cycle: 'co miesiąc', amt: 61.98, fixed: true, cat: 'home.net' },
+  { name: 'Opłata bankowa', cycle: 'co miesiąc', amt: 2.00, fixed: true, cat: 'fees.bank' },
+  { name: 'Delta Climb (karnet)', cycle: 'co miesiąc', amt: 600.00, cat: 'sport.sport' },
+  { name: 'Canal+', cycle: 'co miesiąc', amt: 89.00, cat: 'subs.stream' },
+  { name: 'Netflix', cycle: 'co miesiąc', amt: 75.00, cat: 'subs.stream', refund: 32.50 },
+  { name: 'Disney Plus', cycle: 'co miesiąc', amt: 59.99, cat: 'subs.stream', refund: 32.50 },
+  { name: 'Google YouTube', cycle: 'co miesiąc', amt: 29.99, cat: 'subs.stream' },
+  { name: 'HBO Max', cycle: 'co miesiąc', amt: 19.99, cat: 'subs.stream' },
+  { name: 'Prime Video', cycle: 'co miesiąc', amt: 9.99, cat: 'subs.stream', refund: 9.99 },
+  { name: 'Fundacja WWF', cycle: 'co miesiąc', amt: 30.00, cat: 'pers.gifts' },
+  { name: 'JetBrains', cycle: 'co rok (styczeń)', amt: 1049.00, cat: 'subs.soft', yearly: true },
+];
+const LIMITS = [
+  { name: 'IKE', limit: 28260, paid: 18000 },
+  { name: 'IKZE (JDG)', limit: 16956, paid: 9000 },
+  { name: 'OIPE', limit: 28260, paid: 3000 },
+];
+// endregion
+
+// region stan
+const state = {
+  screen: param('s') || 'kreator',
+  kv: param('kv') || 'B',
+  dv: param('dv') || 'A',
+  step: 0,
+  loaded: false,
+  tx: [],
+  rules: { ...INITIAL_RULES },
+  accounts: ACCOUNTS.map(a => ({ ...a })),
+  accountDraft: { name: '', kind: 'płynne', fromStatement: false },
+  expanded: new Set(),
+  archivedCats: new Set(),
+  categoryDrafts: {},
+  groupDraft: '',
+  balances: Object.fromEntries(ACCOUNTS.map(a => [a.id, a.now ?? null])),
+  selected: new Set(),
+  triageIdx: 0,
+  manualDraft: { date: '2026-10-15', who: '', amt: '', cat: 'subs.soft', source: 'firma' },
+  note: '',
+  closed: false,
+};
+function param(k) { return new URLSearchParams(location.search).get(k); }
+function setParam(k, v) { const u = new URL(location); u.searchParams.set(k, v); history.replaceState(null, '', u); }
+
+function loadSample() {
+  state.tx = SAMPLE.map(([date, who, type, mcat, amt], i) => {
+    const own = who.startsWith('Przelew własny');
+    const fromPerson = amt > 0 && !own;
+    return { id: 't' + i, date, who, type, mcat, amt, src: 'import',
+      kind: amt < 0 ? 'expense' : own ? 'own' : fromPerson ? 'refund' : 'income',
+      cat: null, confirmed: false };
+  });
+  state.tx.forEach(t => { if (t.kind === 'expense') { const s = suggest(t); t.cat = s.cat; t.sugg = s.src; } });
+  // zwrot pomniejsza kategorię (nie konkretny wydatek); reguła po nadawcy jak dla wydatków
+  state.tx.filter(t => t.kind === 'refund').forEach(r => { r.cat = REFUND_RULES[r.who] || null; });
+  state.tx.push({ id: 'm0', date: '2026-10-09', who: 'Sklep komputerowy — monitor', type: 'R', mcat: '', amt: -899.00, src: 'manual', source: 'firma', kind: 'expense', cat: 'fun.gaming', confirmed: true });
+  state.loaded = true;
+}
+function suggest(t) {
+  if (state.rules[t.who]) return { cat: state.rules[t.who], src: 'rule' };
+  if (MBANK_MAP[t.mcat]) return { cat: MBANK_MAP[t.mcat], src: 'bank' };
+  return { cat: null, src: 'none' };
+}
+function rememberRule(who, cat) {
+  state.rules[who] = cat;
+  state.tx.filter(t => t.kind === 'expense' && t.who === who && !t.confirmed).forEach(t => { t.cat = cat; t.sugg = 'rule'; });
+}
+// endregion
+
+// region obliczenia
+const expenses = () => state.tx.filter(t => t.kind === 'expense');
+const refunds = () => state.tx.filter(t => t.kind === 'refund');
+function refundByCat() {
+  // zwrot bez kategorii pomniejsza tylko sumę wydatków
+  const out = {};
+  refunds().forEach(r => { const c = r.cat || 'unassigned'; out[c] = (out[c] || 0) + r.amt; });
+  return out;
+}
+function monthTotals() {
+  const byGroup = {}; const byCat = {};
+  expenses().forEach(e => { const c = e.cat || 'none'; byCat[c] = (byCat[c] || 0) - e.amt; });
+  const rf = refundByCat();
+  Object.entries(rf).forEach(([c, v]) => { byCat[c] = (byCat[c] || 0) - v; });
+  Object.entries(byCat).forEach(([c, v]) => { const g = c === 'unassigned' ? 'unassigned' : CAT[c] ? CAT[c].group.id : 'none'; byGroup[g] = (byGroup[g] || 0) + v; });
+  const gross = expenses().reduce((s, e) => s - e.amt, 0);
+  const refundSum = refunds().reduce((s, r) => s + r.amt, 0);
+  const firmManual = expenses().filter(e => e.source === 'firma').reduce((s, e) => s - e.amt, 0);
+  const income = state.tx.filter(t => t.kind === 'income').reduce((s, t) => s + t.amt, 0) + firmManual;
+  return { byGroup, byCat, gross, refundSum, net: gross - refundSum, income, firmManual };
+}
+function ekontoNow() {
+  const a = state.accounts.find(a => a.id === 'ekonto');
+  return +(a.prev + state.tx.filter(t => t.src === 'import').reduce((s, t) => s + t.amt, 0)).toFixed(2);
+}
+function balanceNow(a) { return a.id === 'ekonto' ? ekontoNow() : (state.balances[a.id] ?? 0); }
+// nowe konto nie ma stanu z poprzedniego miesiąca — jego pierwszy stan to stan otwarcia, nie przychód
+const balancePrev = a => a.prev ?? balanceNow(a);
+function worthByClass(which) {
+  const out = { 'płynne': 0, 'inwestycyjne': 0, 'emerytalne': 0 };
+  state.accounts.filter(a => a.cls !== '?').forEach(a => out[a.cls] += which === 'prev' ? balancePrev(a) : balanceNow(a));
+  return out;
+}
+function reconciliation() {
+  const t = monthTotals();
+  const prev = worthByClass('prev'), now = worthByClass('now');
+  const delta = Object.keys(now).reduce((s, k) => s + now[k] - prev[k], 0);
+  const invResult = state.accounts.filter(a => a.cls === 'inwestycyjne' || a.cls === 'emerytalne')
+    .reduce((s, a) => s + balanceNow(a) - balancePrev(a), 0); // wpłat w październiku brak
+  const expected = t.income - t.net + invResult;
+  return { ...t, delta, invResult, expected, unexplained: Math.round((delta - expected) * 100) / 100 || 0 };
+}
+function months() {
+  const oct = monthTotals(); const w = worthByClass('now');
+  const cur = { m: '2026-10', income: oct.income, groups: {}, worth: w, note: state.note };
+  GROUPS.forEach(g => cur.groups[g.id] = Math.max(0, oct.byGroup[g.id] || 0));
+  if (oct.byGroup.none) cur.groups.uncat = oct.byGroup.none;
+  if (oct.byGroup.unassigned) cur.groups.unassignedRefunds = oct.byGroup.unassigned;
+  return [...HISTORY, cur];
+}
+const sumGroups = m => Object.values(m.groups).reduce((s, v) => s + v, 0);
+const fixedMonthly = () => RECURRING.filter(r => r.fixed).reduce((s, r) => s + r.amt, 0);
+// endregion
+
+// region formatowanie
+const formatPln = (v, d = 0) => (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d }) + ' zł';
+const formatPln2 = v => formatPln(v, 2);
+const MONTH_NAMES = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+const MONTH_SHORT = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+const monthName = m => MONTH_NAMES[+m.slice(5) - 1];
+const monthShort = m => MONTH_SHORT[+m.slice(5) - 1];
+const pct = v => (v * 100).toLocaleString('pl-PL', { maximumFractionDigits: 0 }) + '%';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// endregion
+
+// region wykresy (SVG)
+function stackedBars(ms, height = 220) {
+  const keys = GROUPS.map(g => g.id);
+  const max = Math.max(...ms.map(sumGroups)) * 1.08;
+  const W = 600, H = height, pad = { l: 46, b: 22, t: 8 }, bw = (W - pad.l) / ms.length;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Wydatki per miesiąc i grupa">`;
+  for (let i = 0; i <= 4; i++) { const v = max * i / 4, y = H - pad.b - (H - pad.b - pad.t) * i / 4;
+    s += `<line class="gridline" x1="${pad.l}" x2="${W}" y1="${y}" y2="${y}"/><text x="${pad.l - 6}" y="${y + 4}" text-anchor="end">${Math.round(v / 1000)}k</text>`; }
+  ms.forEach((m, i) => {
+    let y = H - pad.b; const x = pad.l + i * bw + bw * 0.22, w = bw * 0.56;
+    [...keys, 'uncat'].forEach(k => { const v = m.groups[k] || 0; if (!v) return;
+      const h = (H - pad.b - pad.t) * v / max; y -= h;
+      const g = GROUPS.find(g => g.id === k);
+      const fill = g ? groupColor(g) : 'var(--faint)';
+      s += `<rect x="${x}" y="${y + 1}" width="${w}" height="${Math.max(0, h - 2)}" rx="3" fill="${fill}" data-tip="${monthName(m.m)} · ${g ? g.name : 'bez kategorii'}: ${formatPln(v)}"/>`; });
+    s += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${monthShort(m.m)}</text>`;
+  });
+  return s + '</svg>' + groupLegend();
+}
+function groupLegend() {
+  const shown = GROUPS.filter(g => g.slot);
+  return `<div class="legend">${shown.map(g => `<span><i class="dot" style="background:${groupColor(g)}"></i>${g.name}</span>`).join('')}<span><i class="dot" style="background:var(--s0)"></i>Wyjazdy, Osobiste, Opłaty</span></div>`;
+}
+function lineChart(ms) {
+  const classes = [['płynne', 'var(--s1)'], ['inwestycyjne', 'var(--s2)'], ['emerytalne', 'var(--s3)']];
+  const W = 600, H = 220, pad = { l: 46, b: 22, t: 10, r: 90 };
+  const max = Math.max(...ms.flatMap(m => classes.map(([c]) => m.worth[c]))) * 1.1;
+  const x = i => pad.l + (W - pad.l - pad.r) * i / (ms.length - 1);
+  const y = v => H - pad.b - (H - pad.b - pad.t) * v / max;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Majątek per klasa kont">`;
+  for (let i = 0; i <= 4; i++) { const v = max * i / 4; s += `<line class="gridline" x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v / 1000)}k</text>`; }
+  classes.forEach(([c, col]) => {
+    s += `<polyline fill="none" stroke="${col}" stroke-width="2" points="${ms.map((m, i) => `${x(i)},${y(m.worth[c])}`).join(' ')}"/>`;
+    ms.forEach((m, i) => s += `<circle cx="${x(i)}" cy="${y(m.worth[c])}" r="4" fill="${col}" stroke="var(--surface)" stroke-width="2" data-tip="${monthName(m.m)} · ${c}: ${formatPln(m.worth[c])}"/>`);
+    const last = ms[ms.length - 1]; s += `<text x="${x(ms.length - 1) + 8}" y="${y(last.worth[c]) + 4}">${c}</text>`;
+  });
+  ms.forEach((m, i) => s += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${monthShort(m.m)}</text>`);
+  return s + '</svg>';
+}
+function hbars(entries) {
+  const max = Math.max(...entries.map(e => e.v));
+  return entries.map(e => `<div class="row" style="margin:6px 0" data-tip="${esc(e.label)}: ${formatPln(e.v)}">
+      <span class="small" style="width:120px">${esc(e.label)}</span>
+      <div class="grow"><div style="height:14px;width:${Math.max(2, 100 * e.v / max)}%;background:${e.color};border-radius:0 4px 4px 0"></div></div>
+      <span class="small num" style="width:80px;text-align:right">${formatPln(e.v)}</span></div>`).join('');
+}
+function waterfall(m) {
+  const items = GROUPS.map(g => ({ g, v: m.groups[g.id] || 0 })).filter(i => i.v > 0).sort((a, b) => b.v - a.v);
+  if (m.groups.uncat) items.push({ g: null, v: m.groups.uncat });
+  const W = 640, H = 240, pad = { l: 50, b: 40, t: 10 };
+  const lo = Math.min(0, m.income - sumGroups(m)), hi = Math.max(m.income, 1);
+  const y = v => pad.t + (H - pad.b - pad.t) * (hi - v) / (hi - lo);
+  const n = items.length + 2, bw = (W - pad.l) / n;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Od przychodu do nadwyżki">`;
+  s += `<line class="gridline" x1="${pad.l}" x2="${W}" y1="${y(0)}" y2="${y(0)}"/>`;
+  const bar = (i, a, b, fill, label, tip) => { const x = pad.l + i * bw + bw * .15, w = bw * .7;
+    s += `<rect x="${x}" y="${Math.min(y(a), y(b))}" width="${w}" height="${Math.max(1, Math.abs(y(a) - y(b)))}" rx="3" fill="${fill}" data-tip="${tip}"/>`;
+    s += `<text x="${x + w / 2}" y="${H - 24}" text-anchor="middle" style="font-size:9.5px">${label}</text>`; };
+  bar(0, 0, m.income, 'var(--ok)', 'przychód', `Przychód: ${formatPln(m.income)}`);
+  let run = m.income;
+  items.forEach((it, i) => { bar(i + 1, run, run - it.v, it.g ? groupColor(it.g) : 'var(--faint)', it.g ? it.g.name : 'bez kat.', `${it.g ? it.g.name : 'bez kategorii'}: −${formatPln(it.v)}`); run -= it.v; });
+  bar(n - 1, 0, run, run >= 0 ? 'var(--accent)' : 'var(--bad)', 'nadwyżka', `Nadwyżka: ${formatPln(run)}`);
+  return s + '</svg>';
+}
+// endregion
+
+// region kreator
+const STEPS = ['Wyciąg', 'Stany kont', 'Wydatki', 'Przychody i zwroty', 'Ręczne', 'Podsumowanie'];
+function renderWizard() {
+  let h = `<div class="steps">${STEPS.map((s, i) => `<button class="${i === state.step ? 'on' : i < state.step ? 'done' : ''}" onclick="go(${i})">${i + 1}. ${s}</button>`).join('')}</div>`;
+  if (!state.loaded && state.step > 0) h += `<div class="card">Najpierw wgraj wyciąg (krok 1).</div>`;
+  else h += [stepStatement, stepBalances, stepExpenses, stepIncome, stepManual, stepReconcile][state.step]();
+  return h;
+}
+function stepStatement() {
+  if (!state.loaded) return `<div class="card"><h2>Październik 2026 — wgraj wyciąg</h2>
+    <div class="drop"><p class="muted">Przeciągnij tu „Zestawienie operacji" (CSV) z mBanku<br><span class="small faint">Finanse → Historia → Zestawienie operacji → CSV, okres: cały miesiąc</span></p>
+    <button class="btn" onclick="loadSample();render()">Użyj próbki (październik)</button></div></div>`;
+  const imp = state.tx.filter(t => t.src === 'import');
+  const inc = imp.filter(t => t.amt > 0).reduce((s, t) => s + t.amt, 0), exp = imp.filter(t => t.amt < 0).reduce((s, t) => s + t.amt, 0);
+  const ok = Math.abs(inc - PREAMBLE.income) < .005 && Math.abs(exp - PREAMBLE.expense) < .005;
+  const counts = { expense: 0, refund: 0, own: 0, income: 0 }; imp.forEach(t => counts[t.kind]++);
+  const auto = imp.filter(t => t.kind === 'expense' && t.sugg === 'rule').length;
+  return `<div class="card"><h2>Wyciąg wczytany <span class="chip ${ok ? 'rule' : 'bad'}">${ok ? '✓ sumy zgodne z nagłówkiem' : '✗ sumy się nie zgadzają'}</span></h2>
+    <div class="grid4">
+      <div><div class="small muted">Okres</div><b>${PREAMBLE.period}</b></div>
+      <div><div class="small muted">Operacje</div><b>${imp.length}</b></div>
+      <div><div class="small muted">Wpływy / wydatki</div><b class="num">${formatPln2(inc)} / ${formatPln2(exp)}</b></div>
+      <div><div class="small muted">Duplikaty</div><b>0</b> <span class="small faint">(klucz: data księgowania, kwota, saldo)</span></div>
+    </div>
+    <h3>Rozpoznane rodzaje</h3>
+    <div class="row"><span class="chip">${counts.expense} wydatków</span><span class="chip">${counts.refund} kandydatów na zwrot</span><span class="chip">${counts.own} przelewy własne</span><span class="chip">${counts.income} przychodów</span><span class="chip rule">${auto} skategoryzowanych regułą</span></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" onclick="go(1)">Dalej: stany kont →</button></div></div>`;
+}
+function stepBalances() {
+  const rows = state.accounts.map(a => {
+    const now = balanceNow(a), prev = balancePrev(a);
+    const input = a.id === 'ekonto' ? `<span class="num">${formatPln2(now)}</span> <span class="chip rule">z wyciągu</span>`
+      : `<input class="amt num" type="number" step="0.01" value="${state.balances[a.id] ?? ''}" onchange="state.balances['${a.id}']=+this.value;render()">`;
+    const badges = (a.open ? ' <span class="chip todo">klasa do decyzji (ticket 005)</span>' : '')
+      + (a.prev === null ? ' <span class="chip bank">nowe — stan otwarcia</span>' : '')
+      + (a.archived ? ' <span class="chip">zamknięte — od listopada ukryte</span>' : '');
+    return `<tr style="${a.archived ? 'opacity:.55' : ''}"><td>${esc(a.name)}${badges}</td>
+      <td><span class="chip">${a.kind || a.cls}</span></td><td class="r num faint">${a.prev === null ? '—' : formatPln2(a.prev)}</td><td class="r">${input}</td>
+      <td class="r num ${now - prev >= 0 ? 'pos' : 'loss'}">${formatPln2(now - prev)}</td>
+      <td></td></tr>`;
+  }).join('');
+  const w = worthByClass('now');
+  return `<div class="card"><h2>Stany kont na 31.10</h2>
+    <p class="small muted">Wpisz stan z aplikacji banku lub biura maklerskiego. Saldo eKonta wynika z wyciągu („saldo po operacji" w Zestawieniu).</p>
+    <table><tr><th>Konto</th><th>Rodzaj</th><th class="r">30.09</th><th class="r">31.10</th><th class="r">Zmiana</th><th></th></tr>${rows}</table>
+    <p class="small muted" style="margin-top:10px">Brakuje konta albo któreś zamknąłeś? <a href="#" onclick="openSettings();return false">Konta i kategorie →</a></p>
+    <div class="row" style="margin-top:12px"><span class="chip">płynne ${formatPln(w['płynne'])}</span><span class="chip">inwestycyjne ${formatPln(w['inwestycyjne'])}</span><span class="chip">emerytalne ${formatPln(w['emerytalne'])}</span><span class="grow"></span><button class="btn" onclick="go(2)">Dalej: wydatki →</button></div></div>`;
+}
+function catSelect(t, onchange) {
+  return `<select onchange="${onchange}"><option value="">— wybierz —</option>${GROUPS.map(g => `<optgroup label="${g.name}">${selectableCats(g, t.cat).map(([id, n]) => `<option value="${id}" ${t.cat === id ? 'selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('')}</select>`;
+}
+function suggChip(t) {
+  if (t.confirmed) return '<span class="chip rule">✓</span>';
+  return { rule: '<span class="chip rule">reguła</span>', bank: '<span class="chip bank">kategoria mBanku</span>', none: '<span class="chip todo">do decyzji</span>' }[t.sugg || 'none'];
+}
+function stepExpenses() {
+  const ex = expenses().filter(t => t.src === 'import');
+  const done = ex.filter(t => t.confirmed).length;
+  const head = `<div class="card"><h2>Wydatki — kategoryzacja <span class="chip">${done}/${ex.length} zatwierdzonych</span><span class="grow"></span>
+    <span class="small faint">wariant ${state.kv}</span></h2>${{ A: expensesListVariant, B: expensesByMerchantVariant, C: expensesTriageVariant }[state.kv](ex)}`;
+  return head + `<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" onclick="go(3)">Dalej: przychody i zwroty →</button></div></div>`;
+}
+// A — lista z akcjami zbiorczymi
+function expensesListVariant(ex) {
+  const sel = state.selected;
+  return `<div class="row" style="margin-bottom:8px">
+      <button class="btn sm" onclick="acceptSuggestions()">Zatwierdź wszystkie propozycje reguł (${ex.filter(t => !t.confirmed && t.sugg === 'rule').length})</button>
+      <span class="grow"></span><span class="small muted">Zaznaczone (${sel.size}):</span>
+      ${catSelect({}, 'bulkSet(this.value)')}</div>
+    <table><tr><th></th><th>Data</th><th>Kontrahent</th><th>Kategoria mBanku</th><th class="r">Kwota</th><th>Kategoria</th><th></th></tr>
+    ${ex.map(t => `<tr style="${t.confirmed ? 'opacity:.55' : ''}"><td><input type="checkbox" ${sel.has(t.id) ? 'checked' : ''} onchange="toggleSel('${t.id}')"></td>
+      <td class="small faint num">${t.date.slice(8)}.10</td><td>${esc(t.who)} <span class="small faint">${TYPE_NAME[t.type] || ''}</span></td>
+      <td class="small faint">${esc(t.mcat)}</td><td class="r num">${formatPln2(t.amt)}</td>
+      <td>${catSelect(t, `setCat('${t.id}',this.value)`)}</td><td>${suggChip(t)}</td></tr>`).join('')}</table>`;
+}
+// B — pogrupowane po kontrahencie
+function expensesByMerchantVariant(ex) {
+  const groups = {}; ex.forEach(t => (groups[t.who] = groups[t.who] || []).push(t));
+  const entries = Object.entries(groups).sort((a, b) => b[1].length - a[1].length || a[1][0].sugg.localeCompare(b[1][0].sugg));
+  const repeat = entries.filter(([, ts]) => ts.length > 1), single = entries.filter(([, ts]) => ts.length === 1);
+  const block = ([who, ts]) => {
+    const t = ts.find(x => !x.override) || ts[0]; const sum = ts.reduce((s, x) => s + x.amt, 0); const allOk = ts.every(x => x.confirmed);
+    const key = esc(who).replace(/'/g, "\\'"); const open = state.expanded.has(who); const exceptions = ts.filter(x => x.override).length;
+    const toggle = ts.length > 1 ? `<button class="toggle" onclick="toggleExpand('${key}')" title="pokaż transakcje">${open ? '▾' : '▸'}</button>` : '';
+    const head = `<tr style="${allOk && !open ? 'opacity:.55' : ''}"><td>${toggle}<b>${esc(who)}</b> ${ts.length > 1 ? `<span class="chip">×${ts.length}</span>` : `<span class="small faint">${t.date.slice(8)}.10</span>`}
+      ${exceptions ? `<span class="chip todo">${exceptions} ${exceptions === 1 ? 'wyjątek' : 'wyjątki'}</span>` : ''}
+      <div class="small faint">${esc(t.mcat)}</div></td><td class="r num">${formatPln2(sum)}</td>
+      <td>${catSelect(t, `setMerchant('${key}',this.value)`)}</td><td>${suggChip(t)}</td>
+      <td><label class="small muted"><input type="checkbox" checked disabled> zapamiętaj</label></td></tr>`;
+    const rows = open ? ts.map(x => `<tr class="sub"><td style="padding-left:30px">${x.date.slice(8)}.10 <span class="faint">${TYPE_NAME[x.type] || ''}</span></td>
+      <td class="r num">${formatPln2(x.amt)}</td><td>${catSelect(x, `setCatOverride('${x.id}',this.value)`)}</td>
+      <td>${x.override ? '<span class="chip todo">wyjątek</span>' : ''}</td><td class="small faint">${x.override ? 'reguła bez zmian' : ''}</td></tr>`).join('') : '';
+    return head + rows; };
+  return `<p class="small muted">Jedna decyzja na kontrahenta. Wybór kategorii zatwierdza wszystkie jego transakcje i zapisuje regułę na kolejne miesiące. Rozwiń ▸, żeby poprawić pojedynczą pozycję — np. Amazon: sprzęt sportowy, książka, płyn do naczyń.</p>
+    <h3>Powtarzający się kontrahenci (${repeat.length})</h3><table>${repeat.map(block).join('')}</table>
+    <h3>Pojedyncze (${single.length})</h3><table>${single.map(block).join('')}</table>`;
+}
+// C — karta po karcie
+function expensesTriageVariant(ex) {
+  const queue = ex.filter(t => !t.confirmed);
+  const autoOk = queue.filter(t => t.sugg === 'rule');
+  if (!queue.length) return `<div class="triage"><div class="big">Gotowe ✓</div><p class="muted">Wszystkie wydatki mają kategorię.</p></div>`;
+  const t = queue[0]; let k = 0;
+  return `<div class="row"><span class="small muted">Zostało ${queue.length}. ${autoOk.length} wydatków ma regułę i przejdzie jednym kliknięciem:</span>
+      <button class="btn sm ghost" onclick="acceptSuggestions()">Zatwierdź reguły</button></div>
+    <div class="triage"><div class="small faint">${t.date} · ${TYPE_NAME[t.type] || ''} · mBank: ${esc(t.mcat)}</div>
+      <div class="big num">${formatPln2(t.amt)}</div><div style="font-size:17px">${esc(t.who)}</div>
+      <div style="margin-top:8px">${suggChip(t)} ${t.cat ? `<span class="small muted">propozycja: ${catLabel(t.cat)}</span>` : ''}</div>
+      <div class="catgrid">${GROUPS.flatMap(g => selectableCats(g, t.cat).map(([id, n]) => { k++;
+        return `<button class="${t.cat === id ? 'sugg' : ''}" onclick="triagePick('${t.id}','${id}')" data-key="${k <= 9 ? k : ''}"><i class="dot" style="background:${groupColor(g)}"></i>${g.name} · ${n}${k <= 9 ? `<kbd>${k}</kbd>` : ''}</button>`; })).join('')}</div>
+      <div class="row" style="justify-content:center;margin-top:12px"><label class="small muted"><input type="checkbox" id="remember" checked> zapamiętaj dla „${esc(t.who)}"</label>
+      ${t.cat ? `<button class="btn sm" onclick="triagePick('${t.id}','${t.cat}')">Enter — przyjmij propozycję</button>` : ''}</div></div>`;
+}
+function stepIncome() {
+  const pos = state.tx.filter(t => t.amt > 0);
+  const rows = pos.map(t => {
+    const kindSel = `<select onchange="setKind('${t.id}',this.value)">${[['income', 'przychód'], ['refund', 'zwrot'], ['own', 'przelew własny']].map(([v, n]) => `<option value="${v}" ${t.kind === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    let extra = '';
+    if (t.kind === 'refund') extra = `<div class="row" style="margin-top:4px"><span class="small muted">Pomniejsza kategorię:</span>
+      <select onchange="setRefundCat('${t.id}',this.value)"><option value="">— tylko sumę wydatków —</option>${GROUPS.map(g => `<optgroup label="${g.name}">${selectableCats(g, t.cat).map(([id, n]) => `<option value="${id}" ${t.cat === id ? 'selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('')}</select>
+      ${REFUND_RULES[t.who] && t.cat === REFUND_RULES[t.who] ? '<span class="chip rule">reguła</span>' : ''}</div>`;
+    if (t.kind === 'own') extra = `<div class="small faint" style="margin-top:4px">Nie liczy się ani do przychodów, ani do wydatków.</div>`;
+    if (t.kind === 'income') extra = `<div class="row" style="margin-top:4px"><span class="small muted">Kategoria:</span><select>${INCOME_CATS.map(([id, n]) => `<option>${n}</option>`).join('')}</select></div>`;
+    return `<div class="card" style="box-shadow:none;margin-bottom:8px"><div class="row"><b class="grow">${esc(t.who)}</b><span class="small faint">${t.date}</span><b class="num pos">${formatPln2(t.amt)}</b>${kindSel}</div>${extra}</div>`;
+  }).join('');
+  return `<div class="card"><h2>Przychody i zwroty</h2><p class="small muted">Zwrot nie jest przychodem — pomniejsza wydatki w wybranej kategorii (np. współużytkownicy oddają co miesiąc za roczny abonament). Powiązanie zwrotu z konkretnym wydatkiem — poza MVP. Przelew własny między Twoimi kontami nie liczy się wcale.</p>
+    ${rows}<div class="row" style="justify-content:flex-end"><button class="btn" onclick="go(4)">Dalej: transakcje ręczne →</button></div></div>`;
+}
+function stepManual() {
+  const manual = state.tx.filter(t => t.src === 'manual');
+  const d = state.manualDraft;
+  return `<div class="card"><h2>Transakcje ręczne</h2><p class="small muted">Wydatki z konta firmowego, gotówka, wypłata spoza wyciągu.</p>
+    <table><tr><th>Data</th><th>Opis</th><th>Źródło</th><th>Kategoria</th><th class="r">Kwota</th></tr>
+    ${manual.map(t => `<tr><td class="small num">${t.date}</td><td>${esc(t.who)}</td><td><span class="chip">${t.source}</span></td><td>${catLabel(t.cat)}</td><td class="r num">${formatPln2(t.amt)}</td></tr>`).join('')}</table>
+    <h3>Dodaj</h3>
+    <div class="row"><input type="date" value="${d.date}" onchange="state.manualDraft.date=this.value"><input class="grow" placeholder="Opis" value="${esc(d.who)}" onchange="state.manualDraft.who=this.value">
+      <select onchange="state.manualDraft.source=this.value">${['firma', 'gotówka', 'inne'].map(s => `<option ${d.source === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      ${catSelect({ cat: d.cat }, 'state.manualDraft.cat=this.value')}
+      <input class="amt" type="number" step="0.01" placeholder="kwota" value="${d.amt}" onchange="state.manualDraft.amt=this.value">
+      <button class="btn sm" onclick="addManual()">Dodaj wydatek</button></div>
+    <div class="note"><b>Konto firmowe.</b> Teraz wydatek „z firmy" dolicza się też do przychodu „praca (firma)", żeby bilans prywatnych kont się zgadzał. Gdyby konto firmowe weszło do majątku, ta reguła by się zdublowała (ticket 005).</div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" onclick="go(5)">Dalej: podsumowanie →</button></div></div>`;
+}
+function stepReconcile() {
+  const r = reconciliation();
+  const ok = Math.abs(r.unexplained) < 1;
+  const uncats = expenses().filter(t => !t.cat).length;
+  return `<div class="card"><h2>Podsumowanie października ${ok ? '<span class="chip rule">✓ spina się</span>' : `<span class="chip bad">niewyjaśnione ${formatPln2(r.unexplained)}</span>`}</h2>
+    <h3>Bilans miesiąca</h3><div class="eq num">
+      <span>Przychody (w tym ${formatPln2(r.firmManual)} z firmy)</span><span>${formatPln2(r.income)}</span>
+      <span>− Wydatki brutto</span><span>${formatPln2(-r.gross)}</span>
+      <span>+ Zwroty (pomniejszają wydatki)</span><span>${formatPln2(r.refundSum)}</span>
+      <span>+ Wynik inwestycyjny (IKE, IKZE, OIPE, makler)</span><span>${formatPln2(r.invResult)}</span>
+      <span class="tot">= Oczekiwana zmiana majątku</span><span class="tot">${formatPln2(r.expected)}</span>
+      <span>Faktyczna zmiana majątku (stany kont)</span><span>${formatPln2(r.delta)}</span>
+      <span class="tot">Niewyjaśnione</span><span class="tot" style="color:${ok ? 'var(--ok)' : 'var(--bad)'}">${formatPln2(r.unexplained)}</span>
+    </div>
+    ${ok ? '' : '<p class="small muted">Typowe przyczyny: zapomniana gotówka, niewpisany wydatek z Revoluta, literówka w stanie konta. Spróbuj zmienić stan konta oszczędnościowego w kroku 2 — tu zobaczysz efekt.</p>'}
+    ${uncats ? `<div class="note"><b>${uncats} wydatków bez kategorii.</b> Trafią do „bez kategorii" na dashboardzie.</div>` : ''}
+    <h3>Notatka do miesiąca</h3><textarea placeholder="np. zakup sprzętu wspinaczkowego, wypłata przyszła we wrześniu" onchange="state.note=this.value">${esc(state.note)}</textarea>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">${state.closed ? '<span class="chip rule">Miesiąc zamknięty</span><button class="btn ghost sm" onclick="state.closed=false;render()">Otwórz ponownie</button>'
+      : `<button class="btn" onclick="state.closed=true;state.screen='dashboard';setParam('s','dashboard');render()">Zamknij miesiąc ${ok ? '' : 'mimo różnicy'} → dashboard</button>`}</div></div>`;
+}
+// endregion
+
+// region dashboard
+function kpis(ms) {
+  const cur = ms[ms.length - 1], last3 = ms.slice(-3);
+  const spent = sumGroups(cur);
+  const rate3 = (last3.reduce((s, m) => s + m.income, 0) - last3.reduce((s, m) => s + sumGroups(m), 0)) / last3.reduce((s, m) => s + m.income, 0);
+  const rate = cur.income > 0 ? (cur.income - spent) / cur.income : null;
+  const worth = Object.values(cur.worth).reduce((a, b) => a + b, 0);
+  const prevWorth = Object.values(ms[ms.length - 2].worth).reduce((a, b) => a + b, 0);
+  const reserve = cur.worth['płynne'] + cur.worth['inwestycyjne'];
+  const avgSpent = ms.slice(-3).reduce((s, m) => s + sumGroups(m), 0) / 3;
+  const fixed = fixedMonthly() + RECURRING.filter(r => r.yearly).reduce((s, r) => s + r.amt / 12, 0);
+  const avgFood = ms.slice(-3).reduce((s, m) => s + (m.groups.food || 0), 0) / 3;
+  return { cur, spent, rate, rate3, worth, worthDelta: worth - prevWorth, reserve, avgSpent, minimum: fixed + avgFood, fixed };
+}
+function kpiTiles(k) {
+  return `<div class="grid4">
+    <div class="card kpi"><div class="l">Stopa oszczędności · ${monthName(k.cur.m)}</div>
+      <div class="v num">${k.rate === null || k.rate < -1 ? '—' : pct(k.rate)}</div>
+      <div class="s">${k.rate === null || k.rate < -1 ? 'przychód bliski zera — patrz średnia' : ''} średnia 3 mies.: <b>${pct(k.rate3)}</b></div></div>
+    <div class="card kpi"><div class="l">Wydatki netto · ${monthName(k.cur.m)}</div><div class="v num">${formatPln(k.spent)}</div>
+      <div class="s">średnia 3 mies.: ${formatPln(k.avgSpent)}</div></div>
+    <div class="card kpi"><div class="l">Majątek netto</div><div class="v num">${formatPln(k.worth)}</div>
+      <div class="s"><span class="num ${k.worthDelta >= 0 ? 'pos' : 'loss'}">${k.worthDelta >= 0 ? '▲' : '▼'} ${formatPln(k.worthDelta)} m/m</span></div></div>
+    <div class="card kpi"><div class="l">Rezerwa (płynne + inwestycyjne)</div><div class="v num">${(k.reserve / k.avgSpent).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} mies.</div>
+      <div class="s">${formatPln(k.reserve)} · przy koszcie minimum ${(k.reserve / k.minimum).toLocaleString('pl-PL', { maximumFractionDigits: 0 })} mies.</div></div>
+  </div>`;
+}
+function recurringCard() {
+  const subs = RECURRING.filter(r => r.cat === 'subs.stream');
+  const subsGross = subs.reduce((s, r) => s + r.amt, 0), subsRefund = subs.reduce((s, r) => s + (r.refund || 0), 0);
+  return `<div class="card"><h2>Opłaty cykliczne</h2>
+    <div class="row small"><span class="chip">stałe ${formatPln(fixedMonthly())}/mies.</span><span class="chip">streaming ${formatPln(subsGross)} brutto · ${formatPln(subsGross - subsRefund)} netto po zwrotach</span></div>
+    <table style="margin-top:8px">${RECURRING.map(r => `<tr><td>${esc(r.name)} ${r.fixed ? '<span class="chip">stały</span>' : ''}</td><td class="small faint">${r.cycle}</td>
+      <td class="r num">${formatPln2(r.amt)}${r.prevAmt ? ` <span class="chip todo">▲ z ${formatPln2(r.prevAmt)}</span>` : ''}${r.refund ? ` <span class="small faint">(−${formatPln2(r.refund)} zwrot)</span>` : ''}</td></tr>`).join('')}</table></div>`;
+}
+function limitsCard() {
+  return `<div class="card"><h2>Limity 2026 <span class="small faint">· zostały 2 miesiące</span></h2>
+    ${LIMITS.map(l => `<div style="margin:10px 0"><div class="row small"><b class="grow">${l.name}</b><span class="num">${formatPln(l.paid)} / ${formatPln(l.limit)}</span></div>
+      <div class="bar" style="margin-top:5px"><i style="width:${100 * l.paid / l.limit}%"></i></div><div class="small faint" style="margin-top:3px">zostało ${formatPln(l.limit - l.paid)}</div></div>`).join('')}
+    <div class="note"><b>Nowy limit.</b> Limit IKZE na 2027 jest już ogłoszony: 18 059,40 zł dla JDG.</div></div>`;
+}
+function structure(cur) {
+  return hbars(GROUPS.map(g => ({ label: g.name, v: cur.groups[g.id] || 0, color: groupColor(g) })).concat(cur.groups.uncat ? [{ label: 'bez kategorii', v: cur.groups.uncat, color: 'var(--faint)' }] : []).filter(e => e.v > 0).sort((a, b) => b.v - a.v));
+}
+// A — kokpit kafelków
+function dashboardTilesVariant(ms, k) {
+  return kpiTiles(k) + `<div class="grid2">
+    <div class="card"><h2>Wydatki per miesiąc</h2>${stackedBars(ms)}</div>
+    <div class="card"><h2>Struktura · ${monthName(k.cur.m)}</h2>${structure(k.cur)}</div>
+    <div class="card"><h2>Majątek per klasa kont</h2>${lineChart(ms)}</div>
+    ${limitsCard()}</div>${recurringCard()}`;
+}
+// B — opowieść miesiąca
+function dashboardStoryVariant(ms, k) {
+  const prev = ms[ms.length - 2];
+  const diffs = GROUPS.map(g => ({ g, d: (k.cur.groups[g.id] || 0) - (ms.slice(0, -1).reduce((s, m) => s + (m.groups[g.id] || 0), 0) / (ms.length - 1)) })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
+  return `<div class="card"><div class="small faint">${monthName(k.cur.m)} 2026</div>
+    <p class="story">Wydałeś <b>${formatPln(k.spent)}</b> przy przychodzie <b>${formatPln(k.cur.income)}</b>, ${k.rate !== null && k.rate > -1 ? `czyli odłożyłeś <b>${pct(k.rate)}</b>` : 'bo wypłata za ten miesiąc przyszła we wrześniu'}. Średnia stopa oszczędności z 3 miesięcy to <b>${pct(k.rate3)}</b>.
+    Majątek netto ${k.worthDelta >= 0 ? 'urósł' : 'spadł'} o <b>${formatPln(Math.abs(k.worthDelta))}</b>, w tym ${formatPln(reconciliation().invResult)} to wynik inwestycji. Rezerwa wystarczy na <b>${(k.reserve / k.avgSpent).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} miesiąca</b>.</p>
+    ${k.cur.note ? `<p class="muted">📝 ${esc(k.cur.note)}</p>` : ''}</div>
+    <div class="card"><h2>Od przychodu do nadwyżki</h2>${waterfall(k.cur)}</div>
+    <div class="card"><h2>Co się zmieniło względem średniej</h2>
+      ${diffs.map(({ g, d }) => `<div class="row" style="margin:8px 0"><i class="dot" style="background:${groupColor(g)}"></i><b style="width:110px">${g.name}</b>
+        <span class="num ${d > 0 ? '' : 'pos'}">${d > 0 ? '▲' : '▼'} ${formatPln(Math.abs(d))}</span><span class="small faint">vs średnia ${ms.length - 1} mies.</span></div>`).join('')}
+    </div><div class="grid2">${limitsCard()}${recurringCard()}</div>`;
+}
+// C — analityczny (tabela-heatmapa)
+function dashboardAnalyticVariant(ms, k) {
+  const max = Math.max(...ms.flatMap(m => GROUPS.map(g => m.groups[g.id] || 0)));
+  const shade = v => v <= 0 ? 'transparent' : `var(--seq${Math.min(4, Math.floor(5 * v / (max + 1)))})`;
+  const ink = v => v / (max + 1) > .55 ? '#fff' : 'var(--ink)';
+  const rows = GROUPS.map(g => { const vals = ms.map(m => m.groups[g.id] || 0); const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    return `<tr><td><i class="dot" style="background:${groupColor(g)}"></i> ${g.name}</td>${vals.map((v, i) => `<td class="c num" style="background:${shade(v)};color:${ink(v)}" data-tip="${g.name} · ${monthName(ms[i].m)}: ${formatPln(v)}">${v ? Math.round(v).toLocaleString('pl-PL') : '·'}</td>`).join('')}<td class="r num faint">${Math.round(avg).toLocaleString('pl-PL')}</td></tr>`; }).join('');
+  const sums = ms.map(m => sumGroups(m)), inc = ms.map(m => m.income);
+  return kpiTiles(k) + `<div class="card"><h2>Wydatki: grupa × miesiąc</h2><div style="overflow-x:auto"><table class="heat">
+    <tr><th>Grupa</th>${ms.map(m => `<th class="r">${monthShort(m.m)}</th>`).join('')}<th class="r">średnio</th></tr>${rows}
+    <tr><td><b>Razem</b></td>${sums.map(v => `<td class="r num"><b>${Math.round(v).toLocaleString('pl-PL')}</b></td>`).join('')}<td></td></tr>
+    <tr><td>Przychód</td>${inc.map(v => `<td class="r num pos">${Math.round(v).toLocaleString('pl-PL')}</td>`).join('')}<td></td></tr>
+    <tr><td>Stopa oszczędności</td>${ms.map((m, i) => `<td class="r num">${inc[i] > sums[i] * .5 ? pct((inc[i] - sums[i]) / inc[i]) : '—'}</td>`).join('')}<td></td></tr>
+    <tr><td class="small faint">Notatka</td>${ms.map(m => `<td class="r small faint" ${m.note ? `data-tip="${esc(m.note)}"` : ''}>${m.note ? '📝' : ''}</td>`).join('')}<td></td></tr>
+    </table></div></div>
+    <div class="grid2"><div class="card"><h2>Majątek per klasa kont</h2>${lineChart(ms)}
+      <table style="margin-top:8px"><tr><th>Klasa</th>${ms.slice(-3).map(m => `<th class="r">${monthShort(m.m)}</th>`).join('')}</tr>
+      ${['płynne', 'inwestycyjne', 'emerytalne'].map(c => `<tr><td>${c}${c === 'emerytalne' ? ' <span class="small faint">(poza rezerwą)</span>' : ''}</td>${ms.slice(-3).map(m => `<td class="r num">${formatPln(m.worth[c])}</td>`).join('')}</tr>`).join('')}</table></div>
+    ${limitsCard()}</div>${recurringCard()}`;
+}
+function renderDashboard() {
+  if (!state.loaded) { loadSample(); expenses().forEach(t => { if (t.sugg === 'rule' || t.sugg === 'bank') t.confirmed = true; }); }
+  const ms = months(); const k = kpis(ms);
+  return `<div class="row" style="margin-bottom:10px"><span class="small muted">Październik z kreatora (stan na żywo) + syntetyczna historia czerwiec–wrzesień</span><span class="grow"></span><button class="btn ghost sm" onclick="openSettings()">⚙ Konta i kategorie</button><span class="small faint">wariant ${state.dv}</span></div>`
+    + { A: dashboardTilesVariant, B: dashboardStoryVariant, C: dashboardAnalyticVariant }[state.dv](ms, k);
+}
+// endregion
+
+// region ustawienia — konta i kategorie
+function renderSettings() {
+  if (!state.loaded) loadSample();
+  const accountRows = state.accounts.map(a => { const now = balanceNow(a);
+    return `<tr style="${a.archived ? 'opacity:.55' : ''}"><td>${esc(a.name)}</td><td><span class="chip">${a.kind || a.cls}</span></td>
+      <td class="small muted">${a.id === 'ekonto' || a.fromStatement ? 'wyciąg CSV' : 'stan ręcznie'}</td><td class="r num">${formatPln2(now)}</td>
+      <td class="r">${a.archived ? '<span class="chip">zamknięte</span>' : a.id !== 'ekonto' && now === 0 ? `<button class="btn ghost sm" onclick="archiveAccount('${a.id}')">Zamknij</button>`
+        : '<span class="small faint" title="zamknąć można konto z saldem 0">aktywne</span>'}</td></tr>`; }).join('');
+  const d = state.accountDraft;
+  const accounts = `<div class="card"><h2>Konta</h2>
+    <p class="small muted">Twoja lista kont — każdy użytkownik ma własną. Kreator miesiąca pyta o stan każdego aktywnego konta. Nowe konto zaczyna od stanu otwarcia, więc nie udaje przychodu. Konto z saldem 0 można zamknąć — zostaje w historii.</p>
+    <table><tr><th>Konto</th><th>Rodzaj</th><th>Źródło</th><th class="r">Stan 31.10</th><th></th></tr>${accountRows}</table>
+    <h3>Nowe konto</h3>
+    <div class="row"><input class="grow" placeholder="Nazwa, np. Konto w Pekao" value="${esc(d.name)}" onchange="state.accountDraft.name=this.value">
+      <select onchange="state.accountDraft.kind=this.value">${Object.keys(ACCOUNT_KINDS).map(k => `<option ${d.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
+      <label class="small muted"><input type="checkbox" ${d.fromStatement ? 'checked' : ''} onchange="state.accountDraft.fromStatement=this.checked"> importuję wyciąg CSV</label>
+      <button class="btn sm" onclick="addAccount()">Dodaj konto</button></div></div>`;
+  const used = new Set(state.tx.map(t => t.cat));
+  const groupRows = GROUPS.map(g => `<tr><td style="width:150px"><i class="dot" style="background:${groupColor(g)}"></i> <b>${esc(g.name)}</b></td>
+    <td><div class="row" style="gap:6px">${g.cats.map(([id, n]) => state.archivedCats.has(id)
+      ? `<span class="chip" style="text-decoration:line-through">${esc(n)}</span><button class="toggle small" onclick="restoreCategory('${id}')">przywróć</button>`
+      : `<span class="chip">${esc(n)}${used.has(id) ? '' : ' <span class="faint">· pusta</span>'} <button class="toggle" onclick="archiveCategory('${id}')" title="archiwizuj">✕</button></span>`).join('')}
+      <input style="width:150px;padding:3px 8px" placeholder="+ kategoria" value="${esc(state.categoryDrafts[g.id] || '')}" onchange="addCategory('${g.id}',this.value)"></div></td></tr>`).join('');
+  const categories = `<div class="card"><h2>Kategorie wydatków</h2>
+    <p class="small muted">Domyślny zestaw przychodzi z migracji, resztę dopisujesz tutaj. Kategorii się nie usuwa: archiwizacja chowa ją z list wyboru, a transakcje i historia zostają. Nowa grupa dostaje szary kolor — paleta ma 7 wyróżnionych slotów.</p>
+    <table>${groupRows}</table>
+    <h3>Nowa grupa</h3><div class="row"><input class="grow" placeholder="np. Zwierzęta" value="${esc(state.groupDraft)}" onchange="state.groupDraft=this.value"><button class="btn sm" onclick="addGroup()">Dodaj grupę</button></div></div>`;
+  return `<div class="row" style="margin-bottom:10px"><a href="#" class="small" onclick="state.screen='dashboard';setParam('s','dashboard');render();return false">← Dashboard</a></div>` + accounts + categories;
+}
+// endregion
+
+// region akcje
+function go(i) { state.step = i; render(); window.scrollTo(0, 0); }
+function setCat(id, cat) { const t = state.tx.find(t => t.id === id); t.cat = cat || null; t.confirmed = !!cat; render(); }
+function toggleSel(id) { state.selected.has(id) ? state.selected.delete(id) : state.selected.add(id); render(); }
+function bulkSet(cat) { if (!cat) return; state.selected.forEach(id => { const t = state.tx.find(t => t.id === id); t.cat = cat; t.confirmed = true; }); state.selected.clear(); render(); }
+function acceptSuggestions() { expenses().forEach(t => { if (!t.confirmed && t.sugg === 'rule' && t.cat) t.confirmed = true; }); render(); }
+function setMerchant(who, cat) { if (!cat) return; rememberRule(who, cat); expenses().filter(t => t.who === who && !t.override).forEach(t => { t.cat = cat; t.confirmed = true; }); render(); }
+function triagePick(id, cat) { const t = state.tx.find(t => t.id === id); const remember = document.getElementById('remember')?.checked;
+  if (remember) rememberRule(t.who, cat); t.cat = cat; t.confirmed = true; render(); }
+function setKind(id, kind) { const t = state.tx.find(t => t.id === id); t.kind = kind; render(); }
+function setRefundCat(id, cat) { state.tx.find(t => t.id === id).cat = cat || null; render(); }
+function toggleExpand(who) { state.expanded.has(who) ? state.expanded.delete(who) : state.expanded.add(who); render(); }
+// wyjątek: poprawka jednej pozycji nie zmienia reguły kontrahenta
+function setCatOverride(id, cat) { const t = state.tx.find(t => t.id === id); t.cat = cat || null; t.confirmed = !!cat; t.override = !!cat && cat !== state.rules[t.who]; render(); }
+function addAccount() { const d = state.accountDraft; if (!d.name.trim()) return;
+  const id = 'acc' + state.accounts.length;
+  state.accounts.push({ id, name: d.name.trim(), kind: d.kind, cls: ACCOUNT_KINDS[d.kind], prev: null, fromStatement: d.fromStatement, open: d.kind === 'firmowe' });
+  state.balances[id] = 0; state.accountDraft = { name: '', kind: 'płynne', fromStatement: false }; render(); }
+function openSettings() { state.screen = 'ustawienia'; setParam('s', 'ustawienia'); render(); window.scrollTo(0, 0); }
+function addCategory(groupId, name) { name = name.trim(); if (!name) return;
+  const g = GROUPS.find(g => g.id === groupId); const id = `${groupId}.custom${g.cats.length}`;
+  g.cats.push([id, name]); CAT[id] = { id, name, group: g }; render(); }
+function archiveCategory(id) { state.archivedCats.add(id); render(); }
+function restoreCategory(id) { state.archivedCats.delete(id); render(); }
+function addGroup() { const name = state.groupDraft.trim(); if (!name) return;
+  GROUPS.push({ id: 'custom' + GROUPS.length, name, slot: 0, cats: [] }); state.groupDraft = ''; render(); }
+function archiveAccount(id) { state.accounts.find(a => a.id === id).archived = true; render(); }
+function addManual() { const d = state.manualDraft; const amt = Math.abs(parseFloat(d.amt)); if (!d.who || !amt) return;
+  state.tx.push({ id: 'm' + state.tx.length, date: d.date, who: d.who, type: 'R', mcat: '', amt: -amt, src: 'manual', source: d.source, kind: 'expense', cat: d.cat, confirmed: true });
+  state.manualDraft = { ...d, who: '', amt: '' }; render(); }
+function toggleTheme() { const h = document.documentElement; h.dataset.theme = h.dataset.theme === 'dark' ? 'light' : 'dark'; render(); }
+// endregion
+
+// region render + przełącznik wariantów
+const VARIANTS = {
+  kreator: { key: 'kv', names: { A: 'Wydatki: lista z akcjami zbiorczymi', B: 'Wydatki: po kontrahencie', C: 'Wydatki: karta po karcie' } },
+  dashboard: { key: 'dv', names: { A: 'Dashboard: kokpit kafelków', B: 'Dashboard: opowieść miesiąca', C: 'Dashboard: analityczny' } },
+};
+function cycle(dir) {
+  if (!VARIANTS[state.screen]) return;
+  const v = VARIANTS[state.screen], keys = Object.keys(v.names), cur = state[v.key];
+  state[v.key] = keys[(keys.indexOf(cur) + dir + keys.length) % keys.length]; setParam(v.key, state[v.key]);
+  if (state.screen === 'kreator' && state.loaded) state.step = 2;
+  render();
+}
+function render() {
+  const screen = state.screen;
+  document.getElementById('root').innerHTML = `
+    <header class="top"><div class="logo">LH</div><div class="t"><b>Finanse</b><small>${{ kreator: 'Kreator miesiąca · październik 2026', dashboard: 'Dashboard', ustawienia: 'Konta i kategorie' }[screen]}</small></div>
+      <div class="seg"><button class="${screen === 'kreator' ? 'on' : ''}" onclick="state.screen='kreator';setParam('s','kreator');render()">Kreator miesiąca</button>
+      <button class="${screen !== 'kreator' ? 'on' : ''}" onclick="state.screen='dashboard';setParam('s','dashboard');render()">Dashboard</button></div>
+      <button class="btn ghost sm" onclick="toggleTheme()" title="motyw">◐</button></header>
+    ${{ kreator: renderWizard, dashboard: renderDashboard, ustawienia: renderSettings }[screen]()}
+    <details class="state"><summary class="small faint">Stan prototypu</summary><pre>${esc(JSON.stringify({ screen, step: STEPS[state.step], rules: state.rules,
+      tx: state.tx.map(t => `${t.date} ${t.kind.padEnd(7)} ${String(t.amt).padStart(9)} ${t.cat || '—'}${t.confirmed ? ' ✓' : ''}${t.override ? ' (wyjątek)' : ''} ${t.who}`),
+      reconciliation: state.loaded ? reconciliation() : null }, null, 1))}</pre></details>`;
+  const v = VARIANTS[screen];
+  document.getElementById('switcher').style.display = v ? '' : 'none';
+  if (!v) return;
+  document.getElementById('switcher').innerHTML = `<button onclick="cycle(-1)">←</button><span>${state[v.key]} — ${v.names[state[v.key]]}</span><button onclick="cycle(1)">→</button>`;
+}
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') cycle(-1);
+  if (e.key === 'ArrowRight') cycle(1);
+  if (state.screen === 'kreator' && state.step === 2 && state.kv === 'C') {
+    const btn = document.querySelector(`.catgrid button[data-key="${e.key}"]`); if (btn) btn.click();
+    if (e.key === 'Enter') document.querySelector('.triage .btn.sm')?.click();
+  }
+});
+const tip = document.getElementById('tip');
+document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.style.display = 'none'; return; } tip.textContent = t.dataset.tip; tip.style.display = 'block'; });
+document.addEventListener('mousemove', e => { tip.style.left = Math.min(innerWidth - 270, e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+render();
+// endregion
+</script>

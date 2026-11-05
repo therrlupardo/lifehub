@@ -6,7 +6,15 @@ Jeśli projekt trafi na GitHuba, całość da się przenieść 1:1 na Issues (ma
 
 ## Struktura
 
-- `MAP.md` — mapa: cel, notatki, decyzje, mgła wojny, poza zakresem. Ładowana raz na sesję.
+Każda mapa to katalog z własnym `MAP.md` i własnym `tickets/`; numeracja ticketów jest lokalna
+dla mapy. Mapa planu analitycznego lifehuba leży historycznie w korzeniu.
+
+- `MAP.md` + `tickets/` — **plan analityczny lifehuba** (domknięta).
+- `finanse/MAP.md` + `finanse/tickets/` — **finanse** (wytyczona 2026-11-04).
+
+W obrębie mapy:
+
+- `MAP.md` — cel, notatki, decyzje, mgła wojny, poza zakresem. Ładowana raz na sesję.
 - `tickets/NNN-slug.md` — pojedynczy ticket. Nazwa pliku nadaje id (`NNN`).
 
 ## Ticket

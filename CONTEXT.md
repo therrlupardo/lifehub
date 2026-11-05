@@ -140,6 +140,75 @@ Stan celu po zakończeniu okna uzupełnień jego roku: cel jest trwale tylko do 
 Czas od 1 do 31 stycznia (czas polski) po roku celu, w którym wolno jeszcze dodawać, poprawiać i usuwać wpisy ręczne z tamtego roku oraz usunąć cel. Definicja celu jest już zablokowana.
 _Avoid_: okres karencji, okno domknięcia.
 
+## Language — finanse
+
+Moduł do comiesięcznego zbierania danych o własnych finansach i ich analizy. Każdy użytkownik ma wyłącznie własne, niezależne dane. Jedyną walutą jest PLN.
+
+### Konta i majątek
+
+**Konto**:
+Miejsce, w którym leżą pieniądze użytkownika: rachunek bankowy, konto oszczędnościowe, Revolut, rachunek maklerski, IKE/IKZE/OIPE. Ma jedną **klasę**.
+_Avoid_: rachunek (w UI), portfel.
+
+**Klasa konta**:
+**Płynne** (zwykłe, oszczędnościowe, Revolut), **inwestycyjne** (rachunek maklerski, obligacje — poza kontami emerytalnymi) albo **emerytalne** (IKE, IKZE, OIPE).
+
+**Stan konta**:
+Kwota na koncie na koniec miesiąca, podawana ręcznie w kreatorze miesiąca.
+_Avoid_: saldo (w UI).
+
+**Majątek netto**:
+Suma stanów wszystkich kont na koniec miesiąca.
+
+**Rezerwa**:
+Suma stanów kont płynnych i inwestycyjnych, czyli bez emerytalnych. Wypłata z konta emerytalnego przed terminem to ostateczność, a nie rezerwa.
+_Avoid_: poduszka finansowa, fundusz awaryjny.
+
+**Wpłata**:
+Przelew własny na konto inwestycyjne lub emerytalne.
+
+**Wynik inwestycyjny**:
+Zmiana stanu konta w miesiącu pomniejszona o wpłaty, czyli ile konto urosło (lub straciło) samo.
+
+### Ruchy
+
+**Transakcja**:
+Pojedynczy ruch pieniędzy z datą, kwotą, opisem i rodzajem. Pochodzi z importu wyciągu albo jest dodana ręcznie (np. wydatek z konta firmowego).
+_Avoid_: operacja (to słowo z wyciągu banku), wpis.
+
+**Rodzaj transakcji**:
+**Wydatek**, **przychód**, **zwrot** albo **przelew własny**.
+
+**Zwrot**:
+Wpływ od innej osoby za wspólny wydatek. Nie jest przychodem: pomniejsza wydatki — w kategorii, którą wskazuje, albo tylko ich sumę. Nie jest powiązany z konkretnym wydatkiem.
+_Avoid_: rozliczenie, przychód z rozliczenia.
+
+**Przelew własny**:
+Przeniesienie pieniędzy między kontami użytkownika (w tym doładowanie Revoluta i wpłata na IKE). Nie jest ani wydatkiem, ani przychodem.
+_Avoid_: inwestycja (jako kategoria wydatku), przelew wewnętrzny.
+
+**Kategoria**:
+Druga warstwa podziału wydatków i przychodów, należąca do jednej **grupy** (np. grupa Jedzenie → kategoria „sklep”). Kategorii się nie usuwa, tylko archiwizuje.
+
+**Opłata cykliczna**:
+Wydatek powtarzający się w stałym rytmie (co miesiąc, co rok…), także o zmiennej kwocie (czynsz, energia).
+_Avoid_: subskrypcja (to tylko jeden jej rodzaj).
+
+**Wydatek stały**:
+Opłata cykliczna, bez której nie da się żyć (czynsz, media, internet). Ich suma to **koszt życia minimum**.
+
+### Miesiąc
+
+**Kreator miesiąca**:
+Comiesięczna sesja wprowadzania danych za miesiąc kalendarzowy: wyciąg, stany kont, kategoryzacja wydatków, przychody i zwroty, transakcje ręczne, podsumowanie z notatką.
+_Avoid_: import (to tylko jeden jego krok).
+
+**Podsumowanie**:
+Ostatni krok kreatora miesiąca, który sprawdza, czy zmiana majątku netto równa się przychodom minus wydatkom plus wynikom inwestycyjnym. Różnica to kwota **niewyjaśniona** (sam rachunek to *uzgodnienie*).
+
+**Stopa oszczędności**:
+(przychody − wydatki) / przychody w danym miesiącu. Przelewy własne nie są wydatkiem, więc wpłaty na IKE jej nie obniżają.
+
 ## Relationships
 
 - Jedna **Sesja** w trybie **Zawody** ma jeden **Format** i N **Dróg** (`positionCount`).
