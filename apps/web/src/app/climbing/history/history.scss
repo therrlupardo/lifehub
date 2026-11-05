@@ -23,6 +23,31 @@
     font-size: 0.85rem;
   }
 
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  &__charts {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+    padding: 0.5rem 0.9rem;
+    border-radius: 999px;
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 600;
+    border: 1px solid var(--p-content-border-color);
+    color: var(--p-text-color);
+
+    &:hover {
+      background: var(--p-content-hover-background);
+    }
+  }
+
   &__add {
     display: inline-flex;
     align-items: center;

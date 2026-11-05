@@ -12,6 +12,11 @@ import {
   PrismaService,
   SessionFormat,
 } from '@lifehub/database';
+import {
+  buildGradeChart,
+  type ChartGranularity,
+  type GradeChartView,
+} from '@lifehub/domain';
 import type {
   CompConfigDto,
   CreateGradeScaleDto,
@@ -25,6 +30,9 @@ import type {
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
+/** Window that decides the grade chart's default scale (#51). */
+const RECENT_SCALE_WINDOW_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The shape `listSessions` selects before mapping to a list item. */
 const LIST_INCLUDE = {
@@ -139,6 +147,99 @@ export class ClimbingService {
       where: { userId, date: { gte: start, lt: end } },
     });
     return { thisYear };
+  }
+
+  /**
+   * Grade progression chart (#51): graded ascents of HISTOGRAM sessions on one
+   * scale, bucketed per period. Without `scaleId` it charts the scale with the
+   * most ascents in the last 90 days (else the most recently used one).
+   * "Specjalne" and competition tops have no grade and are left out.
+   */
+  async gradeChart(
+    userId: string,
+    granularity: ChartGranularity,
+    scaleId?: string,
+  ): Promise<GradeChartView> {
+    this.logger.log(
+      `Building ${granularity} grade chart for user ${userId} (scale=${scaleId ?? 'default'})`,
+    );
+    const entries = await this.prisma.sessionEntry.findMany({
+      where: {
+        gradeId: { not: null },
+        count: { gt: 0 },
+        block: { session: { userId, format: SessionFormat.HISTOGRAM } },
+      },
+      select: {
+        count: true,
+        grade: { select: { rank: true } },
+        block: {
+          select: { scaleId: true, session: { select: { date: true } } },
+        },
+      },
+    });
+    const ascents = entries.flatMap((entry) =>
+      entry.grade
+        ? [
+            {
+              scaleId: entry.block.scaleId,
+              date: entry.block.session.date,
+              rank: entry.grade.rank,
+              count: entry.count,
+            },
+          ]
+        : [],
+    );
+
+    const charted = scaleId ?? this.defaultChartScale(ascents);
+    const scaleIds = [...new Set(ascents.map((ascent) => ascent.scaleId))];
+    const scales = await this.prisma.gradeScale.findMany({
+      where: {
+        userId,
+        id: { in: charted ? [...scaleIds, charted] : scaleIds },
+      },
+      include: { grades: { select: { rank: true, label: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    const chartedScale = scales.find((scale) => scale.id === charted);
+    if (scaleId && !chartedScale) {
+      throw new NotFoundException(`Grade scale ${scaleId} not found`);
+    }
+
+    const chart = chartedScale
+      ? buildGradeChart(
+          ascents.filter((ascent) => ascent.scaleId === chartedScale.id),
+          chartedScale.grades,
+          granularity,
+        )
+      : { periods: [], series: [] };
+    return {
+      scales: scales
+        .filter((scale) => scaleIds.includes(scale.id))
+        .map((scale) => ({ id: scale.id, name: scale.name })),
+      scaleId: chartedScale?.id ?? null,
+      granularity,
+      ...chart,
+    };
+  }
+
+  /** The scale with the most recent-window ascents, else the latest-used one. */
+  private defaultChartScale(
+    ascents: { scaleId: string; date: Date; count: number }[],
+  ): string | null {
+    if (ascents.length === 0) return null;
+    const since = Date.now() - RECENT_SCALE_WINDOW_DAYS * DAY_MS;
+    const recentCounts = new Map<string, number>();
+    for (const ascent of ascents) {
+      if (ascent.date.getTime() < since) continue;
+      recentCounts.set(
+        ascent.scaleId,
+        (recentCounts.get(ascent.scaleId) ?? 0) + ascent.count,
+      );
+    }
+    const [busiest] = [...recentCounts].sort((a, b) => b[1] - a[1]);
+    if (busiest) return busiest[0];
+    const latest = ascents.reduce((a, b) => (b.date > a.date ? b : a));
+    return latest.scaleId;
   }
 
   /** Grade rungs keyed by scaleId, each an inner map gradeId → rung. */
