@@ -154,13 +154,13 @@
           pButton
           class="lh-history__edit"
           [routerLink]="['/climbing/sessions', s.id, 'edit']"
-          severity="secondary"
           [outlined]="true"
           size="small"
+          aria-label="Edytuj sesję"
+          title="Edytuj"
           data-testid="edit-session"
         >
           <i class="pi pi-pencil" pButtonIcon></i>
-          <span pButtonLabel>Edytuj</span>
         </a>
       </div>
       }
