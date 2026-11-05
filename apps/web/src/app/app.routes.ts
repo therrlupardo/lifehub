@@ -22,6 +22,14 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        // Edit a saved session (#94) — same stepper, prefilled.
+        path: 'climbing/sessions/:id/edit',
+        loadComponent: () =>
+          import('./climbing/session-entry/session-entry').then(
+            (m) => m.SessionEntry,
+          ),
+      },
+      {
         // Session history feed with infinite scroll (#44).
         path: 'climbing/history',
         loadComponent: () =>

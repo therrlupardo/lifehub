@@ -281,6 +281,10 @@
     color: var(--p-text-muted-color);
   }
 
+  &__edit {
+    justify-self: start;
+  }
+
   &__sentinel {
     min-height: 2.5rem;
     display: flex;

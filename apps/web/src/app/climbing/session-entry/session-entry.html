@@ -33,6 +33,24 @@
     </button>
   </nav>
 
+  @if (!ready()) {
+  <!-- Edit mode (#94): the saved session is still loading or failed to load -->
+  <div class="lh-session__panel" data-testid="edit-loading">
+    @if (editedSession.error()) {
+    <p class="lh-error" data-testid="edit-load-error">
+      Nie udało się wczytać sesji.
+      <p-button
+        label="Ponów"
+        severity="secondary"
+        [text]="true"
+        (onClick)="editedSession.reload()"
+      />
+    </p>
+    } @else {
+    <p>Ładowanie sesji…</p>
+    }
+  </div>
+  } @else {
   <!-- Step 1 — when / discipline / scale -->
   @if (step() === 1) {
   <div class="lh-session__panel" data-testid="step-1">
@@ -448,7 +466,8 @@
 
       @if (error()) {
       <p class="lh-error" data-testid="save-error">
-        Nie udało się zapisać sesji. Spróbuj ponownie.
+        @if (isEdit()) { Nie udało się zapisać zmian. Spróbuj ponownie. } @else
+        { Nie udało się zapisać sesji. Spróbuj ponownie. }
       </p>
       }
     </div>
@@ -461,8 +480,25 @@
         (click)="back()"
         data-testid="back-button"
       />
+      @if (isEdit()) {
       <p-button
-        [label]="mode() === 'COMP' ? 'Zapisz sesję zawodów' : 'Zapisz sesję'"
+        label="Usuń"
+        icon="pi pi-trash"
+        severity="danger"
+        [text]="true"
+        [loading]="deleting()"
+        (onClick)="confirmDelete($event)"
+        data-testid="delete-button"
+      />
+      }
+      <p-button
+        [label]="
+          isEdit()
+            ? 'Zapisz zmiany'
+            : mode() === 'COMP'
+              ? 'Zapisz sesję zawodów'
+              : 'Zapisz sesję'
+        "
         icon="pi pi-check"
         [loading]="submitting()"
         [disabled]="
@@ -474,5 +510,6 @@
       />
     </div>
   </div>
-  }
+  } }
+  <p-confirmpopup />
 </section>

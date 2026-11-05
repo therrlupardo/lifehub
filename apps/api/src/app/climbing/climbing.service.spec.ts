@@ -38,7 +38,7 @@ describe('ClimbingService.createSession', () => {
     const data = create.mock.calls[0][0].data;
     // The session date is passed through as a full Date, never stringified.
     expect(data.date).toEqual(new Date('2026-05-01T18:30:00+02:00'));
-    expect(data.discipline).toBeUndefined();
+    expect(data.discipline).toBeNull();
     expect(data.blocks.create).toEqual([
       {
         discipline: Discipline.BOULDER,
@@ -196,6 +196,146 @@ describe('ClimbingService.createSession', () => {
     expect(create.mock.calls[0][0].data.format).toBe(SessionFormat.COMPETITION);
     expect(create.mock.calls[0][0].data.name).toBe('MP 2026');
     expect(create.mock.calls[0][0].data.discipline).toBe(Discipline.BOULDER);
+  });
+});
+
+describe('ClimbingService.updateSession', () => {
+  const histogram = {
+    date: '2026-05-02T19:00:00+02:00',
+    format: SessionFormat.HISTOGRAM,
+    notes: 'poprawione',
+    blocks: [
+      {
+        discipline: Discipline.BOULDER,
+        scaleId: 'scaleA',
+        entries: [{ gradeId: 'g2', count: 4 }],
+      },
+    ],
+  };
+
+  function setup(owned: boolean) {
+    const sessionFindFirst = jest
+      .fn()
+      .mockResolvedValue(owned ? { id: 'sess1' } : null);
+    const blockDeleteMany = jest.fn().mockResolvedValue({ count: 1 });
+    const entryDeleteMany = jest.fn().mockResolvedValue({ count: 0 });
+    const update = jest.fn().mockResolvedValue({ id: 'sess1' });
+    const transaction = jest.fn((write: (tx: unknown) => Promise<unknown>) =>
+      write({
+        sessionBlock: { deleteMany: blockDeleteMany },
+        competitionEntry: { deleteMany: entryDeleteMany },
+        climbingSession: { update },
+      }),
+    );
+    const prisma = {
+      climbingSession: { findFirst: sessionFindFirst },
+      gradeScale: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'scaleA', grades: [{ id: 'g2' }] }),
+      },
+      $transaction: transaction,
+    } as unknown as PrismaService;
+    return {
+      service: new ClimbingService(prisma),
+      sessionFindFirst,
+      blockDeleteMany,
+      entryDeleteMany,
+      update,
+      transaction,
+    };
+  }
+
+  it('replaces the content of an owned session in one transaction', async () => {
+    const {
+      service,
+      sessionFindFirst,
+      blockDeleteMany,
+      entryDeleteMany,
+      update,
+    } = setup(true);
+
+    const result = await service.updateSession('u1', 'sess1', histogram);
+
+    expect(result).toEqual({ id: 'sess1' });
+    expect(sessionFindFirst).toHaveBeenCalledWith({
+      where: { id: 'sess1', userId: 'u1' },
+      select: { id: true },
+    });
+    expect(blockDeleteMany).toHaveBeenCalledWith({
+      where: { sessionId: 'sess1' },
+    });
+    expect(entryDeleteMany).toHaveBeenCalledWith({
+      where: { sessionId: 'sess1' },
+    });
+    const { where, data } = update.mock.calls[0][0];
+    expect(where).toEqual({ id: 'sess1' });
+    expect(data.date).toEqual(new Date('2026-05-02T19:00:00+02:00'));
+    expect(data.notes).toBe('poprawione');
+    // Switching a competition back to a histogram clears its own fields.
+    expect(data.name).toBeNull();
+    expect(data.discipline).toBeNull();
+    expect(data.blocks.create).toEqual([
+      {
+        discipline: Discipline.BOULDER,
+        scaleId: 'scaleA',
+        entries: { create: [{ gradeId: 'g2', count: 4 }] },
+      },
+    ]);
+  });
+
+  it("throws NotFound for another user's session without writing", async () => {
+    const { service, transaction } = setup(false);
+
+    await expect(
+      service.updateSession('u2', 'sess1', histogram),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects a grade outside the block scale before writing', async () => {
+    const { service, transaction } = setup(true);
+
+    await expect(
+      service.updateSession('u1', 'sess1', {
+        ...histogram,
+        blocks: [
+          {
+            discipline: Discipline.BOULDER,
+            scaleId: 'scaleA',
+            entries: [{ gradeId: 'foreign', count: 1 }],
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('ClimbingService.deleteSession', () => {
+  it('deletes an owned session', async () => {
+    const deleteMany = jest.fn().mockResolvedValue({ count: 1 });
+    const prisma = {
+      climbingSession: { deleteMany },
+    } as unknown as PrismaService;
+
+    await new ClimbingService(prisma).deleteSession('u1', 'sess1');
+
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: { id: 'sess1', userId: 'u1' },
+    });
+  });
+
+  it("throws NotFound for another user's session", async () => {
+    const prisma = {
+      climbingSession: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+    } as unknown as PrismaService;
+
+    await expect(
+      new ClimbingService(prisma).deleteSession('u2', 'sess1'),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 

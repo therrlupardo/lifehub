@@ -106,7 +106,29 @@ export interface CreateSessionRequest {
   competitionEntries?: CompetitionEntryInput[]; // COMPETITION
 }
 
-/** Reads grade scales and creates climbing sessions against the API. */
+/** One discipline block of a saved session, as GET /sessions/:id returns it. */
+export interface SessionBlockDetail {
+  discipline: Discipline;
+  scaleId: string;
+  entries: SessionEntryInput[];
+}
+
+/** Full detail of one saved session (GET /api/climbing/sessions/:id, #94). */
+export interface SessionDetail {
+  id: string;
+  date: string; // full ISO datetime
+  discipline: Discipline | null; // COMPETITION only
+  format: SessionFormat;
+  name: string | null; // COMPETITION only
+  compConfig: CompetitionConfig | null; // COMPETITION only
+  durationMin: number | null;
+  kcal: number | null;
+  notes: string | null;
+  blocks: SessionBlockDetail[]; // HISTOGRAM — boulder first
+  competitionEntries: CompetitionEntryInput[]; // COMPETITION — by position
+}
+
+/** Reads grade scales and creates, edits and deletes climbing sessions. */
 @Injectable({ providedIn: 'root' })
 export class ClimbingService {
   private readonly http = inject(HttpClient);
@@ -116,9 +138,30 @@ export class ClimbingService {
     return this.http.get<GradeScale[]>('/api/climbing/scales');
   }
 
-  /** Creates a histogram session; resolves to the new session id. */
+  /** Creates a session; resolves to the new session id. */
   createSession(request: CreateSessionRequest): Observable<{ id: string }> {
     return this.http.post<{ id: string }>('/api/climbing/sessions', request);
+  }
+
+  /** Full detail of one saved session, for editing it (#94). */
+  getSession(id: string): Observable<SessionDetail> {
+    return this.http.get<SessionDetail>(`/api/climbing/sessions/${id}`);
+  }
+
+  /** Replaces a saved session's date, metadata and content (#94). */
+  updateSession(
+    id: string,
+    request: CreateSessionRequest,
+  ): Observable<{ id: string }> {
+    return this.http.put<{ id: string }>(
+      `/api/climbing/sessions/${id}`,
+      request,
+    );
+  }
+
+  /** Deletes a saved session with its ascents or results (#94). */
+  deleteSession(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/climbing/sessions/${id}`);
   }
 
   /**

@@ -341,7 +341,7 @@ export class ClimbingService {
       where: { id, userId },
       include: {
         blocks: { orderBy: { discipline: 'asc' }, include: { entries: true } },
-        competitionEntries: true,
+        competitionEntries: { orderBy: { position: 'asc' } },
       },
     });
     if (!session) {
@@ -351,30 +351,99 @@ export class ClimbingService {
   }
 
   /**
-   * Creates a session. Branches on format; a HISTOGRAM session is written with
-   * its blocks and their entries in one nested create, after enforcing
-   * grade↔scale integrity per block.
+   * Creates a session (histogram or competition); see `sessionWriteData` for
+   * the per-format shape and the grade↔scale integrity check.
    */
   async createSession(
     userId: string,
     dto: CreateSessionDto,
   ): Promise<ClimbingSession> {
-    // Trust the incoming timezone-aware moment as-is — never clear the time.
-    const date = new Date(dto.date);
+    const data = await this.sessionWriteData(userId, dto);
+    const session = await this.prisma.climbingSession.create({
+      data: { userId, ...data },
+    });
+    this.logger.log(
+      `Created ${dto.format.toLowerCase()} session ${session.id} for user ${userId}`,
+    );
+    return session;
+  }
 
-    if (dto.format === SessionFormat.HISTOGRAM) {
-      const blocks = dto.blocks ?? [];
-      for (const block of blocks) {
-        await this.assertGradesBelongToScale(userId, block);
-      }
-      const session = await this.prisma.climbingSession.create({
-        data: {
-          userId,
-          date,
+  /**
+   * Replaces a session wholesale (#94): its date, metadata and format-specific
+   * content. Blocks with their entries and competition entries are dropped and
+   * recreated in one transaction, so a failed write leaves the old session
+   * intact. Another user's session is reported as not found.
+   */
+  async updateSession(
+    userId: string,
+    id: string,
+    dto: CreateSessionDto,
+  ): Promise<ClimbingSession> {
+    await this.assertOwnSession(userId, id);
+    const data = await this.sessionWriteData(userId, dto);
+    const session = await this.prisma.$transaction(async (tx) => {
+      await tx.sessionBlock.deleteMany({ where: { sessionId: id } });
+      await tx.competitionEntry.deleteMany({ where: { sessionId: id } });
+      return tx.climbingSession.update({ where: { id }, data });
+    });
+    this.logger.log(
+      `Updated ${dto.format.toLowerCase()} session ${id} for user ${userId}`,
+    );
+    return session;
+  }
+
+  /** Deletes a session; its blocks, entries and results cascade (#94). */
+  async deleteSession(userId: string, id: string): Promise<void> {
+    const { count } = await this.prisma.climbingSession.deleteMany({
+      where: { id, userId },
+    });
+    if (count === 0) {
+      throw new NotFoundException(`Climbing session ${id} not found`);
+    }
+    this.logger.log(`Deleted climbing session ${id} for user ${userId}`);
+  }
+
+  private async assertOwnSession(userId: string, id: string): Promise<void> {
+    const session = await this.prisma.climbingSession.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (!session) {
+      throw new NotFoundException(`Climbing session ${id} not found`);
+    }
+  }
+
+  /**
+   * The session columns and nested children written by both create and update.
+   * Branches on format: a HISTOGRAM session carries its blocks with entries
+   * (after enforcing grade↔scale integrity per block) and clears the
+   * competition-only fields; a COMPETITION session carries its config and
+   * per-route results. The incoming timezone-aware moment is trusted as-is —
+   * the time is never cleared.
+   */
+  private async sessionWriteData(
+    userId: string,
+    dto: CreateSessionDto,
+  ): Promise<Omit<Prisma.ClimbingSessionUncheckedCreateInput, 'userId'>> {
+    const common = {
+      date: new Date(dto.date),
+      durationMin: dto.durationMin ?? null,
+      kcal: dto.kcal ?? null,
+      notes: dto.notes ?? null,
+    };
+
+    switch (dto.format) {
+      case SessionFormat.HISTOGRAM: {
+        const blocks = dto.blocks ?? [];
+        for (const block of blocks) {
+          await this.assertGradesBelongToScale(userId, block);
+        }
+        return {
+          ...common,
           format: SessionFormat.HISTOGRAM,
-          durationMin: dto.durationMin ?? null,
-          kcal: dto.kcal ?? null,
-          notes: dto.notes ?? null,
+          discipline: null,
+          compConfig: Prisma.DbNull,
+          name: null,
           blocks: {
             create: blocks.map((b) => ({
               discipline: b.discipline,
@@ -387,37 +456,25 @@ export class ClimbingService {
               },
             })),
           },
-        },
-      });
-      this.logger.log(
-        `Created histogram session ${session.id} (${blocks.map((b) => b.discipline).join('+')})`,
-      );
-      return session;
+        };
+      }
+      case SessionFormat.COMPETITION:
+        return {
+          ...common,
+          format: SessionFormat.COMPETITION,
+          discipline: dto.discipline ?? Discipline.BOULDER,
+          compConfig: dto.compConfig as unknown as Prisma.InputJsonValue,
+          name: dto.name?.trim() ?? null,
+          competitionEntries: {
+            create: (dto.competitionEntries ?? []).map((e) => ({
+              position: e.position,
+              zonesReached: e.zonesReached,
+              top: e.top,
+              flash: e.flash,
+            })),
+          },
+        };
     }
-
-    const session = await this.prisma.climbingSession.create({
-      data: {
-        userId,
-        date,
-        discipline: dto.discipline ?? Discipline.BOULDER,
-        format: SessionFormat.COMPETITION,
-        compConfig: dto.compConfig as unknown as Prisma.InputJsonValue,
-        name: dto.name?.trim() ?? null,
-        durationMin: dto.durationMin ?? null,
-        kcal: dto.kcal ?? null,
-        notes: dto.notes ?? null,
-        competitionEntries: {
-          create: (dto.competitionEntries ?? []).map((e) => ({
-            position: e.position,
-            zonesReached: e.zonesReached,
-            top: e.top,
-            flash: e.flash,
-          })),
-        },
-      },
-    });
-    this.logger.log(`Created competition session ${session.id}`);
-    return session;
   }
 
   /**

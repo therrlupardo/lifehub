@@ -95,6 +95,22 @@ describe('History (#44)', () => {
     );
   });
 
+  it('links an expanded session to its edit form (#94)', () => {
+    const fixture = flushFirstPage({ items: [item()], nextCursor: null });
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="edit-session"]')).toBeNull();
+
+    el.querySelector<HTMLButtonElement>('.lh-history__row')?.click();
+    fixture.detectChanges();
+
+    const link = el.querySelector<HTMLAnchorElement>(
+      '[data-testid="edit-session"]',
+    );
+    expect(link?.getAttribute('href')).toBe(
+      `/climbing/sessions/${item().id}/edit`,
+    );
+  });
+
   it('renders a combined session with stacked, captioned mini-histograms (#67)', () => {
     const combo = item({
       disciplines: ['BOULDER', 'ROPE'],

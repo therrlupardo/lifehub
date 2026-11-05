@@ -2,9 +2,13 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import {
@@ -96,5 +100,27 @@ export class ClimbingController {
     validateCreateSession(dto);
     const session = await this.climbing.createSession(userId, dto);
     return { id: session.id };
+  }
+
+  /** Replace a session's date, metadata and content (#94). */
+  @Put('sessions/:id')
+  async updateSession(
+    @CurrentUser() userId: string,
+    @Param('id') id: string,
+    @Body() dto: CreateSessionDto,
+  ): Promise<{ id: string }> {
+    validateCreateSession(dto);
+    const session = await this.climbing.updateSession(userId, id, dto);
+    return { id: session.id };
+  }
+
+  /** Delete a session with its blocks and results (#94). */
+  @Delete('sessions/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteSession(
+    @CurrentUser() userId: string,
+    @Param('id') id: string,
+  ): Promise<void> {
+    await this.climbing.deleteSession(userId, id);
   }
 }
