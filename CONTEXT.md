@@ -204,7 +204,7 @@ Comiesięczna sesja wprowadzania danych za miesiąc kalendarzowy: wyciąg, stany
 _Avoid_: import (to tylko jeden jego krok).
 
 **Podsumowanie**:
-Ostatni krok kreatora miesiąca, który sprawdza, czy zmiana majątku netto równa się przychodom minus wydatkom plus wynikom inwestycyjnym. Różnica to kwota **niewyjaśniona** (sam rachunek to *uzgodnienie*).
+Ostatni krok kreatora miesiąca, który sprawdza, czy zmiana majątku netto równa się przychodom minus wydatkom plus wynikom inwestycyjnym. Różnica to kwota **niewyjaśniona** (sam rachunek to _uzgodnienie_).
 
 **Stopa oszczędności**:
 (przychody − wydatki) / przychody w danym miesiącu. Przelewy własne nie są wydatkiem, więc wpłaty na IKE jej nie obniżają.
