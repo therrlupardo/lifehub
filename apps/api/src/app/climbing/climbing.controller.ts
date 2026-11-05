@@ -1,4 +1,17 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  CHART_GRANULARITIES,
+  isChartGranularity,
+  type GradeChartView,
+} from '@lifehub/domain';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { ClimbingService } from './climbing.service';
 import {
@@ -50,6 +63,22 @@ export class ClimbingController {
     @CurrentUser() userId: string,
   ): Promise<{ thisYear: number }> {
     return this.climbing.sessionStats(userId);
+  }
+
+  /** Grade progression chart (#51): ascents per grade per period on one scale. */
+  @Get('stats/grades')
+  async gradeChart(
+    @CurrentUser() userId: string,
+    @Query('granularity') granularity?: string,
+    @Query('scaleId') scaleId?: string,
+  ): Promise<GradeChartView> {
+    const period = granularity || 'month';
+    if (!isChartGranularity(period)) {
+      throw new BadRequestException(
+        `granularity must be ${CHART_GRANULARITIES.join('|')}`,
+      );
+    }
+    return this.climbing.gradeChart(userId, period, scaleId || undefined);
   }
 
   /** Full detail of a single session. */

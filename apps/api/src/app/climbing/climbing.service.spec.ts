@@ -409,3 +409,113 @@ describe('ClimbingService.listSessions', () => {
     );
   });
 });
+
+describe('ClimbingService.gradeChart', () => {
+  const MURALL = {
+    id: 'murall',
+    name: 'Murall',
+    grades: [
+      { rank: 1, label: '1' },
+      { rank: 2, label: '2' },
+    ],
+  };
+  const FONT = { id: 'font', name: 'Font', grades: [{ rank: 6, label: '6A' }] };
+
+  function entry(scaleId: string, date: string, rank: number, count: number) {
+    return {
+      count,
+      grade: { rank },
+      block: { scaleId, session: { date: new Date(date) } },
+    };
+  }
+
+  function serviceWith(entries: unknown[], scales: unknown[]) {
+    const findEntries = jest.fn().mockResolvedValue(entries);
+    const findScales = jest.fn().mockResolvedValue(scales);
+    const prisma = {
+      sessionEntry: { findMany: findEntries },
+      gradeScale: { findMany: findScales },
+    } as unknown as PrismaService;
+    return { service: new ClimbingService(prisma), findEntries, findScales };
+  }
+
+  beforeEach(() => jest.useFakeTimers().setSystemTime(new Date('2026-06-30')));
+  afterEach(() => jest.useRealTimers());
+
+  it('charts graded histogram ascents of the requested scale', async () => {
+    const { service, findEntries } = serviceWith(
+      [
+        entry('murall', '2026-04-10T18:00:00Z', 1, 3),
+        entry('murall', '2026-06-10T18:00:00Z', 2, 1),
+        entry('font', '2026-06-12T18:00:00Z', 6, 2),
+      ],
+      [MURALL, FONT],
+    );
+
+    const view = await service.gradeChart('u1', 'month', 'murall');
+
+    expect(findEntries.mock.calls[0][0].where).toEqual({
+      gradeId: { not: null },
+      count: { gt: 0 },
+      block: { session: { userId: 'u1', format: SessionFormat.HISTOGRAM } },
+    });
+    expect(view).toEqual({
+      scales: [
+        { id: 'murall', name: 'Murall' },
+        { id: 'font', name: 'Font' },
+      ],
+      scaleId: 'murall',
+      granularity: 'month',
+      periods: ['2026-04', '2026-05', '2026-06'],
+      series: [
+        { rank: 1, label: '1', counts: [3, 0, 0] },
+        { rank: 2, label: '2', counts: [0, 0, 1] },
+      ],
+    });
+  });
+
+  it('defaults to the scale with the most ascents in the last 90 days', async () => {
+    const { service } = serviceWith(
+      [
+        entry('murall', '2025-01-10T18:00:00Z', 1, 50),
+        entry('font', '2026-06-12T18:00:00Z', 6, 2),
+        entry('murall', '2026-06-01T18:00:00Z', 1, 1),
+      ],
+      [MURALL, FONT],
+    );
+
+    expect((await service.gradeChart('u1', 'year')).scaleId).toBe('font');
+  });
+
+  it('falls back to the most recently used scale', async () => {
+    const { service } = serviceWith(
+      [
+        entry('font', '2024-02-01T18:00:00Z', 6, 9),
+        entry('murall', '2025-01-10T18:00:00Z', 1, 1),
+      ],
+      [MURALL, FONT],
+    );
+
+    expect((await service.gradeChart('u1', 'year')).scaleId).toBe('murall');
+  });
+
+  it('is empty without any graded ascents', async () => {
+    const { service } = serviceWith([], []);
+
+    expect(await service.gradeChart('u1', 'month')).toEqual({
+      scales: [],
+      scaleId: null,
+      granularity: 'month',
+      periods: [],
+      series: [],
+    });
+  });
+
+  it('rejects a scale the user does not own', async () => {
+    const { service } = serviceWith([], []);
+
+    await expect(service.gradeChart('u1', 'month', 'other')).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+});

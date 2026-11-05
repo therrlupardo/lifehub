@@ -28,6 +28,13 @@ export const appRoutes: Route[] = [
           import('./climbing/history/history').then((m) => m.History),
       },
       {
+        // Grade progression charts (#51); lazy so chart.js stays out of the
+        // history bundle.
+        path: 'climbing/stats',
+        loadComponent: () =>
+          import('./climbing/stats/stats').then((m) => m.ClimbingStats),
+      },
+      {
         // Annual goals management: list with a year switch (#46).
         path: 'goals',
         loadComponent: () =>

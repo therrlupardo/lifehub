@@ -1,5 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import type { ChartGranularity, GradeChartView } from '@lifehub/domain';
 import { Observable } from 'rxjs';
 
 import {
@@ -137,5 +138,20 @@ export class ClimbingService {
   /** Session counts for the header — currently just this year's total. */
   sessionStats(): Observable<{ thisYear: number }> {
     return this.http.get<{ thisYear: number }>('/api/climbing/stats');
+  }
+
+  /**
+   * Grade progression chart (#51) of one scale per period; without `scaleId`
+   * the API picks the default (most used in the last 90 days).
+   */
+  gradeChart(
+    granularity: ChartGranularity,
+    scaleId?: string | null,
+  ): Observable<GradeChartView> {
+    let params = new HttpParams().set('granularity', granularity);
+    if (scaleId) params = params.set('scaleId', scaleId);
+    return this.http.get<GradeChartView>('/api/climbing/stats/grades', {
+      params,
+    });
   }
 }

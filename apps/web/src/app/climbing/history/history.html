@@ -8,9 +8,18 @@
       </p>
       }
     </div>
-    <a class="lh-history__add" routerLink="/climbing/new">
-      <lh-icon name="ui/plus" [size]="18" /> Dodaj sesję
-    </a>
+    <div class="lh-history__actions">
+      <a
+        class="lh-history__charts"
+        routerLink="/climbing/stats"
+        data-testid="history-charts"
+      >
+        <i class="pi pi-chart-bar" aria-hidden="true"></i> Wykresy
+      </a>
+      <a class="lh-history__add" routerLink="/climbing/new">
+        <lh-icon name="ui/plus" [size]="18" /> Dodaj sesję
+      </a>
+    </div>
   </header>
 
   @if (initial() && loading()) {

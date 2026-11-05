@@ -1,0 +1,64 @@
+<div class="lh-climbing-stats">
+  <lh-back-link link="/climbing/history" label="Wspinaczka" />
+
+  <header class="lh-climbing-stats__head">
+    <h1 class="lh-climbing-stats__title">Przejścia per wycena</h1>
+  </header>
+
+  @if (chart.error() && !view()) {
+  <div class="lh-climbing-stats__state" data-testid="stats-error">
+    <p>Nie udało się wczytać wykresu.</p>
+    <p-button
+      label="Spróbuj ponownie"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      size="small"
+      (onClick)="chart.reload()"
+      data-testid="stats-retry"
+    />
+  </div>
+  } @else if (!view()) {
+  <p class="lh-climbing-stats__state" data-testid="stats-loading">Ładowanie…</p>
+  } @else if (!view()!.scaleId) {
+  <div class="lh-climbing-stats__state" data-testid="stats-empty">
+    <p>Brak sesji z wycenionymi przejściami.</p>
+    <a class="lh-climbing-stats__add" routerLink="/climbing/new">
+      <i class="pi pi-plus" aria-hidden="true"></i> Dodaj sesję
+    </a>
+  </div>
+  } @else {
+  <div class="lh-climbing-stats__controls">
+    <p-select
+      [options]="view()!.scales"
+      optionLabel="name"
+      optionValue="id"
+      [ngModel]="view()!.scaleId"
+      (ngModelChange)="scaleId.set($event)"
+      ariaLabel="Skala"
+      data-testid="stats-scale"
+    />
+    <p-selectbutton
+      [options]="granularityOptions"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      [ngModel]="granularity()"
+      (ngModelChange)="granularity.set($event)"
+      data-testid="stats-granularity"
+    />
+  </div>
+
+  @if (chartData(); as data) {
+  <div class="lh-climbing-stats__chart">
+    <p-chart
+      type="bar"
+      [data]="data"
+      [options]="chartOptions()"
+      height="100%"
+      ariaLabel="Liczba przejść per wycena w kolejnych okresach"
+      data-testid="stats-chart"
+    />
+  </div>
+  } }
+</div>
