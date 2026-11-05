@@ -6,6 +6,11 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import {
+  ConfirmationService,
+  MessageService,
+  type Confirmation,
+} from 'primeng/api';
 import { History } from './history';
 import type { SessionListItem, SessionPage } from '../climbing.service';
 
@@ -45,6 +50,7 @@ describe('History (#44)', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
+        MessageService,
       ],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
@@ -92,6 +98,74 @@ describe('History (#44)', () => {
     expect(el.querySelectorAll('.lh-history__hist-row').length).toBe(3);
     expect(el.querySelector('.lh-history__notes')?.textContent).toBe(
       'nice one',
+    );
+  });
+
+  /** Makes the component's confirmation popup accept immediately. */
+  function autoConfirm(fixture: ComponentFixture<History>): void {
+    const confirmation = fixture.debugElement.injector.get(ConfirmationService);
+    vi.spyOn(confirmation, 'confirm').mockImplementation(
+      (options: Confirmation) => {
+        options.accept?.();
+        return confirmation;
+      },
+    );
+  }
+
+  it('deletes an expanded session after confirmation and drops it from the feed (#94)', () => {
+    const year = new Date().getFullYear();
+    const fixture = flushFirstPage(
+      {
+        items: [
+          item({ id: 'a', date: `${year}-03-01T18:00:00Z` }),
+          item({ id: 'b' }),
+        ],
+        nextCursor: null,
+      },
+      5,
+    );
+    const el = fixture.nativeElement as HTMLElement;
+    autoConfirm(fixture);
+    const addSpy = vi.spyOn(TestBed.inject(MessageService), 'add');
+
+    el.querySelector<HTMLButtonElement>('.lh-history__row')?.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>(
+      '[data-testid="delete-session"]',
+    )?.click();
+
+    const req = httpMock.expectOne('/api/climbing/sessions/a');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+    fixture.detectChanges();
+
+    expect(el.querySelectorAll('.lh-history__row').length).toBe(1);
+    expect(el.textContent).toContain('4 treningi');
+    expect(addSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'success' }),
+    );
+  });
+
+  it('keeps the session and shows an error toast when deleting fails (#94)', () => {
+    const fixture = flushFirstPage({ items: [item()], nextCursor: null });
+    const el = fixture.nativeElement as HTMLElement;
+    autoConfirm(fixture);
+    const addSpy = vi.spyOn(TestBed.inject(MessageService), 'add');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    el.querySelector<HTMLButtonElement>('.lh-history__row')?.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>(
+      '[data-testid="delete-session"]',
+    )?.click();
+    httpMock
+      .expectOne('/api/climbing/sessions/s1')
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(el.querySelectorAll('.lh-history__row').length).toBe(1);
+    expect(addSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'error' }),
     );
   });
 
@@ -294,6 +368,7 @@ describe('History deep link (?session=<id>, #48)', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([{ path: 'climbing/history', component: History }]),
+        MessageService,
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);

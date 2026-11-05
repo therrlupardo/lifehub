@@ -12,7 +12,9 @@ import {
 } from '@angular/core';
 import { inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { ConfirmPopup } from 'primeng/confirmpopup';
 import { Icon } from '../../shared/icon/icon';
 import { entryToLevel } from '../competition/competition-ladder';
 import { CompetitionMap } from '../competition/competition-map';
@@ -50,10 +52,21 @@ const DISCIPLINE_LABEL: Record<Discipline, string> = {
  * `?session=<id>` deep-links to one session (#48, goal contribution history):
  * it starts expanded, and pages load until it is in the feed, then it is
  * scrolled into view.
+ *
+ * An expanded session can be edited (opens the prefilled stepper) or deleted
+ * after confirmation, which drops it from the feed in place (#94).
  */
 @Component({
   selector: 'lh-climbing-history',
-  imports: [RouterLink, ButtonModule, Icon, CompetitionMap, CompetitionStep],
+  imports: [
+    RouterLink,
+    ButtonModule,
+    ConfirmPopup,
+    Icon,
+    CompetitionMap,
+    CompetitionStep,
+  ],
+  providers: [ConfirmationService],
   templateUrl: './history.html',
   styleUrl: './history.scss',
   encapsulation: ViewEncapsulation.None,
@@ -62,6 +75,8 @@ export class History implements OnDestroy {
   private readonly climbing = inject(ClimbingService);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly confirmation = inject(ConfirmationService);
+  private readonly messages = inject(MessageService);
 
   /** Sentinel at the end of the feed; visible → load the next page. */
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
@@ -82,6 +97,8 @@ export class History implements OnDestroy {
   /** Per-route ladder levels of a competition, computed once per item. */
   private readonly levelsCache = new WeakMap<SessionListItem, number[]>();
   private readonly open = signal<string | null>(null);
+  /** Id of the session whose delete request is in flight. */
+  protected readonly deleting = signal<string | null>(null);
 
   // region deep link
   /** Session requested via `?session=<id>`, until it is found (or given up on). */
@@ -195,6 +212,56 @@ export class History implements OnDestroy {
   protected toggle(id: string): void {
     this.open.update((cur) => (cur === id ? null : id));
   }
+
+  // region delete
+  protected confirmDelete(event: Event, session: SessionListItem): void {
+    this.confirmation.confirm({
+      target: event.currentTarget as EventTarget,
+      message: 'Usunąć tę sesję?',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Usuń',
+      rejectLabel: 'Anuluj',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', text: true },
+      accept: () => this.delete(session),
+    });
+  }
+
+  /** Deletes the session and drops it from the feed and the year count. */
+  private delete(session: SessionListItem): void {
+    if (this.deleting()) return;
+    this.deleting.set(session.id);
+    this.climbing.deleteSession(session.id).subscribe({
+      next: () => {
+        this.deleting.set(null);
+        this.items.update((items) =>
+          items.filter((item) => item.id !== session.id),
+        );
+        if (new Date(session.date).getFullYear() === this.year) {
+          this.thisYear.update((count) =>
+            count === null ? null : Math.max(0, count - 1),
+          );
+        }
+        this.messages.add({
+          severity: 'success',
+          summary: 'Usunięto',
+          detail: 'Sesja została usunięta',
+          life: 3000,
+        });
+      },
+      error: (error: unknown) => {
+        console.warn(`[history] deleting session ${session.id} failed`, error);
+        this.deleting.set(null);
+        this.messages.add({
+          severity: 'error',
+          summary: 'Błąd',
+          detail: 'Nie udało się usunąć sesji',
+          life: 5000,
+        });
+      },
+    });
+  }
+  // endregion
 
   /** A competition's routes as ladder levels (0 = nothing), by position. */
   protected compLevels(s: SessionListItem): number[] {

@@ -281,8 +281,19 @@
     color: var(--p-text-muted-color);
   }
 
-  &__edit {
-    justify-self: end;
+  &__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  &__action {
     text-decoration: none;
   }
 
