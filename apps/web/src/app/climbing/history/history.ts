@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ButtonModule } from 'primeng/button';
 import { Icon } from '../../shared/icon/icon';
 import { entryToLevel } from '../competition/competition-ladder';
 import { CompetitionMap } from '../competition/competition-map';
@@ -52,7 +53,7 @@ const DISCIPLINE_LABEL: Record<Discipline, string> = {
  */
 @Component({
   selector: 'lh-climbing-history',
-  imports: [RouterLink, Icon, CompetitionMap, CompetitionStep],
+  imports: [RouterLink, ButtonModule, Icon, CompetitionMap, CompetitionStep],
   templateUrl: './history.html',
   styleUrl: './history.scss',
   encapsulation: ViewEncapsulation.None,

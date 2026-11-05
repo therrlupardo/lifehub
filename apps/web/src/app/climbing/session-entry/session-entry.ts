@@ -5,13 +5,16 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   ViewEncapsulation,
 } from '@angular/core';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { form, FormField } from '@angular/forms/signals';
-import { Router } from '@angular/router';
-import { MessageService } from 'primeng/api';
+import { ActivatedRoute, Router } from '@angular/router';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { ConfirmPopup } from 'primeng/confirmpopup';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
@@ -24,10 +27,12 @@ import {
   Discipline,
   GradeScale,
   SessionBlockInput,
+  SessionDetail,
   SessionEntryInput,
 } from '../climbing.service';
 import {
   CompetitionConfig,
+  entryToLevel,
   levelToEntry,
   summarize,
 } from '../competition/competition-ladder';
@@ -86,24 +91,24 @@ interface SessionModel {
 /**
  * Returns the picked day carrying a real time-of-day. The datepicker (dataType
  * "date") yields a Date at local midnight; the session is entered after
- * training, so a zeroed clock is replaced with "now" — the time is never zeroed
- * (dates convention). A same-day pick that still holds a time is left untouched.
+ * training, so a zeroed clock is replaced with the time of `clock` — "now" for
+ * a new session, the original time for an edited one (#94). The time is never
+ * zeroed (dates convention). A pick that still holds a time is left untouched.
  */
-function toEventDate(picked: Date): Date {
+function toEventDate(picked: Date, clock = new Date()): Date {
   const zeroed =
     picked.getHours() === 0 &&
     picked.getMinutes() === 0 &&
     picked.getSeconds() === 0 &&
     picked.getMilliseconds() === 0;
   if (!zeroed) return picked;
-  const now = new Date();
   return new Date(
     picked.getFullYear(),
     picked.getMonth(),
     picked.getDate(),
-    now.getHours(),
-    now.getMinutes(),
-    now.getSeconds(),
+    clock.getHours(),
+    clock.getMinutes(),
+    clock.getSeconds(),
   );
 }
 
@@ -161,6 +166,9 @@ function seedScale(list: GradeScale[], d: Discipline, combo: boolean): string {
  * PrimeNG inputs; scales load through an httpResource. The entry is created
  * AFTER the session — histogram only, no per-ascent timestamps (competitions
  * are a separate flow, #19).
+ *
+ * `climbing/sessions/:id/edit` opens the same stepper prefilled with a saved
+ * session (#94): saving replaces it, and it can be deleted from step 3.
  */
 @Component({
   selector: 'lh-session-entry',
@@ -177,8 +185,10 @@ function seedScale(list: GradeScale[], d: Discipline, combo: boolean): string {
     TextareaModule,
     CompetitionStep,
     CompetitionMap,
+    ConfirmPopup,
     Icon,
   ],
+  providers: [ConfirmationService],
   templateUrl: './session-entry.html',
   styleUrl: './session-entry.scss',
   // None so BEM class names (all `lh-*`-prefixed) can reach the inner elements
@@ -187,10 +197,45 @@ function seedScale(list: GradeScale[], d: Discipline, combo: boolean): string {
 })
 export class SessionEntry {
   private readonly climbing = inject(ClimbingService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
   /** Whether the current scales were seeded for the combined pick; null = not yet. */
   private seededForCombo: boolean | null = null;
+
+  // region edit mode
+  private readonly paramMap = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
+  /** Edited session id (#94); `null` when entering a new session. */
+  protected readonly sessionId = computed(() => this.paramMap().get('id'));
+  protected readonly isEdit = computed(() => this.sessionId() !== null);
+
+  /** The edited session (idle when entering a new one). */
+  protected readonly editedSession = rxResource<
+    SessionDetail | undefined,
+    string | undefined
+  >({
+    params: () => this.sessionId() ?? undefined,
+    stream: ({ params }) => this.climbing.getSession(params),
+  });
+
+  /** The form is usable: always when creating, once loaded when editing. */
+  protected readonly ready = computed(
+    () => !this.isEdit() || this.editedSession.hasValue(),
+  );
+
+  /** Id of the session the model was last filled from. */
+  private populatedFor: string | null = null;
+  /** Scales of the edited session's blocks — they win over seeded defaults. */
+  private readonly editedScaleIds = signal<Partial<Record<Discipline, string>>>(
+    {},
+  );
+  /** Original moment of the edited session; keeps its time on a re-picked day. */
+  private editedDate: Date | null = null;
+  protected readonly deleting = signal(false);
+  // endregion
 
   protected readonly step = signal<1 | 2 | 3>(1);
 
@@ -286,21 +331,129 @@ export class SessionEntry {
   constructor() {
     // Seed both disciplines' scales once the list arrives, and re-seed when the
     // pick crosses between a single discipline and the combined training —
-    // each has its own defaults (see `seedScale`).
+    // each has its own defaults (see `seedScale`). An edited session's own
+    // scales always win (#94).
     effect(() => {
       const list = this.scales.value();
       const combo = this.isCombo();
+      const edited = this.editedScaleIds();
       if (list.length === 0 || combo === this.seededForCombo) return;
       this.seededForCombo = combo;
       this.model.update((m) => ({
         ...m,
         scaleIds: {
-          BOULDER: seedScale(list, 'BOULDER', combo),
-          ROPE: seedScale(list, 'ROPE', combo),
+          BOULDER: edited.BOULDER ?? seedScale(list, 'BOULDER', combo),
+          ROPE: edited.ROPE ?? seedScale(list, 'ROPE', combo),
         },
       }));
     });
+
+    // Fill the form from the edited session once it arrives (#94).
+    effect(() => {
+      const session = this.editedSession.hasValue()
+        ? this.editedSession.value()
+        : undefined;
+      if (!session || session.id === this.populatedFor) return;
+      this.populatedFor = session.id;
+      untracked(() => this.populate(session));
+    });
   }
+
+  // region edit mode
+  /**
+   * Maps a saved session onto the form: a histogram's blocks become the
+   * discipline pick, scales and per-grade counts; a competition its config,
+   * name and ladder levels. Duration splits back into hours and minutes.
+   */
+  private populate(session: SessionDetail): void {
+    this.editedDate = new Date(session.date);
+    const duration = session.durationMin;
+    const base = {
+      date: new Date(session.date),
+      hours: duration ? Math.floor(duration / 60) : null,
+      minutes: duration ? duration % 60 : null,
+      seconds: null,
+      kcal: session.kcal,
+      notes: session.notes ?? '',
+    };
+
+    switch (session.format) {
+      case 'COMPETITION': {
+        const config = session.compConfig ?? this.config();
+        this.mode.set('COMP');
+        this.config.set(config);
+        this.competitionName.set(session.name ?? '');
+        this.levels.set(
+          session.competitionEntries.map((entry) =>
+            entryToLevel(entry, config),
+          ),
+        );
+        this.ensureLevels();
+        this.model.update((m) => ({ ...m, ...base, discipline: 'BOULDER' }));
+        return;
+      }
+      case 'HISTOGRAM': {
+        const scaleIds: Partial<Record<Discipline, string>> = {};
+        const counts: Record<Discipline, Record<string, number>> = {
+          BOULDER: {},
+          ROPE: {},
+        };
+        for (const block of session.blocks) {
+          scaleIds[block.discipline] = block.scaleId;
+          for (const entry of block.entries) {
+            counts[block.discipline][entry.gradeId ?? SPECIAL] = entry.count;
+          }
+        }
+        const discipline: DisciplineChoice =
+          session.blocks.length > 1
+            ? 'COMBO'
+            : (session.blocks[0]?.discipline ?? 'BOULDER');
+        this.mode.set('SCALE');
+        this.model.update((m) => ({ ...m, ...base, discipline, counts }));
+        // Re-seed so the session's own scales replace the defaults.
+        this.seededForCombo = null;
+        this.editedScaleIds.set(scaleIds);
+        return;
+      }
+    }
+  }
+
+  protected confirmDelete(event: Event): void {
+    this.confirmation.confirm({
+      target: event.currentTarget as EventTarget,
+      message: 'Usunąć tę sesję?',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Usuń',
+      rejectLabel: 'Anuluj',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', text: true },
+      accept: () => this.delete(),
+    });
+  }
+
+  private delete(): void {
+    const id = this.sessionId();
+    if (!id || this.deleting()) return;
+    this.deleting.set(true);
+    this.error.set(false);
+    this.climbing.deleteSession(id).subscribe({
+      next: () => {
+        this.messages.add({
+          severity: 'success',
+          summary: 'Usunięto',
+          detail: 'Sesja została usunięta',
+          life: 3000,
+        });
+        void this.router.navigateByUrl('/climbing/history');
+      },
+      error: (error: unknown) => {
+        console.warn(`SessionEntry: deleting session ${id} failed`, error);
+        this.deleting.set(false);
+        this.error.set(true);
+      },
+    });
+  }
+  // endregion
 
   private blockView(d: Discipline): BlockView {
     const counts = this.model().counts[d];
@@ -438,7 +591,7 @@ export class SessionEntry {
     if (this.mode() === 'COMP') {
       const cfg = this.config();
       const request: CreateSessionRequest = {
-        date: toEventDate(model.date).toISOString(),
+        date: this.eventDate(model),
         discipline: 'BOULDER',
         format: 'COMPETITION',
         name: this.competitionName().trim(),
@@ -457,29 +610,48 @@ export class SessionEntry {
     }
 
     if (!this.canLeaveStep1() || this.totalAscents() === 0) return;
-    this.send(this.buildRequest(model), () => this.rememberChoices(model));
+    // An edit corrects an old session — it is not "the last training".
+    const remember = this.isEdit()
+      ? undefined
+      : () => this.rememberChoices(model);
+    this.send(this.buildRequest(model), remember);
   }
 
-  /** Shared save flow: POST the session, toast, and redirect on success. */
+  /**
+   * Shared save flow: POST a new session or PUT the edited one (#94), toast,
+   * and return to the history — an edited session opens expanded there.
+   */
   private send(request: CreateSessionRequest, remember?: () => void): void {
+    const id = this.sessionId();
     this.submitting.set(true);
     this.error.set(false);
-    this.climbing.createSession(request).subscribe({
+    const save = id
+      ? this.climbing.updateSession(id, request)
+      : this.climbing.createSession(request);
+    save.subscribe({
       next: () => {
         remember?.();
         this.messages.add({
           severity: 'success',
           summary: 'Zapisano',
-          detail: 'Sesja została dodana',
+          detail: id ? 'Zmiany zostały zapisane' : 'Sesja została dodana',
           life: 3000,
         });
-        void this.router.navigateByUrl('/climbing/history');
+        void this.router.navigateByUrl(
+          id ? `/climbing/history?session=${id}` : '/climbing/history',
+        );
       },
-      error: () => {
+      error: (error: unknown) => {
+        console.warn('SessionEntry: saving the session failed', error);
         this.submitting.set(false);
         this.error.set(true);
       },
     });
+  }
+
+  /** The session moment as ISO; an edit keeps its original time of day. */
+  private eventDate(model: SessionModel): string {
+    return toEventDate(model.date, this.editedDate ?? new Date()).toISOString();
   }
 
   /**
@@ -503,7 +675,7 @@ export class SessionEntry {
     }
 
     return {
-      date: toEventDate(model.date).toISOString(),
+      date: this.eventDate(model),
       format: 'HISTOGRAM',
       durationMin: this.durationMin(model),
       kcal: model.kcal ?? undefined,

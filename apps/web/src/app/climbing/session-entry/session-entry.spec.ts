@@ -3,11 +3,17 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
-import { MessageService } from 'primeng/api';
-import { GradeScale } from '../climbing.service';
+import { RouterTestingHarness } from '@angular/router/testing';
+import {
+  ConfirmationService,
+  MessageService,
+  type Confirmation,
+} from 'primeng/api';
+import { GradeScale, SessionDetail } from '../climbing.service';
 import { SessionEntry } from './session-entry';
 
 const SCALE: GradeScale = {
@@ -578,5 +584,201 @@ describe('SessionEntry', () => {
       );
       expect(navigateSpy).toHaveBeenCalledWith('/climbing/history');
     });
+  });
+});
+
+@Component({ template: '' })
+class HistoryStub {}
+
+describe('SessionEntry — editing a saved session (#94)', () => {
+  let httpMock: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  const COMBO_SESSION: SessionDetail = {
+    id: 'sess-1',
+    date: '2026-05-01T18:30:00.000Z',
+    discipline: null,
+    format: 'HISTOGRAM',
+    name: null,
+    compConfig: null,
+    durationMin: 95,
+    kcal: 600,
+    notes: 'stara notatka',
+    blocks: [
+      {
+        discipline: 'BOULDER',
+        scaleId: 'scale-1',
+        entries: [
+          { gradeId: 'g5', count: 3 },
+          { gradeId: null, count: 1 },
+        ],
+      },
+      {
+        discipline: 'ROPE',
+        scaleId: 'scale-r',
+        entries: [{ gradeId: 'r2', count: 2 }],
+      },
+    ],
+    competitionEntries: [],
+  };
+
+  const COMP_SESSION: SessionDetail = {
+    id: 'comp-1',
+    date: '2026-04-12T10:00:00.000Z',
+    discipline: 'BOULDER',
+    format: 'COMPETITION',
+    name: 'MP 2026',
+    compConfig: { zoneCount: 1, flashTracked: false, positionCount: 2 },
+    durationMin: null,
+    kcal: null,
+    notes: null,
+    blocks: [],
+    competitionEntries: [
+      { position: 1, zonesReached: 1, top: true, flash: false },
+      { position: 2, zonesReached: 1, top: false, flash: false },
+    ],
+  };
+
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+        provideRouter([
+          { path: 'climbing/sessions/:id/edit', component: SessionEntry },
+          { path: 'climbing/history', component: HistoryStub },
+        ]),
+        MessageService,
+      ],
+    }).compileComponents();
+    httpMock = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => httpMock.verify());
+
+  // region helpers
+  function el(testid: string): HTMLElement {
+    const found = (
+      harness.routeNativeElement as HTMLElement
+    ).querySelector<HTMLElement>(`[data-testid="${testid}"]`);
+    if (!found) throw new Error(`missing [data-testid="${testid}"]`);
+    return found;
+  }
+
+  function click(testid: string): void {
+    (el(testid).querySelector('button') ?? el(testid)).click();
+    TestBed.tick();
+  }
+
+  /** Opens the edit route and answers the scales + session requests. */
+  async function openEdit(session: SessionDetail): Promise<void> {
+    await harness.navigateByUrl(`/climbing/sessions/${session.id}/edit`);
+    TestBed.tick();
+    httpMock.expectOne('/api/climbing/scales').flush([SCALE, ROPE_SCALE]);
+    httpMock.expectOne(`/api/climbing/sessions/${session.id}`).flush(session);
+    await harness.fixture.whenStable();
+    TestBed.tick();
+  }
+  // endregion
+
+  it('prefills a combined session and saves it with PUT, keeping its time', async () => {
+    await openEdit(COMBO_SESSION);
+    const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    click('step-tab-2');
+    expect(el('count-5').textContent?.trim()).toBe('3');
+    click('inc-5'); // grade "5" → 4
+
+    click('step-tab-3');
+    expect(el('save-button').textContent).toContain('Zapisz zmiany');
+    click('save-button');
+
+    const req = httpMock.expectOne('/api/climbing/sessions/sess-1');
+    expect(req.request.method).toBe('PUT');
+    const body = req.request.body;
+    expect(body.date).toBe(COMBO_SESSION.date);
+    expect(body.durationMin).toBe(95);
+    expect(body.kcal).toBe(600);
+    expect(body.notes).toBe('stara notatka');
+    expect(body.blocks).toEqual([
+      {
+        discipline: 'BOULDER',
+        scaleId: 'scale-1',
+        entries: [
+          { gradeId: 'g5', count: 4 },
+          { gradeId: null, count: 1 },
+        ],
+      },
+      {
+        discipline: 'ROPE',
+        scaleId: 'scale-r',
+        entries: [{ gradeId: 'r2', count: 2 }],
+      },
+    ]);
+    req.flush({ id: 'sess-1' });
+
+    expect(navigateSpy).toHaveBeenCalledWith(
+      '/climbing/history?session=sess-1',
+    );
+    // An edit is not "the last training" — nothing is remembered.
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('prefills a competition and saves its results with PUT', async () => {
+    await openEdit(COMP_SESSION);
+
+    click('step-tab-3');
+    click('save-button');
+
+    const req = httpMock.expectOne('/api/climbing/sessions/comp-1');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(
+      expect.objectContaining({
+        format: 'COMPETITION',
+        name: 'MP 2026',
+        compConfig: COMP_SESSION.compConfig,
+        competitionEntries: COMP_SESSION.competitionEntries,
+      }),
+    );
+    req.flush({ id: 'comp-1' });
+  });
+
+  it('deletes the session after confirmation', async () => {
+    await openEdit(COMBO_SESSION);
+    const confirmation =
+      harness.routeDebugElement?.injector.get(ConfirmationService);
+    if (!confirmation) throw new Error('missing ConfirmationService');
+    vi.spyOn(confirmation, 'confirm').mockImplementation(
+      (options: Confirmation) => {
+        options.accept?.();
+        return confirmation;
+      },
+    );
+    const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    click('step-tab-3');
+    click('delete-button');
+
+    const req = httpMock.expectOne('/api/climbing/sessions/sess-1');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+    expect(navigateSpy).toHaveBeenCalledWith('/climbing/history');
+  });
+
+  it('shows a load error instead of the form when the session is missing', async () => {
+    await harness.navigateByUrl('/climbing/sessions/missing/edit');
+    TestBed.tick();
+    httpMock.expectOne('/api/climbing/scales').flush([SCALE]);
+    httpMock
+      .expectOne('/api/climbing/sessions/missing')
+      .flush('Not found', { status: 404, statusText: 'Not Found' });
+    await harness.fixture.whenStable();
+    TestBed.tick();
+
+    expect(el('edit-load-error')).toBeTruthy();
+    expect(() => el('step-1')).toThrow();
   });
 });
