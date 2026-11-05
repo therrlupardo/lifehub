@@ -4,6 +4,7 @@ title: Kategorie — drzewo grup i domyślny zestaw
 type: grilling
 status: open
 assignee:
+github: #78
 blocked_by: []
 ---
 

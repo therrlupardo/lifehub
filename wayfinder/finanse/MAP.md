@@ -1,5 +1,7 @@
 # Mapa: finanse — plan analityczny modułu
 
+> Na GitHubie: mapa [#74](https://github.com/therrlupardo/lifehub/issues/74) (`wayfinder:map`, `obszar:finanse`), tickety #75–#90 jako jej sub-issues z zależnościami „blocked by”. Pole `github` w ticketach wskazuje issue. Zmiany stanu trzymamy w obu miejscach.
+
 ## Cel (Destination)
 
 Kompletny **plan analityczny modułu Finanse** w lifehubie: model domeny (konta i ich klasy, stany,

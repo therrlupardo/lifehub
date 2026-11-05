@@ -4,6 +4,7 @@ title: Prototyp dashboardu finansowego
 type: prototype
 status: open
 assignee:
+github: #86
 blocked_by: [008, 009, 010]
 ---
 

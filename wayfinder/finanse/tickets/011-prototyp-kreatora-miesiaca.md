@@ -4,6 +4,7 @@ title: Prototyp kreatora miesiąca
 type: prototype
 status: open
 assignee:
+github: #85
 blocked_by: [006, 007]
 ---
 

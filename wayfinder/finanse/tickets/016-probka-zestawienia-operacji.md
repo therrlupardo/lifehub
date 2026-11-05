@@ -4,6 +4,7 @@ title: Próbka „Zestawienia operacji” z mBanku
 type: task
 status: open
 assignee:
+github: #90
 blocked_by: []
 ---
 

@@ -4,6 +4,7 @@ title: Model rdzenia — konto, stan konta, transakcja, zwrot, przelew własny, 
 type: grilling
 status: open
 assignee:
+github: #77
 blocked_by: []
 ---
 

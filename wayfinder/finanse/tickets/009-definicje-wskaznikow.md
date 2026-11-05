@@ -4,6 +4,7 @@ title: Definicje wskaźników i uzgodnienie miesiąca
 type: grilling
 status: open
 assignee:
+github: #83
 blocked_by: [003, 005]
 ---
 
