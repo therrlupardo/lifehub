@@ -4,6 +4,7 @@ title: Opłaty cykliczne i wydatki stałe
 type: grilling
 status: open
 assignee:
+github: #82
 blocked_by: [003, 007]
 ---
 

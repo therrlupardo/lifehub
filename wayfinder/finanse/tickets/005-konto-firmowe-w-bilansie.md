@@ -4,6 +4,7 @@ title: Konto firmowe w bilansie
 type: grilling
 status: open
 assignee:
+github: #79
 blocked_by: [003]
 ---
 

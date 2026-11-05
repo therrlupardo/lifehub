@@ -4,6 +4,7 @@ title: Reguły kategoryzacji i rozpoznawanie rodzaju transakcji
 type: grilling
 status: open
 assignee:
+github: #81
 blocked_by: [003, 004]
 ---
 

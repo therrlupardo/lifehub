@@ -4,6 +4,7 @@ title: Roadmapa i zakres MVP
 type: grilling
 status: open
 assignee:
+github: #89
 blocked_by: [011, 012, 013]
 ---
 

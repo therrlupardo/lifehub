@@ -4,6 +4,7 @@ title: Architektura i wpięcie modułu w lifehub
 type: grilling
 status: open
 assignee:
+github: #87
 blocked_by: [003]
 ---
 

@@ -4,6 +4,7 @@ title: Eksport historii z mBanku — który format i co niesie
 type: research
 status: closed
 assignee: claude (research)
+github: #75
 blocked_by: []
 ---
 

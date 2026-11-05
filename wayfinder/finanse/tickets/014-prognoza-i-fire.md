@@ -4,6 +4,7 @@ title: Prognoza majątku i FIRE (poza MVP)
 type: grilling
 status: open
 assignee:
+github: #88
 blocked_by: [009]
 ---
 

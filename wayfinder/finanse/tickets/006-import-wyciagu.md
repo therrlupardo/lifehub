@@ -4,6 +4,7 @@ title: Import wyciągu — parsowanie, walidacja i deduplikacja
 type: grilling
 status: open
 assignee:
+github: #80
 blocked_by: [001, 003, 016]
 ---
 
