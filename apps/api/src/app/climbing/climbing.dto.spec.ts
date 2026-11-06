@@ -5,6 +5,7 @@ import {
   SessionBlockDto,
   validateCreateGradeScale,
   validateCreateSession,
+  validateSessionRange,
 } from './climbing.dto';
 
 const boulderBlock = (
@@ -238,5 +239,29 @@ describe('validateCreateGradeScale', () => {
     expect(() =>
       validateCreateGradeScale({ name: 'Custom', grades: [] }),
     ).toThrow(BadRequestException);
+  });
+});
+
+describe('validateSessionRange (#95)', () => {
+  it('accepts no bounds, one bound, or a single day', () => {
+    expect(() => validateSessionRange()).not.toThrow();
+    expect(() => validateSessionRange('2026-03-01')).not.toThrow();
+    expect(() => validateSessionRange(undefined, '2026-03-31')).not.toThrow();
+    expect(() =>
+      validateSessionRange('2026-03-01', '2026-03-01'),
+    ).not.toThrow();
+  });
+
+  it('rejects a malformed or non-existent day', () => {
+    expect(() => validateSessionRange('2026-3-1')).toThrow(BadRequestException);
+    expect(() => validateSessionRange(undefined, '2026-02-30')).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('rejects from after to', () => {
+    expect(() => validateSessionRange('2026-04-01', '2026-03-31')).toThrow(
+      BadRequestException,
+    );
   });
 });

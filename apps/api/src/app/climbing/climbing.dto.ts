@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Discipline, SessionFormat } from '@lifehub/database';
+import { isCalendarDay } from '@lifehub/domain';
 import { isValidDate } from '../common/date.util';
 
 /** A rung when creating a custom scale. */
@@ -128,6 +129,19 @@ export function validateCreateGradeScale(dto: CreateGradeScaleDto): void {
       throw new BadRequestException(`duplicate grade rank ${grade.rank}`);
     ranks.add(grade.rank);
   }
+}
+
+/**
+ * Validates the optional history day filter (#95): `from` / `to` are inclusive
+ * `YYYY-MM-DD` Polish calendar days and must not be reversed.
+ */
+export function validateSessionRange(from?: string, to?: string): void {
+  if (from !== undefined && !isCalendarDay(from))
+    throw new BadRequestException('from must be a YYYY-MM-DD day');
+  if (to !== undefined && !isCalendarDay(to))
+    throw new BadRequestException('to must be a YYYY-MM-DD day');
+  if (from !== undefined && to !== undefined && from > to)
+    throw new BadRequestException('from must not be after to');
 }
 
 /** Validates a session — branch rules differ by format (ticket 017). */

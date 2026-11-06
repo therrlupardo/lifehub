@@ -23,6 +23,7 @@ import {
   CreateSessionDto,
   validateCreateGradeScale,
   validateCreateSession,
+  validateSessionRange,
 } from './climbing.dto';
 
 @Controller('climbing')
@@ -46,19 +47,26 @@ export class ClimbingController {
     return { id: scale.id };
   }
 
-  /** One page of the user's sessions, newest first (enriched, cursor-paged). */
+  /**
+   * One page of the user's sessions, newest first (enriched, cursor-paged),
+   * optionally limited to Polish calendar days `from`…`to` inclusive (#95).
+   */
   @Get('sessions')
   async listSessions(
     @CurrentUser() userId: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
   ) {
+    validateSessionRange(from || undefined, to || undefined);
     const parsed = limit ? Number.parseInt(limit, 10) : undefined;
-    return this.climbing.listSessions(
-      userId,
-      cursor || undefined,
-      Number.isFinite(parsed) ? parsed : undefined,
-    );
+    return this.climbing.listSessions(userId, {
+      cursor: cursor || undefined,
+      limit: Number.isFinite(parsed) ? parsed : undefined,
+      from: from || undefined,
+      to: to || undefined,
+    });
   }
 
   /** Session counts for the header (currently just this year's total). */

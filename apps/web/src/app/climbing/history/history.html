@@ -22,6 +22,48 @@
     </div>
   </header>
 
+  <div class="lh-history__filter" data-testid="history-filter">
+    <p-datepicker
+      class="lh-history__picker"
+      selectionMode="range"
+      [ngModel]="pickerValue()"
+      (ngModelChange)="pickerValue.set($event)"
+      (onClose)="applyPicked()"
+      [readonlyInput]="true"
+      [maxDate]="today"
+      [firstDayOfWeek]="1"
+      dateFormat="dd.mm.yy"
+      [showIcon]="true"
+      placeholder="Dzień lub zakres dat"
+      ariaLabel="Filtruj po dniu lub zakresie dat"
+      appendTo="body"
+      data-testid="history-range"
+    />
+    <div class="lh-history__presets">
+      @for (preset of presets; track preset.label) {
+      <button
+        type="button"
+        class="lh-history__preset"
+        [class.lh-history__preset--active]="activePreset() === preset"
+        [attr.aria-pressed]="activePreset() === preset"
+        (click)="applyPreset(preset)"
+        data-testid="history-preset"
+      >
+        {{ preset.label }}
+      </button>
+      } @if (range()) {
+      <button
+        type="button"
+        class="lh-history__preset lh-history__preset--clear"
+        (click)="clearRange()"
+        data-testid="history-clear"
+      >
+        <i class="pi pi-times" aria-hidden="true"></i> Wyczyść
+      </button>
+      }
+    </div>
+  </div>
+
   @if (initial() && loading()) {
   <p class="lh-history__state" data-testid="history-loading">Ładowanie…</p>
   } @else if (!items().length && error()) {
@@ -29,6 +71,13 @@
     <p>Nie udało się wczytać historii.</p>
     <button class="lh-history__retry" (click)="retry()">
       Spróbuj ponownie
+    </button>
+  </div>
+  } @else if (!items().length && range()) {
+  <div class="lh-history__state" data-testid="history-empty-range">
+    <p>Brak sesji w okresie {{ rangeLabel() }}.</p>
+    <button class="lh-history__retry" (click)="clearRange()">
+      Wyczyść filtr
     </button>
   </div>
   } @else if (!items().length) {

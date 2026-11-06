@@ -2,6 +2,8 @@ import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   Component,
+  computed,
+  DestroyRef,
   effect,
   Injector,
   OnDestroy,
@@ -11,10 +13,14 @@ import {
   type ElementRef,
 } from '@angular/core';
 import { inject } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmPopup } from 'primeng/confirmpopup';
+import { DatePickerModule } from 'primeng/datepicker';
+import type { Subscription } from 'rxjs';
 import { Icon } from '../../shared/icon/icon';
 import { entryToLevel } from '../competition/competition-ladder';
 import { CompetitionMap } from '../competition/competition-map';
@@ -23,8 +29,17 @@ import {
   ClimbingService,
   type Discipline,
   type SessionBlockSummary,
+  type SessionDayRange,
   type SessionListItem,
 } from '../climbing.service';
+import {
+  calendarDayAsLocalDate,
+  historyRangeLabel,
+  historyRangePresets,
+  localDateAsCalendarDay,
+  parseHistoryRange,
+  type HistoryRangePreset,
+} from './history-range';
 
 const PAGE_SIZE = 20;
 
@@ -55,13 +70,19 @@ const DISCIPLINE_LABEL: Record<Discipline, string> = {
  *
  * An expanded session can be edited (opens the prefilled stepper) or deleted
  * after confirmation, which drops it from the feed in place (#94).
+ *
+ * A day filter (#95) — one day or a range from the picker, or a quick preset —
+ * lives in `?from=&to=` so a filtered history can be linked and refreshed;
+ * changing it restarts the feed, and infinite scroll pages within it.
  */
 @Component({
   selector: 'lh-climbing-history',
   imports: [
     RouterLink,
+    FormsModule,
     ButtonModule,
     ConfirmPopup,
+    DatePickerModule,
     Icon,
     CompetitionMap,
     CompetitionStep,
@@ -77,6 +98,8 @@ export class History implements OnDestroy {
   private readonly injector = inject(Injector);
   private readonly confirmation = inject(ConfirmationService);
   private readonly messages = inject(MessageService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   /** Sentinel at the end of the feed; visible → load the next page. */
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
@@ -94,11 +117,35 @@ export class History implements OnDestroy {
   protected readonly year = new Date().getFullYear();
 
   private cursor: string | null = null;
+  /** The in-flight page request, cancelled when the filter changes. */
+  private pageRequest?: Subscription;
   /** Per-route ladder levels of a competition, computed once per item. */
   private readonly levelsCache = new WeakMap<SessionListItem, number[]>();
   private readonly open = signal<string | null>(null);
   /** Id of the session whose delete request is in flight. */
   protected readonly deleting = signal<string | null>(null);
+
+  // region day filter
+  /** The applied filter, mirrored from `?from=&to=`; null = whole history. */
+  protected readonly range = signal<SessionDayRange | null>(null);
+  /** The picker's selection while it is open: `[start, end | null]`. */
+  protected readonly pickerValue = signal<Date[] | null>(null);
+  protected readonly today = new Date();
+  protected readonly presets = historyRangePresets(this.today);
+  protected readonly rangeLabel = computed(() => {
+    const range = this.range();
+    return range ? historyRangeLabel(range) : '';
+  });
+  protected readonly activePreset = computed(() => {
+    const range = this.range();
+    return (
+      this.presets.find(
+        (preset) =>
+          preset.range.from === range?.from && preset.range.to === range?.to,
+      ) ?? null
+    );
+  });
+  // endregion
 
   // region deep link
   /** Session requested via `?session=<id>`, until it is found (or given up on). */
@@ -107,13 +154,42 @@ export class History implements OnDestroy {
   // endregion
 
   constructor() {
-    const session =
-      inject(ActivatedRoute).snapshot.queryParamMap.get('session');
+    const session = this.route.snapshot.queryParamMap.get('session');
     if (session) {
       this.pendingSession = session;
       this.open.set(session);
     }
-    this.loadMore();
+    // Emits the current params at once, then on every filter change.
+    let first = true;
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .subscribe((params) => {
+        const range = parseHistoryRange(params);
+        const current = this.range();
+        if (
+          !first &&
+          range?.from === current?.from &&
+          range?.to === current?.to
+        ) {
+          return;
+        }
+        if (!first) {
+          // A new filter replaces the deep-linked view.
+          this.pendingSession = null;
+          this.open.set(null);
+        }
+        first = false;
+        this.range.set(range);
+        this.pickerValue.set(
+          range
+            ? [
+                calendarDayAsLocalDate(range.from),
+                calendarDayAsLocalDate(range.to),
+              ]
+            : null,
+        );
+        this.restartFeed();
+      });
     this.climbing
       .sessionStats()
       .subscribe(({ thisYear }) => this.thisYear.set(thisYear));
@@ -145,25 +221,28 @@ export class History implements OnDestroy {
     if (this.loading() || this.done()) return;
     this.loading.set(true);
     this.error.set(false);
+    const range = this.range();
     console.info(
-      `[history] fetching sessions cursor=${this.cursor ?? 'start'}`,
+      `[history] fetching sessions cursor=${this.cursor ?? 'start'} range=${range ? `${range.from}..${range.to}` : 'all'}`,
     );
-    this.climbing.listSessions(this.cursor, PAGE_SIZE).subscribe({
-      next: (page) => {
-        this.items.update((cur) => [...cur, ...page.items]);
-        this.cursor = page.nextCursor;
-        this.done.set(page.nextCursor === null);
-        this.loading.set(false);
-        this.initial.set(false);
-        console.info(`[history] fetched ${page.items.length}`);
-        this.revealPendingSession();
-      },
-      error: () => {
-        this.error.set(true);
-        this.loading.set(false);
-        this.initial.set(false);
-      },
-    });
+    this.pageRequest = this.climbing
+      .listSessions(this.cursor, PAGE_SIZE, range)
+      .subscribe({
+        next: (page) => {
+          this.items.update((cur) => [...cur, ...page.items]);
+          this.cursor = page.nextCursor;
+          this.done.set(page.nextCursor === null);
+          this.loading.set(false);
+          this.initial.set(false);
+          console.info(`[history] fetched ${page.items.length}`);
+          this.revealPendingSession();
+        },
+        error: () => {
+          this.error.set(true);
+          this.loading.set(false);
+          this.initial.set(false);
+        },
+      });
   }
 
   /** DOM id of a session card — the `?session=<id>` scroll target. */
@@ -199,6 +278,52 @@ export class History implements OnDestroy {
     this.deepLinkPages++;
     this.loadMore();
   }
+
+  // region day filter actions
+  /** Applies the picker's selection once it closes; a lone start is one day. */
+  protected applyPicked(): void {
+    const [start, end] = this.pickerValue() ?? [];
+    if (!start) return;
+    this.applyRange({
+      from: localDateAsCalendarDay(start),
+      to: localDateAsCalendarDay(end ?? start),
+    });
+  }
+
+  protected applyPreset(preset: HistoryRangePreset): void {
+    this.applyRange(preset.range);
+  }
+
+  protected clearRange(): void {
+    this.applyRange(null);
+  }
+
+  /** Writes the filter to the URL; the query-param subscription reloads. */
+  private applyRange(range: SessionDayRange | null): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        from: range?.from ?? null,
+        to: range?.to ?? null,
+        session: null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** Drops the loaded feed (and any in-flight page) and loads the first page. */
+  private restartFeed(): void {
+    this.pageRequest?.unsubscribe();
+    this.items.set([]);
+    this.cursor = null;
+    this.done.set(false);
+    this.loading.set(false);
+    this.error.set(false);
+    this.initial.set(true);
+    this.loadMore();
+  }
+  // endregion
 
   /** Retry after an error — clears the flag and re-requests the same cursor. */
   protected retry(): void {

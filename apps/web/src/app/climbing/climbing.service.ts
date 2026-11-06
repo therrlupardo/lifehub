@@ -57,6 +57,12 @@ export interface SessionListItem {
   notes: string | null;
 }
 
+/** Inclusive `YYYY-MM-DD` Polish calendar days the history is limited to (#95). */
+export interface SessionDayRange {
+  from: string;
+  to: string;
+}
+
 /** One page of session history with an opaque cursor for infinite scroll. */
 export interface SessionPage {
   items: SessionListItem[];
@@ -166,15 +172,18 @@ export class ClimbingService {
 
   /**
    * One page of session history, newest first (#44). Pass the previous page's
-   * `nextCursor` to fetch the next page for infinite scroll.
+   * `nextCursor` to fetch the next page for infinite scroll; `range` (#95)
+   * keeps only sessions dated within those days.
    */
   listSessions(
     cursor?: string | null,
     limit?: number,
+    range?: SessionDayRange | null,
   ): Observable<SessionPage> {
     let params = new HttpParams();
     if (cursor) params = params.set('cursor', cursor);
     if (limit) params = params.set('limit', String(limit));
+    if (range) params = params.set('from', range.from).set('to', range.to);
     return this.http.get<SessionPage>('/api/climbing/sessions', { params });
   }
 
