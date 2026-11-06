@@ -4,7 +4,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import {
   ConfirmationService,
@@ -417,5 +417,143 @@ describe('History deep link (?session=<id>, #48)', () => {
     await harness.fixture.whenStable();
 
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('gone'));
+  });
+});
+
+describe('History day filter (?from=&to=, #95)', () => {
+  let httpMock: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'climbing/history', component: History }]),
+        MessageService,
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    vi.restoreAllMocks();
+  });
+
+  const expectPage = (
+    range: { from: string | null; to: string | null },
+    cursor: string | null = null,
+  ) => {
+    const req = httpMock.expectOne((r) => r.url === '/api/climbing/sessions');
+    expect(req.request.params.get('from')).toBe(range.from);
+    expect(req.request.params.get('to')).toBe(range.to);
+    expect(req.request.params.get('cursor')).toBe(cursor);
+    return req;
+  };
+
+  const element = (): HTMLElement => harness.routeNativeElement as HTMLElement;
+
+  it('loads the filtered range from the URL and pages within it', async () => {
+    await harness.navigateByUrl(
+      '/climbing/history?from=2026-03-01&to=2026-03-31',
+      History,
+    );
+    const march = { from: '2026-03-01', to: '2026-03-31' };
+    expectPage(march).flush({ items: [item({ id: 's1' })], nextCursor: 'c1' });
+    httpMock.expectOne('/api/climbing/stats').flush({ thisYear: 1 });
+    harness.detectChanges();
+
+    // What the infinite-scroll sentinel triggers.
+    const component = harness.routeDebugElement?.componentInstance as {
+      loadMore(): void;
+    };
+    component.loadMore();
+    expectPage(march, 'c1').flush({ items: [], nextCursor: null });
+  });
+
+  it('treats a lone from as a single day', async () => {
+    await harness.navigateByUrl('/climbing/history?from=2026-07-22', History);
+    expectPage({ from: '2026-07-22', to: '2026-07-22' }).flush({
+      items: [],
+      nextCursor: null,
+    });
+    httpMock.expectOne('/api/climbing/stats').flush({ thisYear: 0 });
+  });
+
+  it('ignores an invalid filter with a warning and lists everything', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await harness.navigateByUrl(
+      '/climbing/history?from=2026-04-01&to=2026-03-01',
+      History,
+    );
+    expectPage({ from: null, to: null }).flush({ items: [], nextCursor: null });
+    httpMock.expectOne('/api/climbing/stats').flush({ thisYear: 0 });
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('invalid day filter'),
+    );
+  });
+
+  it('shows a "no sessions in this period" state that clears the filter', async () => {
+    await harness.navigateByUrl(
+      '/climbing/history?from=2026-03-05&to=2026-03-05',
+      History,
+    );
+    expectPage({ from: '2026-03-05', to: '2026-03-05' }).flush({
+      items: [],
+      nextCursor: null,
+    });
+    httpMock.expectOne('/api/climbing/stats').flush({ thisYear: 0 });
+    harness.detectChanges();
+
+    const empty = element().querySelector(
+      '[data-testid="history-empty-range"]',
+    );
+    expect(empty?.textContent).toContain('Brak sesji w okresie 5 marca 2026');
+    expect(element().querySelector('[data-testid="history-empty"]')).toBeNull();
+
+    (empty?.querySelector('button') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/climbing/history');
+    expectPage({ from: null, to: null }).flush({ items: [], nextCursor: null });
+  });
+
+  it('a preset writes the range to the URL and restarts the feed', async () => {
+    await harness.navigateByUrl('/climbing/history', History);
+    expectPage({ from: null, to: null }).flush({
+      items: [item({ id: 's1' })],
+      nextCursor: 'c1',
+    });
+    httpMock.expectOne('/api/climbing/stats').flush({ thisYear: 1 });
+    harness.detectChanges();
+
+    const presets = element().querySelectorAll<HTMLButtonElement>(
+      '[data-testid="history-preset"]',
+    );
+    expect([...presets].map((button) => button.textContent?.trim())).toEqual([
+      'Ten miesiąc',
+      'Ostatnie 3 miesiące',
+      'Ten rok',
+    ]);
+    presets[2].click();
+    await harness.fixture.whenStable();
+
+    const url = TestBed.inject(Router).parseUrl(TestBed.inject(Router).url);
+    const from = url.queryParams['from'];
+    const to = url.queryParams['to'];
+    expect(from).toMatch(/^\d{4}-01-01$/);
+    expect(to).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expectPage({ from, to }).flush({ items: [], nextCursor: null });
+    harness.detectChanges();
+
+    const active = element().querySelector('.lh-history__preset--active');
+    expect(active?.textContent?.trim()).toBe('Ten rok');
+    expect(
+      element().querySelector('[data-testid="history-clear"]'),
+    ).not.toBeNull();
   });
 });

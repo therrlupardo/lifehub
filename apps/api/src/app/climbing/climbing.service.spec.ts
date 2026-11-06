@@ -527,7 +527,7 @@ describe('ClimbingService.listSessions', () => {
     const rows = [histogramRow({ id: 'a' }), histogramRow({ id: 'b' })];
     const { service, findMany } = buildService(rows, grades);
 
-    const page = await service.listSessions('u1', undefined, 1);
+    const page = await service.listSessions('u1', { limit: 1 });
 
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -542,10 +542,57 @@ describe('ClimbingService.listSessions', () => {
   it('applies the cursor with skip:1 on subsequent pages', async () => {
     const { service, findMany } = buildService([histogramRow()], grades);
 
-    await service.listSessions('u1', 'cur1', 20);
+    await service.listSessions('u1', { cursor: 'cur1', limit: 20 });
 
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({ cursor: { id: 'cur1' }, skip: 1 }),
+    );
+  });
+
+  it('limits to Polish calendar days from…to inclusive (#95)', async () => {
+    const { service, findMany } = buildService([], grades);
+
+    await service.listSessions('u1', { from: '2026-03-01', to: '2026-03-31' });
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId: 'u1',
+          date: {
+            // 1.03 00:00 CET … 1.04 00:00 CEST (DST switched on 29.03).
+            gte: new Date('2026-02-28T23:00:00Z'),
+            lt: new Date('2026-03-31T22:00:00Z'),
+          },
+        },
+      }),
+    );
+  });
+
+  it('keeps one-sided bounds and combines the day filter with the cursor', async () => {
+    const { service, findMany } = buildService([], grades);
+
+    await service.listSessions('u1', { cursor: 'cur1', from: '2026-07-22' });
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId: 'u1',
+          date: { gte: new Date('2026-07-21T22:00:00Z') },
+        },
+        orderBy: [{ date: 'desc' }, { id: 'desc' }],
+        cursor: { id: 'cur1' },
+        skip: 1,
+      }),
+    );
+  });
+
+  it('applies no date filter without from/to', async () => {
+    const { service, findMany } = buildService([], grades);
+
+    await service.listSessions('u1');
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 'u1' } }),
     );
   });
 });

@@ -14,6 +14,7 @@ import {
 } from '@lifehub/database';
 import {
   buildGradeChart,
+  polishDayRange,
   type ChartGranularity,
   type GradeChartView,
 } from '@lifehub/domain';
@@ -97,25 +98,31 @@ export class ClimbingService {
    * One page of the user's sessions, newest first, enriched with ascent total
    * and a compact histogram per discipline block so the history list (#44) renders without
    * a per-row follow-up. Cursor pagination for infinite scroll: pass the
-   * previous page's `nextCursor` back as `cursor`.
+   * previous page's `nextCursor` back as `cursor`. `from` / `to` (#95) keep
+   * only sessions dated on those Polish calendar days, both inclusive; the
+   * cursor pages within that filter.
    */
   async listSessions(
     userId: string,
-    cursor?: string,
-    limit = DEFAULT_PAGE_SIZE,
+    {
+      cursor,
+      limit = DEFAULT_PAGE_SIZE,
+      from,
+      to,
+    }: { cursor?: string; limit?: number; from?: string; to?: string } = {},
   ): Promise<SessionPageDto> {
     const take = Math.min(
       Math.max(Math.trunc(limit) || DEFAULT_PAGE_SIZE, 1),
       MAX_PAGE_SIZE,
     );
     this.logger.log(
-      `Listing climbing sessions for user ${userId} (cursor=${cursor ?? 'start'}, take=${take})`,
+      `Listing climbing sessions for user ${userId} (cursor=${cursor ?? 'start'}, take=${take}, from=${from ?? '-'}, to=${to ?? '-'})`,
     );
 
     // Fetch one extra row to know whether another page exists. `id` breaks ties
     // on equal dates so the cursor is stable.
     const rows = await this.prisma.climbingSession.findMany({
-      where: { userId },
+      where: { userId, ...this.dayRangeFilter(from, to) },
       orderBy: [{ date: 'desc' }, { id: 'desc' }],
       take: take + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
@@ -134,6 +141,18 @@ export class ClimbingService {
     return {
       items: page.map((s) => this.toListItem(s, gradesByScale)),
       nextCursor: hasMore ? page[page.length - 1].id : null,
+    };
+  }
+
+  /** `date` bounds for the optional inclusive day filter of `listSessions`. */
+  private dayRangeFilter(
+    from?: string,
+    to?: string,
+  ): Prisma.ClimbingSessionWhereInput {
+    if (!from && !to) return {};
+    const { start, end } = polishDayRange(from ?? to ?? '', to ?? from ?? '');
+    return {
+      date: { ...(from ? { gte: start } : {}), ...(to ? { lt: end } : {}) },
     };
   }
 
