@@ -55,6 +55,14 @@
   --lh-comp-flash: hsl(265, 45%, 62%);
   --lh-comp-flash-ink: #17082b;
 
+  // Grade progression chart (#51): OKLCH parameters of the per-grade colours
+  // (see `grade-palette.ts`). Hue path easy → hard (violet, blue, teal, green,
+  // gold); stacked neighbours alternate between the deep and light lightness
+  // so they separate for every colour-vision type.
+  --lh-grade-hues: 300 260 200 150 85;
+  --lh-grade-chroma: 0.15;
+  --lh-grade-lightness: 0.47 0.72;
+
   // Training player full-screen phase colours (prototype 012 "wielki zegar"):
   // background + accent per phase (work = exercise, rest, reps = rep-based
   // set). Theme-aware like the competition colours above, rather than
@@ -121,6 +129,9 @@
   --lh-comp-zone: #f5b458;
   --lh-comp-top: #5fc794;
   --lh-comp-flash: hsl(265, 55%, 72%);
+
+  // Both grade steps lifted so the deep one still clears the dark surface.
+  --lh-grade-lightness: 0.58 0.84;
 
   --lh-player-bg: #0d1112;
   --lh-player-text: #eaf0ec;

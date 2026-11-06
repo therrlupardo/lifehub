@@ -88,17 +88,21 @@ export class ClimbingStats {
   protected readonly chartData = computed<ChartData<'bar'> | null>(() => {
     const view = this.view();
     if (!view?.series.length) return null;
-    const colors = gradePalette(
-      view.series.length,
-      this.rootStyle(),
-      this.theme.isDark(),
-    );
+    // Read so the grade colours follow a light/dark toggle.
+    this.theme.isDark();
+    const style = this.rootStyle();
+    const colors = gradePalette(view.series.length, style);
+    const surface = style.getPropertyValue('--p-content-background').trim();
     return {
       labels: view.periods.map((period) => this.periodLabel(period)),
       datasets: view.series.map((series, i) => ({
         label: series.label,
         data: series.counts,
         backgroundColor: colors[i],
+        // A 2px surface-coloured gap between stacked segments.
+        borderColor: surface,
+        borderWidth: { top: 2 },
+        borderSkipped: 'start' as const,
         borderRadius: 2,
         // A short history (a handful of periods) would otherwise draw slabs.
         maxBarThickness: 48,
