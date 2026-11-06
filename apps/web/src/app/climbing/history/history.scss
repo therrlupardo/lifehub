@@ -1,5 +1,5 @@
 .lh-history {
-  max-width: 640px;
+  max-width: 760px;
   margin: 0 auto;
   padding-bottom: 4rem;
 
@@ -67,23 +67,33 @@
   }
 
   &__filter {
-    display: grid;
-    gap: 0.6rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 0.75rem;
     margin-bottom: 1.25rem;
   }
 
+  // Compact, so the calendar panel (at least as wide as its input) stays a
+  // calendar rather than a full-width strip.
   &__picker {
-    width: 100%;
-
-    .p-datepicker {
-      width: 100%;
-    }
+    flex: 0 0 17rem;
   }
 
   &__presets {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
+  }
+
+  @media (max-width: 600px) {
+    &__picker {
+      flex-basis: 100%;
+
+      .p-datepicker {
+        width: 100%;
+      }
+    }
   }
 
   &__preset {

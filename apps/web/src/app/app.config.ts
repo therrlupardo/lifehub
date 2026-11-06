@@ -12,6 +12,7 @@ import { providePrimeNG } from 'primeng/config';
 import { environment } from '../environments/environment';
 import { appRoutes } from './app.routes';
 import { credentialsInterceptor } from './auth/credentials.interceptor';
+import { POLISH_TRANSLATION } from './primeng-polish';
 import { AuroraPreset } from './theme';
 
 export const appConfig: ApplicationConfig = {
@@ -34,6 +35,7 @@ export const appConfig: ApplicationConfig = {
       // PrimeNG v22 (PrimeUI) licence key, injected from the root .env at build
       // time (see scripts/gen-web-env.mjs). Empty in unlicensed builds.
       license: environment.primengLicense || undefined,
+      translation: POLISH_TRANSLATION,
     }),
     // PWA shell: the service worker only exists in production builds
     // (see serviceWorker in project.json), so keep it disabled in dev.

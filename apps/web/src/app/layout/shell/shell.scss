@@ -106,6 +106,9 @@
     // subtract the exact same values to fit the viewport.
     padding: var(--lh-body-pt) var(--lh-body-px) var(--lh-body-pb);
     max-width: 1180px;
+    // Centred in the main column, so wide screens don't leave all the slack on
+    // the right.
+    margin: 0 auto;
   }
 
   &__tabbar {
