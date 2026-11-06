@@ -4,7 +4,9 @@
   "license": "MIT",
   "packageManager": "pnpm@11.13.1",
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky",
+    "start:web": "nx run web:serve:development --host 0.0.0.0",
+    "start:api": "nx run api:serve:development"
   },
   "private": true,
   "dependencies": {
