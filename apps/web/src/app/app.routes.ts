@@ -1,5 +1,6 @@
 import { Route } from '@angular/router';
 import { authGuard } from './auth/auth.guard';
+import { ErrorPage, ErrorPageData } from './errors/error-page/error-page';
 import { Home } from './home/home';
 import { Shell } from './layout/shell/shell';
 import { Login } from './login/login';
@@ -85,7 +86,26 @@ export const appRoutes: Route[] = [
             (m) => m.SessionStart,
           ),
       },
+      {
+        // Shown by the error interceptor on a 403 (#93).
+        path: 'access-denied',
+        component: ErrorPage,
+        data: {
+          icon: 'pi pi-lock',
+          title: 'Brak dostępu',
+          message: 'Nie masz uprawnień do tej strony lub zasobu.',
+        } satisfies ErrorPageData,
+      },
+      {
+        // Unknown URL, or a 404 for the resource a route is about (#93).
+        path: '**',
+        component: ErrorPage,
+        data: {
+          icon: 'pi pi-compass',
+          title: 'Nie znaleziono',
+          message: 'Ta strona nie istnieje albo została usunięta.',
+        } satisfies ErrorPageData,
+      },
     ],
   },
-  { path: '**', redirectTo: '' },
 ];

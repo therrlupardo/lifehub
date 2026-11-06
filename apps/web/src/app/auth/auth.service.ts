@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { catchError, map, Observable, of, tap } from 'rxjs';
+import { catchError, map, Observable, of, tap, throwError } from 'rxjs';
 
 interface SessionResponse {
   authenticated: boolean;
@@ -31,18 +31,32 @@ export class AuthService {
     );
   }
 
-  /** Exchange the password for a session cookie. Resolves to success. */
+  /**
+   * Exchange the password for a session cookie. Resolves to success; any
+   * failure other than a rejected password (401) is re-thrown, so it isn't
+   * mistaken for a wrong password.
+   */
   login(password: string): Observable<boolean> {
     return this.http
       .post<SessionResponse>('/api/auth/login', { password })
       .pipe(
         map((r) => r.authenticated),
         tap((ok) => this._authenticated.set(ok)),
-        catchError(() => {
+        catchError((error: unknown) => {
           this._authenticated.set(false);
-          return of(false);
+          return error instanceof HttpErrorResponse && error.status === 401
+            ? of(false)
+            : throwError(() => error);
         }),
       );
+  }
+
+  /**
+   * Forget the session client-side after the API rejected the cookie (401) —
+   * the cookie is already invalid, so there is nothing to call.
+   */
+  expire(): void {
+    this._authenticated.set(false);
   }
 
   /** Clear the session cookie and lock the app. */

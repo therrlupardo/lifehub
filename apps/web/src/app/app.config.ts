@@ -12,6 +12,7 @@ import { providePrimeNG } from 'primeng/config';
 import { environment } from '../environments/environment';
 import { appRoutes } from './app.routes';
 import { credentialsInterceptor } from './auth/credentials.interceptor';
+import { errorInterceptor } from './errors/error.interceptor';
 import { POLISH_TRANSLATION } from './primeng-polish';
 import { AuroraPreset } from './theme';
 
@@ -20,7 +21,9 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(appRoutes),
     MessageService,
-    provideHttpClient(withInterceptors([credentialsInterceptor])),
+    provideHttpClient(
+      withInterceptors([credentialsInterceptor, errorInterceptor]),
+    ),
     provideAnimationsAsync(),
     providePrimeNG({
       theme: {

@@ -17,6 +17,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
+import { ErrorNotifier } from '../../errors/error-notifier';
+import { isHandledGlobally } from '../../errors/error.interceptor';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmPopup } from 'primeng/confirmpopup';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -98,6 +100,7 @@ export class History implements OnDestroy {
   private readonly injector = inject(Injector);
   private readonly confirmation = inject(ConfirmationService);
   private readonly messages = inject(MessageService);
+  private readonly errors = inject(ErrorNotifier);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -377,12 +380,9 @@ export class History implements OnDestroy {
       error: (error: unknown) => {
         console.warn(`[history] deleting session ${session.id} failed`, error);
         this.deleting.set(null);
-        this.messages.add({
-          severity: 'error',
-          summary: 'Błąd',
-          detail: 'Nie udało się usunąć sesji',
-          life: 5000,
-        });
+        if (!isHandledGlobally(error)) {
+          this.errors.error('Błąd', 'Nie udało się usunąć sesji');
+        }
       },
     });
   }

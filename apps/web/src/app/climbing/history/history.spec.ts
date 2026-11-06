@@ -146,7 +146,8 @@ describe('History (#44)', () => {
     );
   });
 
-  it('keeps the session and shows an error toast when deleting fails (#94)', () => {
+  /** Expands the only row, deletes it and answers the DELETE with `status`. */
+  function failDelete(status: number) {
     const fixture = flushFirstPage({ items: [item()], nextCursor: null });
     const el = fixture.nativeElement as HTMLElement;
     autoConfirm(fixture);
@@ -160,13 +161,23 @@ describe('History (#44)', () => {
     )?.click();
     httpMock
       .expectOne('/api/climbing/sessions/s1')
-      .flush('boom', { status: 500, statusText: 'Server Error' });
+      .flush('boom', { status, statusText: 'Error' });
     fixture.detectChanges();
+    return { el, addSpy };
+  }
 
+  it('keeps the session and shows an error toast when deleting fails (#94)', () => {
+    const { el, addSpy } = failDelete(409);
     expect(el.querySelectorAll('.lh-history__row').length).toBe(1);
     expect(addSpy).toHaveBeenCalledWith(
       expect.objectContaining({ severity: 'error' }),
     );
+  });
+
+  it('leaves a server error to the global error toast (#93)', () => {
+    const { el, addSpy } = failDelete(500);
+    expect(el.querySelectorAll('.lh-history__row').length).toBe(1);
+    expect(addSpy).not.toHaveBeenCalled();
   });
 
   it('links an expanded session to its edit form (#94)', () => {

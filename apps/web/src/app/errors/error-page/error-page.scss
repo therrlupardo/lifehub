@@ -1,0 +1,40 @@
+.lh-error-page {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 3rem 1rem;
+  text-align: center;
+
+  &__icon {
+    font-size: 2.5rem;
+    color: var(--p-text-muted-color);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+
+  &__message {
+    max-width: 28rem;
+    margin: 0;
+    color: var(--p-text-muted-color);
+  }
+
+  &__home {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.9rem;
+    border-radius: 999px;
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: var(--p-primary-color);
+    color: var(--p-primary-contrast-color);
+
+    &:hover {
+      filter: brightness(1.05);
+    }
+  }
+}
