@@ -10,6 +10,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import type { GoalEditability, GoalView } from '@lifehub/domain';
 import { ConfirmationService, type Confirmation } from 'primeng/api';
+import { ROUTE_RESOURCE } from '../../errors/error.interceptor';
 import { GoalDetails } from './goal-details';
 import { awaitRequest } from './http-testing';
 import { ManualEntries } from './manual-entries';
@@ -60,7 +61,7 @@ describe('GoalDetails', () => {
     const navigation = harness.navigateByUrl('/goals/goal-1', GoalDetails);
     const goalRequest = await awaitRequest(httpMock, '/api/goals/goal-1');
     if (view) goalRequest.flush(view);
-    else goalRequest.flush(null, { status: 404, statusText: 'Not Found' });
+    else goalRequest.flush(null, { status: 500, statusText: 'Server Error' });
     (await awaitRequest(httpMock, '/api/goals/goal-1/contributions')).flush([]);
     if (view?.sourceKey === 'manual') {
       (await awaitRequest(httpMock, '/api/goals/goal-1/entries')).flush([]);
@@ -83,9 +84,18 @@ describe('GoalDetails', () => {
     expect(byTestId(element, 'contributions-empty')).not.toBeNull();
   });
 
-  it('shows the not-found state on 404', async () => {
+  it('loads the goal as the route resource, so a 404 shows the not-found page', async () => {
+    const navigation = harness.navigateByUrl('/goals/goal-1', GoalDetails);
+    const goalRequest = await awaitRequest(httpMock, '/api/goals/goal-1');
+    expect(goalRequest.request.context.get(ROUTE_RESOURCE)).toBe(true);
+    goalRequest.flush(goal());
+    (await awaitRequest(httpMock, '/api/goals/goal-1/contributions')).flush([]);
+    await navigation;
+  });
+
+  it('shows the error state with a retry when the goal fails to load', async () => {
     const element = await open(null);
-    expect(byTestId(element, 'goal-not-found')).not.toBeNull();
+    expect(byTestId(element, 'goal-error')).not.toBeNull();
   });
 
   describe('editability', () => {

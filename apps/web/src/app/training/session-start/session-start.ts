@@ -1,5 +1,5 @@
 import { toSignal } from '@angular/core/rxjs-interop';
-import { httpResource } from '@angular/common/http';
+import { HttpContext, httpResource } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -22,6 +22,7 @@ import {
   TrainingSessionDto,
 } from '../training.service';
 import { BackLink } from '../../shared/back-link/back-link';
+import { ROUTE_RESOURCE } from '../../errors/error.interceptor';
 
 /**
  * Session-start screen (Etap 2 — home training): shows the chosen routine's
@@ -55,7 +56,13 @@ export class SessionStart {
 
   protected readonly routine = httpResource<RoutineDto>(() => {
     const id = this.routineId().get('id');
-    return id ? `/api/training/routines/${id}` : undefined;
+    // The routine is what the page is about: a 404 shows the not-found page.
+    return id
+      ? {
+          url: `/api/training/routines/${id}`,
+          context: new HttpContext().set(ROUTE_RESOURCE, true),
+        }
+      : undefined;
   });
 
   protected readonly starting = signal(false);

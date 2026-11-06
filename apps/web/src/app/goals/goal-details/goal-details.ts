@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -69,11 +68,6 @@ export class GoalDetails {
   protected readonly goal = computed(() =>
     this.goalResource.hasValue() ? this.goalResource.value() : null,
   );
-
-  protected readonly notFound = computed(() => {
-    const error = this.goalResource.error();
-    return error instanceof HttpErrorResponse && error.status === 404;
-  });
 
   protected readonly contributions = computed(() =>
     this.contributionsResource.hasValue()

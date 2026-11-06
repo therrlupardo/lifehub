@@ -1,12 +1,7 @@
 <div class="lh-goal-details">
   <lh-back-link link="/goals" label="Cele" />
 
-  @if (notFound()) {
-  <div class="lh-goal-details__state" data-testid="goal-not-found">
-    <p>Nie znaleziono takiego celu.</p>
-    <a routerLink="/goals">Wróć do listy celów</a>
-  </div>
-  } @else if (goalResource.error()) {
+  @if (goalResource.error()) {
   <div class="lh-goal-details__state" data-testid="goal-error">
     <p>Nie udało się wczytać celu.</p>
     <p-button

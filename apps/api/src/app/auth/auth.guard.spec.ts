@@ -1,4 +1,4 @@
-import { ExecutionContext } from '@nestjs/common';
+import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { OwnerService } from '../user/owner.service';
@@ -60,19 +60,19 @@ describe('AuthGuard', () => {
     expect(request.user).toEqual({ id: OWNER_ID });
   });
 
-  it('blocks a protected route with no cookie, and does not set request.user', () => {
+  it('rejects a protected route with no cookie as 401, and does not set request.user', () => {
     jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(false);
     const { context, request } = contextWithCookies({});
-    expect(guard.canActivate(context)).toBe(false);
+    expect(() => guard.canActivate(context)).toThrow(UnauthorizedException);
     expect(request.user).toBeUndefined();
   });
 
-  it('blocks a protected route with an invalid cookie, and does not set request.user', () => {
+  it('rejects a protected route with an invalid cookie as 401, and does not set request.user', () => {
     jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(false);
     const { context, request } = contextWithCookies({
       [SESSION_COOKIE]: 'not-a-jwt',
     });
-    expect(guard.canActivate(context)).toBe(false);
+    expect(() => guard.canActivate(context)).toThrow(UnauthorizedException);
     expect(request.user).toBeUndefined();
   });
 });

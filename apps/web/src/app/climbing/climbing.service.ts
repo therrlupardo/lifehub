@@ -1,7 +1,8 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { ChartGranularity, GradeChartView } from '@lifehub/domain';
 import { Observable } from 'rxjs';
+import { ROUTE_RESOURCE } from '../errors/error.interceptor';
 
 import {
   CompetitionConfig,
@@ -149,9 +150,14 @@ export class ClimbingService {
     return this.http.post<{ id: string }>('/api/climbing/sessions', request);
   }
 
-  /** Full detail of one saved session, for editing it (#94). */
+  /**
+   * Full detail of one saved session, for editing it (#94) — a 404 shows the
+   * not-found page.
+   */
   getSession(id: string): Observable<SessionDetail> {
-    return this.http.get<SessionDetail>(`/api/climbing/sessions/${id}`);
+    return this.http.get<SessionDetail>(`/api/climbing/sessions/${id}`, {
+      context: new HttpContext().set(ROUTE_RESOURCE, true),
+    });
   }
 
   /** Replaces a saved session's date, metadata and content (#94). */
