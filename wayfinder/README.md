@@ -10,6 +10,7 @@ Każda mapa to katalog z własnym `MAP.md` i własnym `tickets/`; numeracja tick
 dla mapy. Mapa planu analitycznego lifehuba leży historycznie w korzeniu.
 
 - `MAP.md` + `tickets/` — **plan analityczny lifehuba** (domknięta).
+- `quizy/MAP.md` + `quizy/tickets/` — **quizy piłkarskie** (wytyczona 2026-07-26).
 - `finanse/MAP.md` + `finanse/tickets/` — **finanse** (wytyczona 2026-11-04).
 
 W obrębie mapy:
