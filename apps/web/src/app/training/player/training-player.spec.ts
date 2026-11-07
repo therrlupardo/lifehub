@@ -13,6 +13,8 @@ import { TrainingPlayer } from './training-player';
 // item2 is real (a 0s rest is still a step; it just never blocks the UI
 // since we drive the clock only via explicit clicks in these tests, not a
 // live rAF loop).
+const PHOTO = 'https://example.test/deska/0.jpg';
+
 const ROUTINE: RoutineDto = {
   id: 'r1',
   name: 'Wieczorne rozciąganie',
@@ -26,7 +28,12 @@ const ROUTINE: RoutineDto = {
       reps: null,
       restS: 0,
       loadKg: null,
-      exercise: { id: 'ex1', name: 'Deska', description: '', media: [] },
+      exercise: {
+        id: 'ex1',
+        name: 'Deska',
+        description: '',
+        media: [PHOTO, 'https://example.test/deska/1.jpg'],
+      },
     },
     {
       id: 'i2',
@@ -86,6 +93,36 @@ describe('TrainingPlayer', () => {
   it('starts on the first exercise in the "work" phase, showing its duration', () => {
     expect(el('training-player')?.className).toContain('lh-player--work');
     expect(el('player-clock')?.textContent?.trim()).toBe('0:10');
+  });
+
+  it("shows the exercise's first photo on a work step", () => {
+    const image = el('player-media') as HTMLImageElement;
+    expect(image).toBeTruthy();
+    expect(image.getAttribute('src')).toBe(PHOTO);
+  });
+
+  it('hides the photo on rest steps and for exercises without media', () => {
+    byLabel('dalej').click(); // i1 done -> rest
+    fixture.detectChanges();
+    httpMock
+      .expectOne('/api/training/sessions/s1')
+      .flush({ ...SESSION, itemsDone: ['i1'] });
+    expect(el('player-media')).toBeFalsy();
+
+    byLabel('dalej').click(); // rest -> i2 (no media)
+    fixture.detectChanges();
+    expect(el('player-media')).toBeFalsy();
+  });
+
+  it('hides a photo that fails to load and warns about it', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {
+      // silenced in test output; asserted below
+    });
+    (el('player-media') as HTMLImageElement).dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(el('player-media')).toBeFalsy();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(PHOTO));
+    warn.mockRestore();
   });
 
   it('tapping the screen pauses and shows the pause veil', () => {

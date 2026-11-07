@@ -203,6 +203,23 @@ export class TrainingPlayer implements OnInit, OnDestroy {
     () => this.currentStep()?.kind === 'rest',
   );
 
+  /** Photo URLs that failed to load — hidden instead of showing a broken image. */
+  private readonly brokenImages = signal<ReadonlySet<string>>(new Set());
+
+  /** First photo of the current exercise, shown on work steps only; null when
+   * the exercise has none (e.g. the hand-written hangboard holds). */
+  protected readonly exerciseImage = computed(() => {
+    const step = this.currentStep();
+    if (!step || step.kind === 'rest') return null;
+    const image = step.item.exercise.media[0];
+    return image && !this.brokenImages().has(image) ? image : null;
+  });
+
+  protected onImageError(image: string): void {
+    console.warn(`[training] exercise photo failed to load — hiding ${image}`);
+    this.brokenImages.update((broken) => new Set([...broken, image]));
+  }
+
   protected readonly isRepBased = computed(() => {
     this.frame();
     return this.engine?.isRepBased ?? false;
