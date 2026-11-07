@@ -150,9 +150,9 @@ describe('GoalsService.getView', () => {
     });
   });
 
-  it('resolves a CALENDAR target as factor × qualifyingDays', async () => {
+  it('resolves a CALENDAR target as factor × calendarDays rounded up', async () => {
     const src = source({
-      qualifyingDays: jest.fn().mockResolvedValue(365),
+      calendarDays: jest.fn().mockResolvedValue(365),
     });
     const { service } = buildService(
       goalRow({
@@ -163,20 +163,20 @@ describe('GoalsService.getView', () => {
       src,
     );
     const view = await service.getView('u1', 'g1');
-    expect(view.state.target).toBe(346.75); // 0.95 × 365
+    expect(view.state.target).toBe(347); // ⌈0.95 × 365⌉ = ⌈346.75⌉
   });
 
-  it('throws when a CALENDAR goal has a source without qualifyingDays', async () => {
+  it('throws when a CALENDAR goal has a source without calendarDays', async () => {
     const { service } = buildService(
       goalRow({
         targetKind: 'CALENDAR',
         targetValue: null,
         targetFactor: 0.95,
       }),
-      source(), // no qualifyingDays
+      source(), // no calendarDays
     );
     await expect(service.getView('u1', 'g1')).rejects.toThrow(
-      'does not provide qualifying days',
+      'does not provide calendar days',
     );
   });
 
@@ -353,7 +353,7 @@ describe('GoalsService.updateGoal', () => {
       }),
       source({
         key: 'training.qualifiedDays',
-        qualifyingDays: jest.fn().mockResolvedValue(100),
+        calendarDays: jest.fn().mockResolvedValue(100),
       }),
     );
     const view = await service.updateGoal('u1', 'g1', { targetFactor: 0.9 });
@@ -362,7 +362,7 @@ describe('GoalsService.updateGoal', () => {
         data: expect.objectContaining({ targetFactor: 0.9 }),
       }),
     );
-    expect(view.state.target).toBeCloseTo(90);
+    expect(view.state.target).toBe(90);
   });
 
   it('rejects targetFactor on a FIXED goal', async () => {

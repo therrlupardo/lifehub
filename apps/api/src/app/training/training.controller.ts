@@ -27,8 +27,8 @@ export class TrainingController {
   ) {}
 
   /**
-   * The live streak of one training type (`?type=`, default `stretching`)
-   * plus its attendance in the current year.
+   * The live home-training streak: a day counts once any training was fully
+   * completed, or only trainings of `?type=` when given.
    */
   @Get('streak')
   async streak(

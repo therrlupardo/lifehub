@@ -19,7 +19,7 @@ import {
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
-import { apiErrorMessage } from '../../goals/goal-details/api-error-message';
+import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import type { RoutineDto } from '../../training/training.service';
 import { NotificationsService } from '../notifications.service';
 import { formatReminderHour, WEEKDAY_SHORT_LABELS } from '../reminder-labels';

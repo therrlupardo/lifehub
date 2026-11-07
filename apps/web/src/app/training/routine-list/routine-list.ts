@@ -7,7 +7,7 @@ import { RoutineDto } from '../training.service';
 import { StreakTile } from '../streak-tile/streak-tile';
 
 /**
- * Routine list (Etap 2 — home training): the live stretching streak on top,
+ * Routine list (Etap 2 — home training): the live home-training streak on top,
  * then every reusable routine as a card, linking to its session-start screen. Mirrors `goals-panel`'s httpResource
  * loading/empty/error pattern and `history`'s card styling.
  */

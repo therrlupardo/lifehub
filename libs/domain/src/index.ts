@@ -11,6 +11,7 @@ export * from './lib/notifications/api';
 export * from './lib/notifications/reminder-schedule';
 export * from './lib/climbing/grade-chart';
 export {
+  daysInCalendarYear,
   isCalendarDay,
   polishCalendarDate,
   polishCalendarDay,

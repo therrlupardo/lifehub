@@ -75,9 +75,9 @@ describe('validateUpdateSession', () => {
 });
 
 describe('parseTrainingTypeQuery', () => {
-  it('defaults to stretching', () => {
-    expect(parseTrainingTypeQuery(undefined)).toBe('stretching');
-    expect(parseTrainingTypeQuery('')).toBe('stretching');
+  it('means every type when absent or empty', () => {
+    expect(parseTrainingTypeQuery(undefined)).toBeUndefined();
+    expect(parseTrainingTypeQuery('')).toBeUndefined();
   });
 
   it('accepts every training type', () => {

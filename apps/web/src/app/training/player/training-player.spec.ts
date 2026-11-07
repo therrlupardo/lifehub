@@ -209,21 +209,14 @@ describe('TrainingPlayer', () => {
     httpMock
       .expectOne(
         (request) =>
-          request.url === '/api/training/streak' &&
-          request.params.get('type') === 'stretching',
+          request.url === '/api/training/streak' && !request.params.has('type'),
       )
       .flush({
-        type: 'stretching',
+        type: null,
         current: 12,
         longest: 30,
         doneToday: true,
         lastQualifiedDay: '2026-08-02',
-        attendance: {
-          year: 2026,
-          qualifiedDays: 200,
-          elapsedDays: 214,
-          ratio: 200 / 214,
-        },
       });
     fixture.detectChanges();
 

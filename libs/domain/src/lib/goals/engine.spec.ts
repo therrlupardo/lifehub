@@ -1,4 +1,17 @@
-import { computeGoalState } from './engine';
+import { calendarTarget, computeGoalState } from './engine';
+
+describe('calendarTarget', () => {
+  it('rounds the share of calendar days up to whole days', () => {
+    expect(calendarTarget(0.95, 365)).toBe(347);
+    expect(calendarTarget(0.95, 366)).toBe(348);
+    expect(calendarTarget(1, 365)).toBe(365);
+  });
+
+  it('ignores float noise instead of adding a day', () => {
+    // 0.2 × 365 = 73.00000000000001 in floating point.
+    expect(calendarTarget(0.2, 365)).toBe(73);
+  });
+});
 import type { Contribution } from './types';
 
 // Local-component dates keep the tests deterministic regardless of the

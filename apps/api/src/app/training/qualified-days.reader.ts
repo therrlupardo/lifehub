@@ -9,9 +9,10 @@ import {
 } from '@lifehub/domain';
 
 /**
- * Reads a user's qualified days of one training type (ticket 003) — days with
- * at least one fully completed session. Shared by the live streak and the
- * `training.qualifiedDays` goal source, so both always agree.
+ * Reads a user's qualified days (ticket 003) — days with at least one fully
+ * completed home-training session, of any type or of one `type`. Shared by the
+ * live streak and the `training.qualifiedDays` goal source, so both always
+ * agree.
  */
 @Injectable()
 export class QualifiedDaysReader {
@@ -19,10 +20,13 @@ export class QualifiedDaysReader {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The user's qualified days of `type`, oldest first, over the whole history. */
-  async read(userId: string, type: TrainingType): Promise<QualifiedDay[]> {
+  /**
+   * The user's qualified days, oldest first, over the whole history. Without
+   * `type` a complete session of every training type counts.
+   */
+  async read(userId: string, type?: TrainingType): Promise<QualifiedDay[]> {
     const sessions = await this.prisma.trainingSession.findMany({
-      where: { userId, routine: { type } },
+      where: type === undefined ? { userId } : { userId, routine: { type } },
       select: {
         startedAt: true,
         itemsDone: true,
@@ -40,7 +44,7 @@ export class QualifiedDaysReader {
       })),
     );
     this.logger.log(
-      `Read ${days.length} qualified ${type} days from ${sessions.length} sessions of user ${userId}`,
+      `Read ${days.length} qualified ${type ?? 'any-type'} days from ${sessions.length} sessions of user ${userId}`,
     );
     return days;
   }

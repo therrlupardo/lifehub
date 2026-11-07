@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import type {
@@ -6,7 +6,6 @@ import type {
   Routine,
   RoutineItem,
   TrainingStreakView,
-  TrainingType,
 } from '@lifehub/domain';
 
 /** One dose of an exercise inside a routine, enriched with the exercise itself
@@ -85,11 +84,9 @@ export class TrainingService {
       .pipe(map(parseSession));
   }
 
-  /** The live streak of a training type plus its attendance in the current year. */
-  streak(type: TrainingType): Observable<TrainingStreakView> {
-    return this.http.get<TrainingStreakView>('/api/training/streak', {
-      params: new HttpParams().set('type', type),
-    });
+  /** The live home-training streak: a day counts once any training was fully completed. */
+  streak(): Observable<TrainingStreakView> {
+    return this.http.get<TrainingStreakView>('/api/training/streak');
   }
 
   /** Patches a session's check-offs and/or notes; `complete` is recomputed server-side. */

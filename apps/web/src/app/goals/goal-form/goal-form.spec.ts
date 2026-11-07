@@ -224,27 +224,44 @@ describe('GoalForm', () => {
       });
     });
 
-    it('creates a 95% stretching attendance goal as a CALENDAR target', async () => {
+    it('creates a 95% any-training attendance goal as a CALENDAR target', async () => {
       await open('/goals/new');
       click('source-training.qualifiedDays');
       click('next-button');
-      expect(el('training-type-select')).toBeTruthy();
+      expect(el('training-type-select')?.textContent).toContain(
+        'Dowolny trening',
+      );
       click('next-button');
       expect(el('attendance-input')).toBeTruthy();
       expect(el('target-input')).toBeNull();
-      setModel({ name: 'Rozciąganie 95%' });
+      expect(el('attendance-hint')?.textContent).toContain(
+        '95% z 365 dni roku 2026 to 347 dni.',
+      );
+      setModel({ name: 'Trening 95%' });
 
       const body = await saveAndAnswer('POST', '/api/goals', { id: 'new-5' });
       expect(body).toEqual({
-        name: 'Rozciąganie 95%',
+        name: 'Trening 95%',
         year: 2026,
         sourceKey: 'training.qualifiedDays',
-        params: { type: 'stretching' },
+        params: {},
         shape: 'CUMULATIVE',
         comparator: 'GTE',
         targetKind: 'CALENDAR',
         targetFactor: 0.95,
       });
+    });
+
+    it('stores a specific training type of an attendance goal', async () => {
+      await open('/goals/new');
+      click('source-training.qualifiedDays');
+      click('step-tab-3');
+      setModel({ trainingType: 'stretching', name: 'Rozciąganie 95%' });
+
+      const body = (await saveAndAnswer('POST', '/api/goals', {
+        id: 'new-6',
+      })) as Record<string, unknown>;
+      expect(body['params']).toEqual({ type: 'stretching' });
     });
 
     it('rejects an attendance target outside 1–100%', async () => {
@@ -279,18 +296,20 @@ describe('GoalForm', () => {
       setModel({ name: 'Sesje', targetValue: 10 });
 
       click('save-button');
-      httpMock
-        .expectOne('/api/goals')
-        .flush(
-          { statusCode: 409, message: 'Cel o tym źródle już istnieje' },
-          { status: 409, statusText: 'Conflict' },
-        );
+      httpMock.expectOne('/api/goals').flush(
+        {
+          statusCode: 409,
+          message: 'Goal for 2026 is FROZEN — this change is not allowed',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
       await harness.fixture.whenStable();
       TestBed.tick();
 
-      expect(el('save-error')?.textContent).toContain(
-        'Cel o tym źródle już istnieje',
-      );
+      // The server's technical reason stays out of the UI.
+      const error = el('save-error')?.textContent ?? '';
+      expect(error).toContain('Nie udało się zapisać celu. Spróbuj ponownie.');
+      expect(error).not.toContain('FROZEN');
       expect(TestBed.inject(Router).url).toBe('/goals/new');
       expect(button('save-button')?.disabled).toBe(false);
     });

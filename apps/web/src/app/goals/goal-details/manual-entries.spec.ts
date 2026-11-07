@@ -124,14 +124,14 @@ describe('ManualEntries', () => {
     httpMock
       .expectOne(`${ENTRIES_URL}/newer`)
       .flush(
-        { message: 'Okno uzupełnień minęło.' },
+        { message: 'Goal for 2025 is FROZEN — this change is not allowed' },
         { status: 409, statusText: 'Conflict' },
       );
     await fixture.whenStable();
 
     expect(
       query(fixture, '[data-testid="entry-delete-error"]')[0]?.textContent,
-    ).toContain('Okno uzupełnień minęło.');
+    ).toContain('Nie udało się usunąć wpisu. Spróbuj ponownie.');
     expect(changed).not.toHaveBeenCalled();
   });
 

@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  daysInCalendarYear,
   isTrainingType,
   polishCalendarDay,
-  trainingAttendance,
   type Contribution,
   type TrainingType,
 } from '@lifehub/domain';
@@ -12,15 +12,12 @@ import type {
 } from '../../goals/contribution-source';
 import { QualifiedDaysReader } from '../qualified-days.reader';
 
-/** Training type measured when a goal carries no `type` param. */
-const DEFAULT_TRAINING_TYPE: TrainingType = 'stretching';
-
 /**
- * `training.qualifiedDays {type}` (ticket 003): one contribution (value 1) per
- * qualified day — a day with ≥ 1 fully completed session of `params.type`
- * (default `stretching`). Its calendar days are the days elapsed in the goal
- * year, so a CALENDAR goal with factor 0.95 reads "attend 95% of the days so
- * far" — no schedule, rest days or freezes.
+ * `training.qualifiedDays {type?}` (ticket 003): one contribution (value 1)
+ * per qualified day — a day with ≥ 1 fully completed session of `params.type`,
+ * or of any training type when the goal carries no `type`. Its calendar days
+ * are all the days of the goal year, so a CALENDAR goal with factor 0.95 reads
+ * "train on 347 of the 365 days" — no schedule, rest days or freezes.
  */
 @Injectable()
 export class TrainingQualifiedDaysSource implements ContributionSource {
@@ -50,26 +47,18 @@ export class TrainingQualifiedDaysSource implements ContributionSource {
       }));
   }
 
-  /** Calendar days elapsed in the goal year (today counts once qualified). */
-  async qualifyingDays(context: ContributionContext): Promise<number> {
-    const days = await this.qualifiedDays.read(
-      context.userId,
-      this.typeOf(context),
-    );
-    return trainingAttendance(
-      days.map((qualifiedDay) => qualifiedDay.day),
-      context.year,
-      this.now(),
-    ).elapsedDays;
+  /** Every calendar day of the goal year: 365, or 366 in a leap year. */
+  async calendarDays(context: ContributionContext): Promise<number> {
+    return daysInCalendarYear(context.year);
   }
 
-  private typeOf(context: ContributionContext): TrainingType {
+  /** The measured training type, or `undefined` for every type. */
+  private typeOf(context: ContributionContext): TrainingType | undefined {
     const type = context.params['type'];
-    if (type === undefined) return DEFAULT_TRAINING_TYPE;
-    if (isTrainingType(type)) return type;
+    if (type === undefined || isTrainingType(type)) return type;
     this.logger.warn(
-      `Goal ${context.goalId} has an invalid training type ${String(type)} — measuring ${DEFAULT_TRAINING_TYPE}`,
+      `Goal ${context.goalId} has an invalid training type ${String(type)} — measuring every training type`,
     );
-    return DEFAULT_TRAINING_TYPE;
+    return undefined;
   }
 }

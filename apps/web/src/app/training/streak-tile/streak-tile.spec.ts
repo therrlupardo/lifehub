@@ -11,12 +11,11 @@ import { StreakTile } from './streak-tile';
 const makeStreak = (
   overrides: Partial<TrainingStreakView> = {},
 ): TrainingStreakView => ({
-  type: 'stretching',
+  type: null,
   current: 37,
   longest: 52,
   doneToday: false,
   lastQualifiedDay: '2026-11-06',
-  attendance: { year: 2026, qualifiedDays: 270, elapsedDays: 310, ratio: 0.87 },
   ...overrides,
 });
 
@@ -49,7 +48,7 @@ describe('StreakTile', () => {
     const request = httpMock.expectOne(
       (candidate) =>
         candidate.url === '/api/training/streak' &&
-        candidate.params.get('type') === 'stretching',
+        !candidate.params.has('type'),
     );
     respond(request);
     await fixture.whenStable();
@@ -57,13 +56,14 @@ describe('StreakTile', () => {
     return fixture;
   }
 
-  it('shows the current streak, the record and this year’s attendance', async () => {
+  it('shows the home-training streak and the record, without attendance', async () => {
     const fixture = await render((request) => request.flush(makeStreak()));
 
+    expect(text(fixture, 'streak-tile')).toContain('Streak: trening w domu');
     expect(text(fixture, 'streak-current')).toContain('37 dni');
     const stats = text(fixture, 'streak-stats') ?? '';
-    expect(stats).toContain('Rekord: 52 dni');
-    expect(stats).toContain('Frekwencja 2026: 87% · 270/310 dni');
+    expect(stats.trim()).toBe('Rekord: 52 dni');
+    expect(text(fixture, 'streak-tile')).not.toContain('Frekwencja');
   });
 
   it('asks to train today while the streak is still alive', async () => {
@@ -81,25 +81,12 @@ describe('StreakTile', () => {
     expect(text(fixture, 'streak-today')).toContain('Dziś zaliczone');
   });
 
-  it('shows no percent before the first counted day of the year', async () => {
+  it('invites to start a new streak after a missed day', async () => {
     const fixture = await render((request) =>
-      request.flush(
-        makeStreak({
-          current: 0,
-          attendance: {
-            year: 2027,
-            qualifiedDays: 0,
-            elapsedDays: 0,
-            ratio: null,
-          },
-        }),
-      ),
+      request.flush(makeStreak({ current: 0 })),
     );
 
     expect(text(fixture, 'streak-today')).toContain('nową serię');
-    expect(text(fixture, 'streak-stats')).toContain(
-      'Frekwencja 2027: — · 0/0 dni',
-    );
   });
 
   it('shows an error state when the request fails', async () => {

@@ -17,7 +17,7 @@ const buildService = (days: QualifiedDay[], now: Date) => {
 };
 
 describe('TrainingStreakService', () => {
-  it('returns the live streak and the current year attendance', async () => {
+  it('returns the live streak over every training type by default', async () => {
     const { service, read } = buildService(
       [
         qualified('2026-01-01'),
@@ -28,38 +28,40 @@ describe('TrainingStreakService', () => {
       new Date('2026-01-06T09:00:00+01:00'),
     );
 
-    const view = await service.streak('u1', 'stretching');
+    const view = await service.streak('u1');
 
-    expect(read).toHaveBeenCalledWith('u1', 'stretching');
+    expect(read).toHaveBeenCalledWith('u1', undefined);
     expect(view).toEqual({
-      type: 'stretching',
+      type: null,
       current: 2,
       longest: 2,
       doneToday: false,
       lastQualifiedDay: '2026-01-05',
-      attendance: {
-        year: 2026,
-        qualifiedDays: 4,
-        elapsedDays: 5,
-        ratio: 0.8,
-      },
     });
   });
 
-  it('reports the new year in Polish time on New Year’s night', async () => {
+  it('filters to one training type when asked', async () => {
+    const { service, read } = buildService(
+      [qualified('2026-01-06')],
+      new Date('2026-01-06T09:00:00+01:00'),
+    );
+
+    const view = await service.streak('u1', 'stretching');
+
+    expect(read).toHaveBeenCalledWith('u1', 'stretching');
+    expect(view.type).toBe('stretching');
+    expect(view.doneToday).toBe(true);
+  });
+
+  it('decides today in Polish time on New Year’s night', async () => {
     const { service } = buildService(
       [qualified('2026-12-31')],
       new Date('2026-12-31T23:30:00Z'),
     );
 
-    const view = await service.streak('u1', 'stretching');
+    const view = await service.streak('u1');
 
     expect(view.current).toBe(1);
-    expect(view.attendance).toEqual({
-      year: 2027,
-      qualifiedDays: 0,
-      elapsedDays: 0,
-      ratio: null,
-    });
+    expect(view.doneToday).toBe(false);
   });
 });

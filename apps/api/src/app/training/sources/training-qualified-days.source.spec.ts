@@ -54,17 +54,17 @@ describe('TrainingQualifiedDaysSource', () => {
     ]);
   });
 
-  it('defaults to stretching and falls back on an invalid type', async () => {
+  it('measures every training type without a type and on an invalid one', async () => {
     const { source, read } = buildSource([], now);
 
     await source.emit(context());
     await source.emit(context({ type: 'yoga' }));
 
-    expect(read).toHaveBeenNthCalledWith(1, 'u1', 'stretching');
-    expect(read).toHaveBeenNthCalledWith(2, 'u1', 'stretching');
+    expect(read).toHaveBeenNthCalledWith(1, 'u1', undefined);
+    expect(read).toHaveBeenNthCalledWith(2, 'u1', undefined);
   });
 
-  it('measures another training type when asked', async () => {
+  it('measures one training type when asked', async () => {
     const { source, read } = buildSource([], now);
 
     await source.emit(context({ type: 'hangboard' }));
@@ -72,17 +72,12 @@ describe('TrainingQualifiedDaysSource', () => {
     expect(read).toHaveBeenCalledWith('u1', 'hangboard');
   });
 
-  it('gives the calendar days elapsed — today only once it is qualified', async () => {
-    const notYet = buildSource([qualified('2026-01-10')], now).source;
-    const doneToday = buildSource([qualified('2026-01-11')], now).source;
+  it('gives every calendar day of the goal year, whatever today is', async () => {
+    const { source } = buildSource([qualified('2026-01-10')], now);
 
-    await expect(notYet.qualifyingDays(context())).resolves.toBe(10);
-    await expect(doneToday.qualifyingDays(context())).resolves.toBe(11);
-  });
-
-  it('gives the whole year for a past goal year', async () => {
-    const { source } = buildSource([], new Date('2027-01-10T12:00:00+01:00'));
-
-    await expect(source.qualifyingDays(context())).resolves.toBe(365);
+    await expect(source.calendarDays(context())).resolves.toBe(365);
+    await expect(
+      source.calendarDays({ ...context(), year: 2028 }),
+    ).resolves.toBe(366);
   });
 });

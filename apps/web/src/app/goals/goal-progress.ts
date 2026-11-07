@@ -1,15 +1,11 @@
 import { Pipe, PipeTransform } from '@angular/core';
-import type { GoalView } from '@lifehub/domain';
-import {
-  attendanceDaysLabel,
-  attendancePercentLabel,
-} from '../shared/attendance/attendance-labels';
+import { daysInCalendarYear, type GoalView } from '@lifehub/domain';
 
 /** Current and target of a goal, as the UI prints them. */
 interface GoalProgressLabels {
   current: string;
   target: string;
-  /** Extra context under the numbers, e.g. "312/358 dni"; `null` when none. */
+  /** Extra context under the numbers, e.g. "95% z 365 dni"; `null` when none. */
   detail: string | null;
 }
 
@@ -19,25 +15,23 @@ function formatGoalNumber(value: number): string {
 }
 
 /**
- * Attendance labels of a CALENDAR goal (ticket 003): its target is
- * `targetFactor × elapsed days`, so the elapsed days are recovered from it —
- * "87%" of "95%", with "312/358 dni" as the detail.
+ * Attendance labels of a CALENDAR goal (ticket 003): qualified days over the
+ * target days of the whole goal year — "1" of "347 dni", with the share
+ * "95% z 365 dni" as the detail.
  */
 function attendanceLabels(goal: GoalView): GoalProgressLabels {
-  const factor = goal.targetFactor ?? 0;
-  const elapsedDays = factor > 0 ? Math.round(goal.state.target / factor) : 0;
-  const qualifiedDays = goal.state.current ?? 0;
+  const percent = Math.round((goal.targetFactor ?? 0) * 1000) / 10;
   return {
-    current: attendancePercentLabel(qualifiedDays, elapsedDays),
-    target: `${formatGoalNumber(Math.round(factor * 1000) / 10)}%`,
-    detail: attendanceDaysLabel(qualifiedDays, elapsedDays),
+    current: formatGoalNumber(goal.state.current ?? 0),
+    target: `${formatGoalNumber(goal.state.target)} dni`,
+    detail: `${formatGoalNumber(percent)}% z ${daysInCalendarYear(goal.year)} dni`,
   };
 }
 
 /**
  * Current/target labels of a goal. Grade-rank goals (`display` set) print the
  * grade labels ("6b+" / "7a", "—" before the first contribution); attendance
- * (CALENDAR) goals print percentages plus the day count; every other goal
+ * (CALENDAR) goals print days plus the share of the year; every other goal
  * prints its numbers, with no contributions counting as 0.
  */
 export function goalProgressLabels(goal: GoalView): GoalProgressLabels {
@@ -62,7 +56,7 @@ export function goalProgressLabels(goal: GoalView): GoalProgressLabels {
 
 /**
  * "current / target" of a goal, e.g. "12 / 50", "6b+ / 7a" or, for
- * attendance, "87% / 95% · 312/358 dni".
+ * attendance, "1 / 347 dni · 95% z 365 dni".
  *
  * Usage: `{{ goal | goalProgress }}`.
  */

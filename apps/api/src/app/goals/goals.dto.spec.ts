@@ -125,6 +125,12 @@ describe('validateCreateGoal', () => {
       expect(() => validateCreateGoal(attendanceGoal, NOW)).not.toThrow();
     });
 
+    it('accepts an attendance goal over every training type (no type)', () => {
+      expect(() =>
+        validateCreateGoal({ ...attendanceGoal, params: {} }, NOW),
+      ).not.toThrow();
+    });
+
     it.each([0, -0.5, 1.5, Number.NaN])(
       'rejects targetFactor %s outside (0, 1]',
       (targetFactor) => {

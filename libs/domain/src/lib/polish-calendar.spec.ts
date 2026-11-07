@@ -1,5 +1,6 @@
 import {
   calendarDaysBetween,
+  daysInCalendarYear,
   isCalendarDay,
   polishCalendarDay,
   polishDayRange,
@@ -74,5 +75,14 @@ describe('shiftCalendarDay / calendarDaysBetween', () => {
     expect(calendarDaysBetween('2026-10-24', '2026-10-26')).toBe(2);
     expect(calendarDaysBetween('2026-01-01', '2026-12-31')).toBe(364);
     expect(calendarDaysBetween('2026-01-02', '2026-01-01')).toBe(-1);
+  });
+});
+
+describe('daysInCalendarYear', () => {
+  it('has 365 days, 366 in a leap year', () => {
+    expect(daysInCalendarYear(2026)).toBe(365);
+    expect(daysInCalendarYear(2028)).toBe(366);
+    expect(daysInCalendarYear(2100)).toBe(365);
+    expect(daysInCalendarYear(2000)).toBe(366);
   });
 });

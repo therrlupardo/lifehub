@@ -14,12 +14,12 @@
     </h2>
     @switch (deviceState()) { @case ('unsupported') {
     <p class="lh-reminders__note" data-testid="push-unsupported">
-      Powiadomienia działają w aplikacji zainstalowanej na ekranie głównym
-      (wersja produkcyjna z service workerem).
+      Powiadomienia działają w aplikacji zainstalowanej na telefonie (Dodaj do
+      ekranu głównego).
     </p>
     } @case ('unconfigured') {
     <p class="lh-reminders__note" data-testid="push-unconfigured">
-      Serwer nie ma skonfigurowanych kluczy VAPID — powiadomienia są wyłączone.
+      Powiadomienia są chwilowo niedostępne. Spróbuj ponownie później.
     </p>
     } @case ('denied') {
     <p class="lh-reminders__note" data-testid="push-denied">
@@ -28,8 +28,8 @@
     </p>
     } @case ('lost') {
     <p class="lh-error" role="alert" data-testid="push-lost">
-      Powiadomienia były tu włączone, ale subskrypcja wygasła — przypomnienia
-      nie docierają.
+      Powiadomienia były tu włączone, ale przestały działać — przypomnienia nie
+      docierają. Włącz je ponownie.
     </p>
     <div class="lh-reminders__actions">
       <p-button

@@ -2,6 +2,7 @@ import { httpResource } from '@angular/common/http';
 import {
   Component,
   computed,
+  effect,
   inject,
   signal,
   ViewEncapsulation,
@@ -11,7 +12,7 @@ import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmPopup } from 'primeng/confirmpopup';
 import { Dialog } from 'primeng/dialog';
-import { apiErrorMessage } from '../../goals/goal-details/api-error-message';
+import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { BackLink } from '../../shared/back-link/back-link';
 import type { RoutineDto } from '../../training/training.service';
 import { NotificationsService } from '../notifications.service';
@@ -69,6 +70,28 @@ export class ReminderSettings {
     if (this.device.enabledBefore()) return 'lost';
     return 'off';
   });
+
+  constructor() {
+    // The technical reason behind the plain "unavailable" notes — console only.
+    effect(() => this.logDeviceState(this.deviceState()));
+  }
+
+  private logDeviceState(state: DeviceState): void {
+    switch (state) {
+      case 'unsupported':
+        console.info(
+          '[reminders] push unsupported here — no service worker (dev build) or no Push API in this browser',
+        );
+        return;
+      case 'unconfigured':
+        console.warn(
+          '[reminders] the server has no VAPID keys configured — push is disabled',
+        );
+        return;
+      default:
+        return;
+    }
+  }
 
   /** Rules with their display labels. */
   protected readonly rows = computed(() =>

@@ -31,12 +31,11 @@ const ROUTINES: RoutineDto[] = [
 ];
 
 const STREAK: TrainingStreakView = {
-  type: 'stretching',
+  type: null,
   current: 4,
   longest: 9,
   doneToday: false,
   lastQualifiedDay: '2026-05-09',
-  attendance: { year: 2026, qualifiedDays: 120, elapsedDays: 129, ratio: 0.93 },
 };
 
 describe('RoutineList', () => {
@@ -88,7 +87,7 @@ describe('RoutineList', () => {
     expect(card?.textContent).toContain('1 ćwiczenie, 2 serie, ~2 minuty');
   });
 
-  it('shows the stretching streak above the routines', async () => {
+  it('shows the home-training streak above the routines', async () => {
     const fixture = TestBed.createComponent(RoutineList);
     await load(fixture, (req) => req.flush(ROUTINES));
 

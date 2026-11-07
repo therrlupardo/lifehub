@@ -14,9 +14,14 @@ export interface UpdateSessionDto {
   notes?: string;
 }
 
-/** The `?type=` query of a training endpoint: a training type, default `stretching`. */
-export function parseTrainingTypeQuery(type: string | undefined): TrainingType {
-  if (type === undefined || type === '') return 'stretching';
+/**
+ * The optional `?type=` query of a training endpoint: a training type, or
+ * `undefined` (absent or empty) for every type.
+ */
+export function parseTrainingTypeQuery(
+  type: string | undefined,
+): TrainingType | undefined {
+  if (type === undefined || type === '') return undefined;
   if (!isTrainingType(type)) {
     throw new BadRequestException('type must be stretching|strength|hangboard');
   }

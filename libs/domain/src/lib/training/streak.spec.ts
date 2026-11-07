@@ -1,4 +1,4 @@
-import { qualifiedDaysOf, trainingAttendance, trainingStreak } from './streak';
+import { qualifiedDaysOf, trainingStreak } from './streak';
 
 // Noon in Warsaw on the given day (summer time is irrelevant at noon).
 const noonOn = (day: string): Date => new Date(`${day}T12:00:00+01:00`);
@@ -150,91 +150,5 @@ describe('trainingStreak', () => {
     expect(streak.current).toBe(1);
     expect(streak.longest).toBe(1);
     expect(streak.lastQualifiedDay).toBe('2026-05-10');
-  });
-});
-
-describe('trainingAttendance', () => {
-  it('counts 1 January up to yesterday while today is not done yet', () => {
-    // 10 February → 31 + 9 = 40 days elapsed.
-    const attendance = trainingAttendance(
-      ['2026-01-01', '2026-01-02', '2026-02-09'],
-      2026,
-      noonOn('2026-02-10'),
-    );
-    expect(attendance).toEqual({
-      year: 2026,
-      qualifiedDays: 3,
-      elapsedDays: 40,
-      ratio: 3 / 40,
-    });
-  });
-
-  it('counts today once it is qualified', () => {
-    const attendance = trainingAttendance(
-      ['2026-02-10'],
-      2026,
-      noonOn('2026-02-10'),
-    );
-    expect(attendance.elapsedDays).toBe(41);
-    expect(attendance.qualifiedDays).toBe(1);
-  });
-
-  it('has no ratio on 1 January before the first session', () => {
-    expect(trainingAttendance([], 2026, noonOn('2026-01-01'))).toEqual({
-      year: 2026,
-      qualifiedDays: 0,
-      elapsedDays: 0,
-      ratio: null,
-    });
-  });
-
-  it('is 100% on 1 January once the session is done', () => {
-    const attendance = trainingAttendance(
-      ['2026-01-01'],
-      2026,
-      noonOn('2026-01-01'),
-    );
-    expect(attendance.ratio).toBe(1);
-  });
-
-  it('counts every day of a past year (leap years included)', () => {
-    expect(
-      trainingAttendance(['2028-02-29'], 2028, noonOn('2029-03-01')),
-    ).toEqual({
-      year: 2028,
-      qualifiedDays: 1,
-      elapsedDays: 366,
-      ratio: 1 / 366,
-    });
-    expect(trainingAttendance([], 2026, noonOn('2027-01-01')).elapsedDays).toBe(
-      365,
-    );
-  });
-
-  it('counts nothing of a future year', () => {
-    expect(
-      trainingAttendance(['2027-01-01'], 2027, noonOn('2026-12-31')),
-    ).toEqual({ year: 2027, qualifiedDays: 0, elapsedDays: 0, ratio: null });
-  });
-
-  it('ignores days of other years and days after today', () => {
-    const attendance = trainingAttendance(
-      ['2025-12-31', '2026-03-01', '2026-03-05'],
-      2026,
-      noonOn('2026-03-02'),
-    );
-    expect(attendance.qualifiedDays).toBe(1);
-    expect(attendance.elapsedDays).toBe(60);
-  });
-
-  it('decides the year boundary in Polish time', () => {
-    // 23:30 UTC on 31 December is already 1 January in Warsaw.
-    const attendance = trainingAttendance(
-      ['2027-01-01'],
-      2027,
-      new Date('2026-12-31T23:30:00Z'),
-    );
-    expect(attendance.elapsedDays).toBe(1);
-    expect(attendance.ratio).toBe(1);
   });
 });

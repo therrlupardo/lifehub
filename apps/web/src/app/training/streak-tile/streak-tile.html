@@ -1,7 +1,7 @@
 <article class="lh-streak" data-testid="streak-tile">
   <header class="lh-streak__head">
     <i class="lh-streak__icon pi pi-bolt" aria-hidden="true"></i>
-    <h3 class="lh-streak__title">{{ title() }}</h3>
+    <h3 class="lh-streak__title">Streak: trening w domu</h3>
   </header>
 
   @if (streak.isLoading()) {
@@ -35,7 +35,7 @@
     } {{ todayNote() }}
   </p>
   <p class="lh-streak__note" data-testid="streak-stats">
-    Rekord: {{ longestLabel() }} · {{ attendanceLabel() }}
+    Rekord: {{ longestLabel() }}
   </p>
   }
 </article>

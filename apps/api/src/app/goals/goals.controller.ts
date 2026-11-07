@@ -42,7 +42,7 @@ export class GoalsController {
       throw new BadRequestException(`Unknown source: ${dto.sourceKey}`);
     }
     const source = this.registry.get(dto.sourceKey);
-    if (dto.targetKind === 'CALENDAR' && !source.qualifyingDays) {
+    if (dto.targetKind === 'CALENDAR' && !source.calendarDays) {
       throw new BadRequestException(
         `Source ${dto.sourceKey} does not support CALENDAR goals`,
       );

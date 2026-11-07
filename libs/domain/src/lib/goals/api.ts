@@ -14,8 +14,10 @@ export type GoalSourceKey =
 
 /**
  * How the target is resolved. `CALENDAR` = `targetFactor` × the source's
- * calendar days — offered for `training.qualifiedDays` (attendance, e.g. 95%
- * of the calendar days elapsed in the year, ticket 003); `FIXED` elsewhere.
+ * calendar days, rounded up to whole days (`calendarTarget`) and recomputed
+ * on every read — offered for `training.qualifiedDays` (attendance: 95% of the
+ * 365 days of the goal year = 347 days, 366 in a leap year, ticket 003);
+ * `FIXED` elsewhere.
  */
 export type GoalTargetKind = 'FIXED' | 'CALENDAR';
 
@@ -26,7 +28,7 @@ export interface GoalDefinition {
   sourceKey: GoalSourceKey;
   /**
    * Source filters: `discipline`, `minGradeId` (ascents), `scaleId` (maxGrade),
-   * `type` (training, a `TrainingType`).
+   * `type` (training, a `TrainingType`; omitted = every training type).
    */
   params: Record<string, unknown>;
   shape: GoalShape;

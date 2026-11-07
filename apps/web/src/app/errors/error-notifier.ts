@@ -18,15 +18,15 @@ export class ErrorNotifier {
   connectionLost(): void {
     this.error(
       'Brak połączenia',
-      'Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.',
+      'Sprawdź połączenie z internetem i spróbuj ponownie.',
     );
   }
 
   /** The server answered with a 5xx. */
   serverError(): void {
     this.error(
-      'Błąd serwera',
-      'Coś poszło nie tak po stronie serwera. Spróbuj ponownie za chwilę.',
+      'Coś poszło nie tak',
+      'Nie udało się tego zrobić. Spróbuj ponownie za chwilę.',
     );
   }
 

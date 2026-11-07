@@ -142,7 +142,7 @@ describe('ManualEntryForm', () => {
     request.flush({});
   });
 
-  it('shows an API rejection inline and does not emit saved', async () => {
+  it('shows a plain message for an API rejection and does not emit saved', async () => {
     const fixture = await render(2020);
     const saved = vi.fn();
     fixture.componentInstance.saved.subscribe(saved);
@@ -152,11 +152,13 @@ describe('ManualEntryForm', () => {
     httpMock
       .expectOne('/api/goals/goal-1/entries')
       .flush(
-        { message: 'Cel jest zamrożony.' },
+        { message: 'Goal for 2020 is FROZEN — this change is not allowed' },
         { status: 409, statusText: 'Conflict' },
       );
     await fixture.whenStable();
-    expect(text(fixture, 'entry-api-error')).toBe('Cel jest zamrożony.');
+    expect(text(fixture, 'entry-api-error')).toBe(
+      'Nie udało się zapisać wpisu. Spróbuj ponownie.',
+    );
     expect(saved).not.toHaveBeenCalled();
   });
 });
