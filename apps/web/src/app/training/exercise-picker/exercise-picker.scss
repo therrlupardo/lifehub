@@ -28,8 +28,7 @@
     padding: 0;
     display: grid;
     gap: 0.35rem;
-    max-height: min(55vh, 28rem);
-    overflow-y: auto;
+    // No own scroll: the dialog content is the single scroll container.
   }
 
   &__row {
