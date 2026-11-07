@@ -95,21 +95,43 @@ export function imageUrlFor(imagePath) {
   return `${DATASET_BASE_URL}/exercises/${imagePath}`;
 }
 
-/** Instructions are ordered steps; one per line keeps them readable as-is. */
-function descriptionFor(entry) {
-  return entry.instructions
-    .map((step) => step.trim())
-    .filter((step) => step.length > 0)
-    .join('\n');
+/** Polish name + description of a dataset entry; throws when the translation
+ * is missing or malformed — English text must never reach the database. */
+function translationFor(entry, translations) {
+  const translation = Object.hasOwn(translations, entry.id)
+    ? translations[entry.id]
+    : undefined;
+  if (translation === undefined) {
+    throw new Error(
+      `Missing Polish translation for ${entry.id} ("${entry.name}") — add it to translations-pl.mjs`,
+    );
+  }
+  const steps = Array.isArray(translation.steps)
+    ? translation.steps.map((step) =>
+        typeof step === 'string' ? step.trim() : '',
+      )
+    : [];
+  const name =
+    typeof translation.name === 'string' ? translation.name.trim() : '';
+  if (
+    name.length === 0 ||
+    steps.length === 0 ||
+    steps.some((step) => step.length === 0)
+  ) {
+    throw new Error(`Malformed Polish translation for ${entry.id}`);
+  }
+  // Steps are ordered; one per line keeps them readable as-is.
+  return { name, description: steps.join('\n') };
 }
 
 /**
  * Splits the dataset into rows to insert and photo updates for existing rows.
- * `existingExercises` (id → name of the hand-written seed) validates the
- * COVERED_BY_EXISTING targets and guards against an unmapped duplicate
- * sneaking in under the same name.
+ * `existingExercises` (id → current name of the hand-written seed) validates
+ * the COVERED_BY_EXISTING targets and guards against an unmapped duplicate
+ * sneaking in under the same name. `translations` (dataset id → Polish name +
+ * steps, see translations-pl.mjs) must cover exactly the inserted entries.
  */
-export function selectExercises(dataset, existingExercises) {
+export function selectExercises(dataset, existingExercises, translations) {
   if (!Array.isArray(dataset)) {
     throw new Error('Dataset is not a JSON array');
   }
@@ -146,7 +168,7 @@ export function selectExercises(dataset, existingExercises) {
       mediaUpdates.push({ id: existingId, datasetId: entry.id, media });
       continue;
     }
-    const name = entry.name.trim();
+    const { name, description } = translationFor(entry, translations);
     const nameKey = name.toLowerCase();
     if (seenNames.has(nameKey)) {
       throw new Error(
@@ -163,12 +185,19 @@ export function selectExercises(dataset, existingExercises) {
       id,
       datasetId: entry.id,
       name,
-      description: descriptionFor(entry),
+      description,
       media,
     });
   }
   if (inserts.length === 0) {
     throw new Error('Selection is empty — dataset layout changed?');
+  }
+  const insertedIds = new Set(inserts.map((row) => row.datasetId));
+  const unused = Object.keys(translations).filter((id) => !insertedIds.has(id));
+  if (unused.length > 0) {
+    throw new Error(
+      `Translations for entries that are not inserted: ${unused.join(', ')}`,
+    );
   }
   return { inserts, mediaUpdates };
 }
@@ -207,6 +236,8 @@ export function renderMigration({ inserts, mediaUpdates }) {
     '-- Stretching library seeded from Free Exercise DB (#17):',
     '-- https://github.com/yuhonas/free-exercise-db (Unlicense / public domain),',
     `-- pinned to commit ${DATASET_COMMIT}; photos are referenced at that commit.`,
+    '-- Names and descriptions are Polish translations of the dataset text',
+    '-- (scripts/free-exercise-db-seed/translations-pl.mjs).',
     '--',
     `-- ${inserts.length} new exercises (ids ${DATASET_ID_PREFIX}<sha256(dataset id)[:12]>)`,
     `-- + photos for ${mediaUpdates.length} exercises of the hand-written seed that the dataset`,

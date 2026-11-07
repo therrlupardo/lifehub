@@ -10,12 +10,17 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DATASET_URL, renderMigration, selectExercises } from './mapping.mjs';
+import { TRANSLATIONS_PL } from './translations-pl.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrationsDirectory = join(here, '../../libs/database/prisma/migrations');
 const existingSeedPath = join(
   migrationsDirectory,
   '20260803062942_seed_training_content/migration.sql',
+);
+const existingTranslationPath = join(
+  migrationsDirectory,
+  '20261107130000_translate_training_content_pl/migration.sql',
 );
 const outputPath = join(
   migrationsDirectory,
@@ -24,17 +29,45 @@ const outputPath = join(
 
 // region Inputs
 
-/** id → name of the hand-written seed's exercises, read from its migration. */
+/** id → name of the hand-written seed's exercises as they end up after all
+ * migrations: the English seed, overridden by its Polish translation. Feeds
+ * the name-collision guard, so a dataset stretch can't duplicate a Polish name. */
 function readExistingExercises() {
-  const sql = readFileSync(existingSeedPath, 'utf8');
-  const rows = sql.matchAll(/\('(10000000-[0-9a-f-]{27})', '((?:[^']|'')*)'/g);
+  const seedRows = readFileSync(existingSeedPath, 'utf8').matchAll(
+    /\('(10000000-[0-9a-f-]{27})', '((?:[^']|'')*)'/g,
+  );
   const existing = new Map(
-    [...rows].map(([, id, name]) => [id, name.replaceAll("''", "'")]),
+    [...seedRows].map(([, id, name]) => [id, unquote(name)]),
   );
   if (existing.size === 0) {
     throw new Error(`No exercises parsed from ${existingSeedPath}`);
   }
+
+  // The name UPDATE's VALUES rows are ('id', 'english name', 'polish name').
+  const [nameUpdate] = readFileSync(existingTranslationPath, 'utf8').split(
+    'UPDATE "Exercise" AS e SET "description"',
+  );
+  const translatedRows = nameUpdate.matchAll(
+    /\('(10000000-[0-9a-f-]{27})', '(?:[^']|'')*', '((?:[^']|'')*)'\)/g,
+  );
+  let translatedCount = 0;
+  for (const [, id, polishName] of translatedRows) {
+    if (!existing.has(id)) {
+      throw new Error(`Translation of an unknown exercise: ${id}`);
+    }
+    existing.set(id, unquote(polishName));
+    translatedCount += 1;
+  }
+  if (translatedCount !== existing.size) {
+    throw new Error(
+      `${existingTranslationPath} translates ${translatedCount} of ${existing.size} exercises`,
+    );
+  }
   return existing;
+}
+
+function unquote(sqlText) {
+  return sqlText.replaceAll("''", "'");
 }
 
 async function readDataset(argv) {
@@ -58,6 +91,7 @@ async function readDataset(argv) {
 const selection = selectExercises(
   await readDataset(process.argv.slice(2)),
   readExistingExercises(),
+  TRANSLATIONS_PL,
 );
 writeFileSync(outputPath, renderMigration(selection));
 console.log(
