@@ -1,5 +1,6 @@
 // node --test scripts/free-exercise-db-seed/mapping.test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
   COVERED_BY_EXISTING,
@@ -11,6 +12,7 @@ import {
   selectExercises,
   sqlLiteral,
 } from './mapping.mjs';
+import { TRANSLATIONS_PL } from './translations-pl.mjs';
 
 // region Fixtures
 
@@ -39,6 +41,10 @@ const existingExercises = new Map(
   ]),
 );
 
+const translations = {
+  Cat_Stretch: { name: 'Koci grzbiet', steps: ['Uklęknij.', '  Wytrzymaj.  '] },
+};
+
 // endregion
 
 describe('exerciseIdFor', () => {
@@ -66,7 +72,11 @@ describe('selectExercises', () => {
       entry('Cat_Stretch'),
       entry('Barbell_Squat', { category: 'strength' }),
     ];
-    const { inserts } = selectExercises(dataset, existingExercises);
+    const { inserts } = selectExercises(
+      dataset,
+      existingExercises,
+      translations,
+    );
     assert.deepEqual(
       inserts.map((row) => row.datasetId),
       ['Cat_Stretch'],
@@ -74,8 +84,8 @@ describe('selectExercises', () => {
     assert.deepEqual(inserts[0], {
       id: exerciseIdFor('Cat_Stretch'),
       datasetId: 'Cat_Stretch',
-      name: 'Cat Stretch',
-      description: 'Do Cat_Stretch.\nHold it.',
+      name: 'Koci grzbiet',
+      description: 'Uklęknij.\nWytrzymaj.',
       media: [
         imageUrlFor('Cat_Stretch/0.jpg'),
         imageUrlFor('Cat_Stretch/1.jpg'),
@@ -87,6 +97,7 @@ describe('selectExercises', () => {
     const { mediaUpdates } = selectExercises(
       [...ruleEntries(), entry('Cat_Stretch')],
       existingExercises,
+      translations,
     );
     const childsPose = mediaUpdates.find(
       (row) => row.datasetId === 'Childs_Pose',
@@ -103,12 +114,12 @@ describe('selectExercises', () => {
   });
 
   it('rejects an unmapped duplicate of an existing exercise name', () => {
-    const dataset = [
-      ...ruleEntries(),
-      entry('Existing_Zero', { name: 'Existing 0' }),
-    ];
+    const dataset = [...ruleEntries(), entry('Existing_Zero')];
     assert.throws(
-      () => selectExercises(dataset, existingExercises),
+      () =>
+        selectExercises(dataset, existingExercises, {
+          Existing_Zero: { name: 'Existing 0', steps: ['Krok.'] },
+        }),
       /Name collision for Existing_Zero/,
     );
   });
@@ -119,6 +130,7 @@ describe('selectExercises', () => {
         selectExercises(
           [...ruleEntries(), { id: 'Broken' }],
           existingExercises,
+          translations,
         ),
       /Unexpected dataset entry shape: Broken/,
     );
@@ -127,6 +139,7 @@ describe('selectExercises', () => {
         selectExercises(
           [...ruleEntries(), entry('Evil', { images: ['../../x.jpg'] })],
           existingExercises,
+          translations,
         ),
       /Unexpected image path in Evil/,
     );
@@ -134,9 +147,94 @@ describe('selectExercises', () => {
 
   it('fails when a rule points at an entry the dataset no longer has', () => {
     assert.throws(
-      () => selectExercises([entry('Cat_Stretch')], existingExercises),
+      () =>
+        selectExercises(
+          [entry('Cat_Stretch')],
+          existingExercises,
+          translations,
+        ),
       /Rule references a missing dataset entry/,
     );
+  });
+});
+
+describe('Polish translations', () => {
+  it('fails loudly when a selected entry has no translation', () => {
+    assert.throws(
+      () =>
+        selectExercises(
+          [...ruleEntries(), entry('Cat_Stretch'), entry('Neck-SMR')],
+          existingExercises,
+          translations,
+        ),
+      /Missing Polish translation for Neck-SMR/,
+    );
+  });
+
+  it('fails on a translation of an entry that is not inserted', () => {
+    assert.throws(
+      () =>
+        selectExercises(
+          [...ruleEntries(), entry('Cat_Stretch')],
+          existingExercises,
+          {
+            ...translations,
+            Childs_Pose: { name: 'Pozycja dziecka', steps: ['Uklęknij.'] },
+          },
+        ),
+      /Translations for entries that are not inserted: Childs_Pose/,
+    );
+  });
+
+  it('rejects an empty name or step', () => {
+    assert.throws(
+      () =>
+        selectExercises(
+          [...ruleEntries(), entry('Cat_Stretch')],
+          existingExercises,
+          {
+            Cat_Stretch: { name: 'Koci grzbiet', steps: ['Uklęknij.', ' '] },
+          },
+        ),
+      /Malformed Polish translation for Cat_Stretch/,
+    );
+  });
+
+  it('covers every dataset entry of the committed migration, with a unique name', () => {
+    const migration = readFileSync(
+      new URL(
+        '../../libs/database/prisma/migrations/20261107100000_seed_free_exercise_db/migration.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const insertedIds = [
+      ...migration.matchAll(/::TEXT\[\]\),? -- (\S+)$/gm),
+    ].map(([, datasetId]) => datasetId);
+    assert.equal(insertedIds.length, 102);
+    assert.deepEqual(
+      [...insertedIds].sort(),
+      Object.keys(TRANSLATIONS_PL).sort(),
+    );
+    for (const datasetId of insertedIds) {
+      assert.ok(
+        migration.includes(sqlLiteral(TRANSLATIONS_PL[datasetId].name)),
+        `migration is stale for ${datasetId} — regenerate it`,
+      );
+    }
+    const names = Object.values(TRANSLATIONS_PL).map(({ name }) =>
+      name.toLowerCase(),
+    );
+    assert.equal(new Set(names).size, names.length);
+  });
+
+  it('never translates excluded or already covered entries', () => {
+    for (const datasetId of [
+      ...EXCLUDED,
+      ...Object.keys(COVERED_BY_EXISTING),
+    ]) {
+      assert.equal(Object.hasOwn(TRANSLATIONS_PL, datasetId), false, datasetId);
+    }
   });
 });
 

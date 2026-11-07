@@ -7,6 +7,7 @@ atrybucja nie jest wymagana; źródło i commit są i tak zapisane w nagłówku 
 | Plik                     | Rola                                                                       |
 | ------------------------ | -------------------------------------------------------------------------- |
 | `mapping.mjs`            | Reguły: co bierzemy, co pomijamy, jak mapujemy na `Exercise`, SQL          |
+| `translations-pl.mjs`    | Polskie nazwy i opisy (kroki) każdego wstawianego ćwiczenia                |
 | `generate-migration.mjs` | Pobiera dataset (przypięty commit) i zapisuje migrację                     |
 | `mapping.test.mjs`       | Testy reguł (`node --test scripts/free-exercise-db-seed/mapping.test.mjs`) |
 
@@ -21,14 +22,22 @@ node scripts/free-exercise-db-seed/generate-migration.mjs --input ścieżka/exer
 ## Co trafia do bazy
 
 - **Kategoria `stretching`** (123 pozycje w datasecie, łącznie z rolowaniem SMR) →
-  **102 nowe ćwiczenia**. Nazwa bez zmian (po angielsku), `description` = kroki z
-  `instructions`, po jednym w linii, `media` = oba zdjęcia.
+  **102 nowe ćwiczenia**. Aplikacja jest po polsku, więc nazwy i opisy to **polskie tłumaczenia**
+  tekstu z datasetu (Unlicense pozwala na dowolne przeróbki) z `translations-pl.mjs`:
+  `description` = przetłumaczone kroki `instructions`, po jednym w linii (skrócone tam, gdzie
+  oryginał się rozwleka, odległości w cm), `media` = oba zdjęcia.
+- **Każde wstawiane ćwiczenie musi mieć tłumaczenie** — generator przerywa z błędem, gdy go
+  brakuje (np. nowa pozycja po zmianie `DATASET_COMMIT`) albo gdy w mapie zostało tłumaczenie
+  pozycji, której już nie wstawiamy. Angielski tekst datasetu nigdy nie trafia do bazy.
 - **Pominięte (13):** rozciąganie z partnerem (PNF) — w domu, solo, bezużyteczne. Lista:
   `EXCLUDED` w `mapping.mjs`.
 - **Duplikaty ręcznego seedu (8)** — np. Child's Pose → `child's pose`, Kneeling Hip Flexor →
   `lunge`: nie są wstawiane drugi raz. Istniejący wiersz (i plany, które na niego wskazują)
   zostaje, dostaje tylko zdjęcia — i to wyłącznie gdy `media` jest puste. Mapa:
-  `COVERED_BY_EXISTING`.
+  `COVERED_BY_EXISTING`. Polskie nazwy i opisy ręcznego seedu (był po angielsku i jest już
+  wdrożony) nadaje osobna migracja `20261107130000_translate_training_content_pl` — tylko tam,
+  gdzie tekst wciąż jest oryginalnym angielskim. Generator czyta z niej polskie nazwy, żeby
+  pilnować kolizji nazw.
 - **Id** = `11000000-0000-0000-0000-` + 12 znaków sha256 z id w datasecie — deterministyczne,
   niezależne od kolejności. Ręczny seed to `10000000-…`, plany `20000000-…`, pozycje `30000000-…`.
 - **Zdjęcia nie są kopiowane do repo** — `media` to URL-e `raw.githubusercontent.com`
@@ -58,7 +67,7 @@ Konwencja id (stałe literały, żeby plany mogły się do nich odwołać, a mig
 własne ćwiczenia `12000000-0000-0000-0000-…`, własne plany `22000000-…`, ich pozycje `32000000-…`.
 
 ```sql
--- Własny opis (np. po polsku) zamiast tekstu z datasetu:
+-- Własny opis zamiast tłumaczenia z datasetu:
 UPDATE "Exercise" SET "name" = 'kot-krowa', "description" = 'Na czworakach…'
 WHERE "id" = '11000000-0000-0000-0000-…';
 
