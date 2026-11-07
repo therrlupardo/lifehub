@@ -26,7 +26,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { ROUTE_RESOURCE } from '../../errors/error.interceptor';
-import { apiErrorMessage } from '../../goals/goal-details/api-error-message';
+import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { BackLink } from '../../shared/back-link/back-link';
 import { ExerciseHelp } from '../exercise-help/exercise-help';
 import { ExercisePicker } from '../exercise-picker/exercise-picker';

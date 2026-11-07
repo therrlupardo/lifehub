@@ -18,7 +18,7 @@ import {
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
-import { apiErrorMessage } from '../../goals/goal-details/api-error-message';
+import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { TrainingService } from '../training.service';
 
 /** Form model of one exercise. */

@@ -239,7 +239,7 @@ describe('RoutineEditor', () => {
     expect(TestBed.inject(Router).url).toBe('/training/routines');
   });
 
-  it('shows an API rejection inline', async () => {
+  it('shows a plain Polish message when the API rejects the routine', async () => {
     await openEdit();
 
     click(el('routine-save'));
@@ -252,7 +252,10 @@ describe('RoutineEditor', () => {
     await harness.fixture.whenStable();
 
     expect(el('routine-save-error')?.textContent).toContain(
-      'unknown exercise(s): ex1',
+      'Nie udało się zapisać treningu.',
+    );
+    expect(el('routine-save-error')?.textContent).not.toContain(
+      'unknown exercise',
     );
   });
 });
