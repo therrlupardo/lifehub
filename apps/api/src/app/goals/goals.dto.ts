@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
   creatableGoalYears,
+  isTrainingType,
   type CreateGoalRequest,
   type GoalShape,
   type UpdateGoalRequest,
@@ -23,6 +24,7 @@ const UPDATABLE_FIELDS: ReadonlySet<string> = new Set<keyof UpdateGoalRequest>([
   'shape',
   'comparator',
   'targetValue',
+  'targetFactor',
 ]);
 
 /** Fields forming the goal's identity (CONTEXT.md → "Cel roczny"). */
@@ -36,6 +38,7 @@ function allowedShapesFor(sourceKey: string): readonly GoalShape[] {
   switch (sourceKey) {
     case 'climbing.sessions':
     case 'climbing.ascents':
+    case 'training.qualifiedDays':
       return ['CUMULATIVE'];
     case 'climbing.maxGrade':
       return ['THRESHOLD'];
@@ -90,6 +93,33 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+/** A CALENDAR factor is a share of the calendar days: (0, 1], e.g. 0.95. */
+function assertTargetFactor(targetFactor: unknown): void {
+  if (!isFiniteNumber(targetFactor) || targetFactor <= 0 || targetFactor > 1) {
+    throw new BadRequestException('targetFactor must be a number in (0, 1]');
+  }
+}
+
+/** Throws 400 on invalid source-specific params: a training `type` must be a training type. */
+export function assertSourceParams(
+  sourceKey: string,
+  params: Record<string, unknown> | undefined,
+): void {
+  switch (sourceKey) {
+    case 'training.qualifiedDays': {
+      const type = params?.['type'];
+      if (type !== undefined && !isTrainingType(type)) {
+        throw new BadRequestException(
+          'params.type must be stretching|strength|hangboard',
+        );
+      }
+      return;
+    }
+    default:
+      return;
+  }
+}
+
 // endregion
 
 // region create
@@ -120,14 +150,16 @@ export function validateCreateGoal(dto: CreateGoalDto, now: Date): void {
       }
       break;
     case 'CALENDAR':
-      if (!isFiniteNumber(dto.targetFactor)) {
+      if (dto.targetFactor === undefined) {
         throw new BadRequestException('CALENDAR requires targetFactor');
       }
+      assertTargetFactor(dto.targetFactor);
       break;
     default:
       throw new BadRequestException('targetKind must be FIXED|CALENDAR');
   }
   assertShapeMatchesSource(dto.sourceKey, dto.shape);
+  assertSourceParams(dto.sourceKey, dto.params);
 }
 
 // endregion
@@ -160,6 +192,7 @@ export function validateUpdateGoal(dto: UpdateGoalDto): void {
   if (dto.targetValue !== undefined && !isFiniteNumber(dto.targetValue)) {
     throw new BadRequestException('targetValue must be a finite number');
   }
+  if (dto.targetFactor !== undefined) assertTargetFactor(dto.targetFactor);
 }
 
 // endregion

@@ -8,6 +8,7 @@ export const GOAL_SOURCE_LABELS: Record<GoalSourceKey, string> = {
   'climbing.ascents': 'Przejścia',
   'climbing.maxGrade': 'Najtrudniejszy stopień',
   manual: 'Inne cele',
+  'training.qualifiedDays': 'Frekwencja treningu',
 };
 
 /**

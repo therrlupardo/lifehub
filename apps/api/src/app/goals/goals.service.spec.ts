@@ -343,6 +343,35 @@ describe('GoalsService.updateGoal', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('updates the targetFactor of a CALENDAR goal', async () => {
+    const { service, prisma } = buildService(
+      goalRow({
+        sourceKey: 'training.qualifiedDays',
+        targetKind: 'CALENDAR',
+        targetValue: null,
+        targetFactor: 0.95,
+      }),
+      source({
+        key: 'training.qualifiedDays',
+        qualifyingDays: jest.fn().mockResolvedValue(100),
+      }),
+    );
+    const view = await service.updateGoal('u1', 'g1', { targetFactor: 0.9 });
+    expect(prisma.goal.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ targetFactor: 0.9 }),
+      }),
+    );
+    expect(view.state.target).toBeCloseTo(90);
+  });
+
+  it('rejects targetFactor on a FIXED goal', async () => {
+    const { service } = buildService(goalRow(), source());
+    await expect(
+      service.updateGoal('u1', 'g1', { targetFactor: 0.9 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('validates a new max-grade target rank against the stored scale', async () => {
     const { service, prisma } = buildService(
       maxGradeGoal(),

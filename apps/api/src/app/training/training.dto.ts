@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { isTrainingType, type TrainingType } from '@lifehub/domain';
 import { isValidDate } from '../common/date.util';
 
 /** Request body for creating a training session. */
@@ -11,6 +12,15 @@ export interface CreateSessionDto {
 export interface UpdateSessionDto {
   itemsDone?: string[];
   notes?: string;
+}
+
+/** The `?type=` query of a training endpoint: a training type, default `stretching`. */
+export function parseTrainingTypeQuery(type: string | undefined): TrainingType {
+  if (type === undefined || type === '') return 'stretching';
+  if (!isTrainingType(type)) {
+    throw new BadRequestException('type must be stretching|strength|hangboard');
+  }
+  return type;
 }
 
 /** Validates a session creation request. */

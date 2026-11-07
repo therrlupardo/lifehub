@@ -4,9 +4,12 @@ export * from './lib/goals/engine';
 export * from './lib/goals/editability';
 export * from './lib/goals/api';
 export * from './lib/training/types';
+export * from './lib/training/streak';
+export * from './lib/training/api';
 export * from './lib/climbing/grade-chart';
 export {
   isCalendarDay,
   polishCalendarDate,
+  polishCalendarDay,
   polishDayRange,
 } from './lib/polish-calendar';

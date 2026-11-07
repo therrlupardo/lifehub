@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
   assertShapeMatchesSource,
+  assertSourceParams,
   type CreateGoalDto,
   type UpdateGoalDto,
   validateCreateGoal,
@@ -87,6 +88,7 @@ describe('validateCreateGoal', () => {
       ['climbing.sessions', 'THRESHOLD'],
       ['climbing.ascents', 'THRESHOLD'],
       ['climbing.maxGrade', 'CUMULATIVE'],
+      ['training.qualifiedDays', 'THRESHOLD'],
     ] as const)('rejects %s with shape %s', (sourceKey, shape) => {
       expect(() =>
         validateCreateGoal({ ...validGoal, sourceKey, shape }, NOW),
@@ -99,11 +101,65 @@ describe('validateCreateGoal', () => {
       ['climbing.maxGrade', 'THRESHOLD'],
       ['manual', 'CUMULATIVE'],
       ['manual', 'THRESHOLD'],
+      ['training.qualifiedDays', 'CUMULATIVE'],
     ] as const)('accepts %s with shape %s', (sourceKey, shape) => {
       expect(() =>
         validateCreateGoal({ ...validGoal, sourceKey, shape }, NOW),
       ).not.toThrow();
     });
+  });
+
+  describe('attendance goal (CALENDAR)', () => {
+    const attendanceGoal: CreateGoalDto = {
+      name: 'Rozciąganie 95%',
+      year: 2026,
+      sourceKey: 'training.qualifiedDays',
+      params: { type: 'stretching' },
+      shape: 'CUMULATIVE',
+      comparator: 'GTE',
+      targetKind: 'CALENDAR',
+      targetFactor: 0.95,
+    };
+
+    it('accepts a 95% attendance goal', () => {
+      expect(() => validateCreateGoal(attendanceGoal, NOW)).not.toThrow();
+    });
+
+    it.each([0, -0.5, 1.5, Number.NaN])(
+      'rejects targetFactor %s outside (0, 1]',
+      (targetFactor) => {
+        expect(() =>
+          validateCreateGoal({ ...attendanceGoal, targetFactor }, NOW),
+        ).toThrow(BadRequestException);
+      },
+    );
+
+    it('rejects a missing targetFactor', () => {
+      expect(() =>
+        validateCreateGoal({ ...attendanceGoal, targetFactor: undefined }, NOW),
+      ).toThrow(BadRequestException);
+    });
+
+    it('rejects an unknown training type', () => {
+      expect(() =>
+        validateCreateGoal(
+          { ...attendanceGoal, params: { type: 'yoga' } },
+          NOW,
+        ),
+      ).toThrow(BadRequestException);
+    });
+  });
+});
+
+describe('assertSourceParams', () => {
+  it('accepts a training goal without a type (defaults to stretching)', () => {
+    expect(() =>
+      assertSourceParams('training.qualifiedDays', {}),
+    ).not.toThrow();
+  });
+
+  it('ignores params of other sources', () => {
+    expect(() => assertSourceParams('manual', { type: 'yoga' })).not.toThrow();
   });
 });
 
@@ -141,6 +197,13 @@ describe('validateUpdateGoal', () => {
       BadRequestException,
     );
     expect(() => validateUpdateGoal({ targetValue: Number.NaN })).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('accepts a targetFactor in (0, 1] and rejects one outside', () => {
+    expect(() => validateUpdateGoal({ targetFactor: 0.9 })).not.toThrow();
+    expect(() => validateUpdateGoal({ targetFactor: 95 })).toThrow(
       BadRequestException,
     );
   });

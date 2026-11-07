@@ -1,0 +1,41 @@
+<article class="lh-streak" data-testid="streak-tile">
+  <header class="lh-streak__head">
+    <i class="lh-streak__icon pi pi-bolt" aria-hidden="true"></i>
+    <h3 class="lh-streak__title">{{ title() }}</h3>
+  </header>
+
+  @if (streak.isLoading()) {
+  <p class="lh-streak__note" data-testid="streak-loading">Ładowanie streaka…</p>
+  } @else if (streak.error()) {
+  <div class="lh-streak__error" data-testid="streak-error">
+    <p class="lh-streak__note lh-streak__note--error">
+      Nie udało się wczytać streaka.
+    </p>
+    <p-button
+      label="Spróbuj ponownie"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      size="small"
+      (onClick)="streak.reload()"
+    />
+  </div>
+  } @else {
+  <p class="lh-streak__value" data-testid="streak-current">
+    <span class="lh-streak__current">{{ currentLabel() }}</span>
+    <span class="lh-streak__unit">z rzędu</span>
+  </p>
+  <p
+    class="lh-streak__today"
+    [class.lh-streak__today--done]="doneToday()"
+    data-testid="streak-today"
+  >
+    @if (doneToday()) {
+    <i class="pi pi-check-circle" aria-hidden="true"></i>
+    } {{ todayNote() }}
+  </p>
+  <p class="lh-streak__note" data-testid="streak-stats">
+    Rekord: {{ longestLabel() }} · {{ attendanceLabel() }}
+  </p>
+  }
+</article>

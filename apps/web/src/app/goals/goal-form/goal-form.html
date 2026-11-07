@@ -164,6 +164,23 @@
           data-testid="scale-select"
         />
       </div>
+      } @case ('training.qualifiedDays') {
+      <div class="lh-goal-form__field">
+        <span class="lh-goal-form__label">Rodzaj treningu</span>
+        <p-selectbutton
+          [options]="trainingTypeOptions"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          [formField]="goalForm.trainingType"
+          data-testid="training-type-select"
+        />
+        <span class="lh-goal-form__hint"
+          >Liczą się dni z co najmniej jednym w pełni ukończonym treningiem —
+          względem dni kalendarzowych, bez dni wolnych. Najlepiej pasuje do
+          codziennego nawyku.</span
+        >
+      </div>
       } @case ('manual') {
       <div class="lh-goal-form__field">
         <span class="lh-goal-form__label">Jak liczymy</span>
@@ -233,7 +250,22 @@
 
       <div class="lh-goal-form__field">
         <span class="lh-goal-form__label">Cel</span>
-        @if (sourceKey() === 'climbing.maxGrade') {
+        @if (sourceKey() === 'training.qualifiedDays') {
+        <p-inputnumber
+          [formField]="$any(goalForm.attendancePercent)"
+          [min]="1"
+          [max]="100"
+          [maxFractionDigits]="1"
+          suffix="%"
+          [fluid]="true"
+          placeholder="np. 95"
+          data-testid="attendance-input"
+        />
+        <span class="lh-goal-form__hint"
+          >Odsetek dni kalendarzowych, które upłynęły w roku — 95% to ok. 18 dni
+          wolnego w roku.</span
+        >
+        } @else if (sourceKey() === 'climbing.maxGrade') {
         <p-select
           [options]="targetGradeOptions()"
           optionLabel="label"

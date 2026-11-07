@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
   CreateSessionDto,
+  parseTrainingTypeQuery,
   UpdateSessionDto,
   validateCreateSession,
   validateUpdateSession,
@@ -70,5 +71,20 @@ describe('validateUpdateSession', () => {
   it('rejects a non-string notes', () => {
     const dto = { notes: 5 } as unknown as UpdateSessionDto;
     expect(() => validateUpdateSession(dto)).toThrow(BadRequestException);
+  });
+});
+
+describe('parseTrainingTypeQuery', () => {
+  it('defaults to stretching', () => {
+    expect(parseTrainingTypeQuery(undefined)).toBe('stretching');
+    expect(parseTrainingTypeQuery('')).toBe('stretching');
+  });
+
+  it('accepts every training type', () => {
+    expect(parseTrainingTypeQuery('hangboard')).toBe('hangboard');
+  });
+
+  it('rejects an unknown type', () => {
+    expect(() => parseTrainingTypeQuery('yoga')).toThrow(BadRequestException);
   });
 });

@@ -6,6 +6,11 @@
     <p class="lh-player__final-sub">
       Wszystkie pozycje odhaczone — sesja liczy się do frekwencji i streaka.
     </p>
+    @if (streakLabel(); as label) {
+    <p class="lh-player__final-streak" data-testid="player-streak">
+      <i class="pi pi-bolt" aria-hidden="true"></i> {{ label }}
+    </p>
+    }
     <ul class="lh-player__final-list">
       @for (row of finishedItemSummary(); track row.name) {
       <li>

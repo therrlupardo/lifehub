@@ -60,4 +60,21 @@ describe('GoalTile', () => {
     expect(value).toContain('7a');
     expect(value).not.toContain('12');
   });
+
+  it('renders attendance percentages and the day count for a CALENDAR goal', async () => {
+    // 312 of 358 elapsed days against 95% → target 340.1.
+    const fixture = render({
+      ...makeGoal({ target: 0.95 * 358, current: 312 }),
+      sourceKey: 'training.qualifiedDays',
+      params: { type: 'stretching' },
+      targetKind: 'CALENDAR',
+      targetValue: null,
+      targetFactor: 0.95,
+    });
+    await fixture.whenStable();
+    const value = el(fixture, 'tile-value')?.textContent ?? '';
+    expect(value).toContain('87%');
+    expect(value).toContain('95%');
+    expect(el(fixture, 'tile-detail')?.textContent).toContain('312/358 dni');
+  });
 });

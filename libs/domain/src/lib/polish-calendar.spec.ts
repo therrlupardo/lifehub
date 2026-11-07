@@ -1,4 +1,10 @@
-import { isCalendarDay, polishDayRange } from './polish-calendar';
+import {
+  calendarDaysBetween,
+  isCalendarDay,
+  polishCalendarDay,
+  polishDayRange,
+  shiftCalendarDay,
+} from './polish-calendar';
 
 describe('isCalendarDay', () => {
   it('accepts a real YYYY-MM-DD day', () => {
@@ -42,5 +48,31 @@ describe('polishDayRange', () => {
     expect(polishDayRange('2026-12-31', '2026-12-31').end).toEqual(
       new Date('2026-12-31T23:00:00Z'),
     );
+  });
+});
+
+describe('polishCalendarDay', () => {
+  it('reads the day in Polish time', () => {
+    expect(polishCalendarDay(new Date('2026-12-31T23:30:00Z'))).toBe(
+      '2027-01-01',
+    );
+    expect(polishCalendarDay(new Date('2026-07-05T21:59:00Z'))).toBe(
+      '2026-07-05',
+    );
+  });
+});
+
+describe('shiftCalendarDay / calendarDaysBetween', () => {
+  it('shifts across month, year and DST boundaries', () => {
+    expect(shiftCalendarDay('2026-03-29', 1)).toBe('2026-03-30');
+    expect(shiftCalendarDay('2026-01-01', -1)).toBe('2025-12-31');
+    expect(shiftCalendarDay('2028-02-28', 1)).toBe('2028-02-29');
+  });
+
+  it('counts whole days between two days', () => {
+    expect(calendarDaysBetween('2026-03-28', '2026-03-30')).toBe(2);
+    expect(calendarDaysBetween('2026-10-24', '2026-10-26')).toBe(2);
+    expect(calendarDaysBetween('2026-01-01', '2026-12-31')).toBe(364);
+    expect(calendarDaysBetween('2026-01-02', '2026-01-01')).toBe(-1);
   });
 });

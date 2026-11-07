@@ -15,6 +15,9 @@
     <span class="lh-tile__current">{{ labels().current }}</span>
     <span class="lh-tile__target">/ {{ labels().target }}</span>
   </p>
+  @if (labels().detail; as detail) {
+  <p class="lh-tile__detail" data-testid="tile-detail">{{ detail }}</p>
+  }
 
   <div
     class="lh-tile__bar"

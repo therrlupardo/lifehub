@@ -12,9 +12,11 @@ import { ClimbingModule } from '../climbing/climbing.module';
 import { ClimbingSessionsSource } from '../climbing/sources/climbing-sessions.source';
 import { ClimbingAscentsSource } from '../climbing/sources/climbing-ascents.source';
 import { ClimbingMaxGradeSource } from '../climbing/sources/climbing-max-grade.source';
+import { TrainingModule } from '../training/training.module';
+import { TrainingQualifiedDaysSource } from '../training/sources/training-qualified-days.source';
 
 @Module({
-  imports: [ClimbingModule],
+  imports: [ClimbingModule, TrainingModule],
   controllers: [GoalsController, GoalEntriesController],
   providers: [
     ManualSource,
@@ -24,7 +26,7 @@ import { ClimbingMaxGradeSource } from '../climbing/sources/climbing-max-grade.s
     GoalsService,
     ContributionSourceRegistry,
     // Strategy list injected into the registry. Modules own their sources and
-    // export them (here: climbing); GoalsModule wires them into the registry.
+    // export them (here: climbing, training); GoalsModule wires them into the registry.
     {
       provide: CONTRIBUTION_SOURCES,
       useFactory: (
@@ -32,12 +34,20 @@ import { ClimbingMaxGradeSource } from '../climbing/sources/climbing-max-grade.s
         climbingSessions: ClimbingSessionsSource,
         climbingAscents: ClimbingAscentsSource,
         climbingMaxGrade: ClimbingMaxGradeSource,
-      ) => [manual, climbingSessions, climbingAscents, climbingMaxGrade],
+        trainingQualifiedDays: TrainingQualifiedDaysSource,
+      ) => [
+        manual,
+        climbingSessions,
+        climbingAscents,
+        climbingMaxGrade,
+        trainingQualifiedDays,
+      ],
       inject: [
         ManualSource,
         ClimbingSessionsSource,
         ClimbingAscentsSource,
         ClimbingMaxGradeSource,
+        TrainingQualifiedDaysSource,
       ],
     },
   ],
