@@ -1,14 +1,18 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService, TrainingType } from '@lifehub/database';
 import { TrainingService } from './training.service';
 
 describe('TrainingService.listExercises', () => {
   it('maps exercises to the API shape', async () => {
-    const findMany = jest
-      .fn()
-      .mockResolvedValue([
-        { id: 'e1', name: 'Plank', description: 'Hold a plank.', media: [] },
-      ]);
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'e1',
+        name: 'Plank',
+        description: 'Hold a plank.',
+        media: [],
+        helpUrl: null,
+      },
+    ]);
     const prisma = {
       exercise: { findMany },
     } as unknown as PrismaService;
@@ -17,9 +21,39 @@ describe('TrainingService.listExercises', () => {
     const result = await service.listExercises();
 
     expect(result).toEqual([
-      { id: 'e1', name: 'Plank', description: 'Hold a plank.', media: [] },
+      {
+        id: 'e1',
+        name: 'Plank',
+        description: 'Hold a plank.',
+        media: [],
+        helpUrl: null,
+      },
     ]);
     expect(findMany).toHaveBeenCalledWith({ orderBy: { name: 'asc' } });
+  });
+
+  it('filters by name, ignoring case and diacritics', async () => {
+    const exercise = (id: string, name: string) => ({
+      id,
+      name,
+      description: '',
+      media: [],
+      helpUrl: null,
+    });
+    const prisma = {
+      exercise: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            exercise('e1', 'Rozciąganie łydek'),
+            exercise('e2', 'Plank'),
+          ]),
+      },
+    } as unknown as PrismaService;
+
+    const result = await new TrainingService(prisma).listExercises('LYDEK');
+
+    expect(result.map((e) => e.id)).toEqual(['e1']);
   });
 });
 
@@ -41,6 +75,7 @@ const routineRow = () => ({
         name: 'Hamstring stretch',
         description: 'Stretch it.',
         media: [],
+        helpUrl: null,
       },
     },
   ],
@@ -73,6 +108,7 @@ describe('TrainingService.listRoutines', () => {
               name: 'Hamstring stretch',
               description: 'Stretch it.',
               media: [],
+              helpUrl: null,
             },
           },
         ],
@@ -80,7 +116,7 @@ describe('TrainingService.listRoutines', () => {
     ]);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { OR: [{ userId: null }, { userId: 'u1' }] },
+        where: { archivedAt: null, OR: [{ userId: null }, { userId: 'u1' }] },
       }),
     );
   });
@@ -97,7 +133,11 @@ describe('TrainingService.getRoutine', () => {
     expect(result.id).toBe('r1');
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'r1', OR: [{ userId: null }, { userId: 'u1' }] },
+        where: {
+          id: 'r1',
+          archivedAt: null,
+          OR: [{ userId: null }, { userId: 'u1' }],
+        },
       }),
     );
   });
@@ -118,7 +158,11 @@ describe('TrainingService.getRoutine', () => {
     expect(result.id).toBe('r1');
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'r1', OR: [{ userId: null }, { userId: 'u1' }] },
+        where: {
+          id: 'r1',
+          archivedAt: null,
+          OR: [{ userId: null }, { userId: 'u1' }],
+        },
       }),
     );
   });
@@ -145,6 +189,7 @@ describe('TrainingService.createSession', () => {
       routineId: 'r1',
       startedAt: new Date('2026-08-02T18:30:00+02:00'),
       itemsDone: [],
+      plannedItemIds: ['i1', 'i2'],
       notes: null,
     });
     const prisma = {
@@ -161,6 +206,8 @@ describe('TrainingService.createSession', () => {
     expect(result.complete).toBe(false);
     expect(result.itemsDone).toEqual([]);
     expect(result.notes).toBeNull();
+    // The routine's current items are snapshotted as the session's plan.
+    expect(create.mock.calls[0][0].data.plannedItemIds).toEqual(['i1', 'i2']);
     // The startedAt moment is passed through as a full Date, never stringified.
     expect(create.mock.calls[0][0].data.startedAt).toEqual(
       new Date('2026-08-02T18:30:00+02:00'),
@@ -169,6 +216,7 @@ describe('TrainingService.createSession', () => {
       expect.objectContaining({
         where: {
           id: 'r1',
+          archivedAt: null,
           OR: [{ userId: null }, { userId: 'u1' }],
         },
       }),
@@ -184,6 +232,7 @@ describe('TrainingService.createSession', () => {
       routineId: 'shared-routine',
       startedAt: new Date('2026-08-02T18:30:00+02:00'),
       itemsDone: [],
+      plannedItemIds: ['i1', 'i2'],
       notes: null,
     });
     const prisma = {
@@ -230,8 +279,8 @@ describe('TrainingService.updateSession', () => {
     routineId: 'r1',
     startedAt: new Date('2026-08-02T18:30:00+02:00'),
     itemsDone: [],
+    plannedItemIds: ['i1', 'i2'],
     notes: null,
-    routine: { items: [{ id: 'i1' }, { id: 'i2' }] },
   });
 
   it('recomputes complete=true once every item is checked off', async () => {
@@ -241,6 +290,7 @@ describe('TrainingService.updateSession', () => {
       routineId: 'r1',
       startedAt: new Date('2026-08-02T18:30:00+02:00'),
       itemsDone: ['i1', 'i2'],
+      plannedItemIds: ['i1', 'i2'],
       notes: null,
     });
     const prisma = {
@@ -266,6 +316,7 @@ describe('TrainingService.updateSession', () => {
       routineId: 'r1',
       startedAt: new Date('2026-08-02T18:30:00+02:00'),
       itemsDone: ['i1'],
+      plannedItemIds: ['i1', 'i2'],
       notes: null,
     });
     const prisma = {
@@ -324,7 +375,7 @@ describe('TrainingService.listSessions', () => {
         startedAt: new Date('2026-08-02T18:30:00+02:00'),
         itemsDone: ['i1'],
         notes: 'ok',
-        routine: { items: [{ id: 'i1' }] },
+        plannedItemIds: ['i1'],
       },
     ]);
     const prisma = {
@@ -344,5 +395,218 @@ describe('TrainingService.listSessions', () => {
         complete: true,
       },
     ]);
+  });
+});
+
+describe('TrainingService.createExercise / updateExercise', () => {
+  const row = {
+    id: 'e9',
+    name: 'Wall angel',
+    description: '',
+    media: [],
+    helpUrl: null,
+  };
+
+  it('creates a custom exercise with trimmed fields and no media', async () => {
+    const create = jest.fn().mockResolvedValue(row);
+    const prisma = { exercise: { create } } as unknown as PrismaService;
+
+    const result = await new TrainingService(prisma).createExercise({
+      name: '  Wall angel ',
+      helpUrl: '  ',
+    });
+
+    expect(create).toHaveBeenCalledWith({
+      data: { name: 'Wall angel', description: '', media: [], helpUrl: null },
+    });
+    expect(result).toEqual(row);
+  });
+
+  it('patches only the sent fields; a blank help link clears it', async () => {
+    const update = jest.fn().mockResolvedValue(row);
+    const prisma = {
+      exercise: { findUnique: jest.fn().mockResolvedValue(row), update },
+    } as unknown as PrismaService;
+
+    await new TrainingService(prisma).updateExercise('e9', { helpUrl: '' });
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'e9' },
+      data: { helpUrl: null },
+    });
+  });
+
+  it('throws NotFound for an unknown exercise', async () => {
+    const prisma = {
+      exercise: { findUnique: jest.fn().mockResolvedValue(null) },
+    } as unknown as PrismaService;
+
+    await expect(
+      new TrainingService(prisma).updateExercise('ghost', { name: 'x' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('TrainingService routine editing', () => {
+  const timedItem = (over: Record<string, unknown> = {}) => ({
+    exerciseId: 'e1',
+    sets: 2,
+    durationS: 45,
+    reps: null,
+    restS: 20,
+    loadKg: null,
+    ...over,
+  });
+
+  /** A Prisma stand-in whose interactive transaction runs on itself. */
+  function prismaWith(parts: Record<string, unknown>) {
+    const prisma: Record<string, unknown> = {
+      exercise: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'e1' }, { id: 'e2' }]),
+      },
+      ...parts,
+    };
+    prisma['$transaction'] = jest.fn((work: unknown) =>
+      typeof work === 'function'
+        ? (work as (client: unknown) => unknown)(prisma)
+        : Promise.all(work as unknown[]),
+    );
+    return prisma as unknown as PrismaService;
+  }
+
+  it('creates a routine owned by the user with ordered items', async () => {
+    const create = jest.fn().mockResolvedValue(routineRow());
+    const prisma = prismaWith({ routine: { create } });
+
+    await new TrainingService(prisma).createRoutine('u1', {
+      name: ' Evening stretch ',
+      type: 'stretching',
+      items: [timedItem(), timedItem({ exerciseId: 'e2' })],
+    });
+
+    const data = create.mock.calls[0][0].data;
+    expect(data.userId).toBe('u1');
+    expect(data.name).toBe('Evening stretch');
+    expect(
+      data.items.create.map((item: { order: number }) => item.order),
+    ).toEqual([0, 1]);
+  });
+
+  it('rejects an unknown exercise', async () => {
+    const prisma = prismaWith({ routine: { create: jest.fn() } });
+
+    await expect(
+      new TrainingService(prisma).createRoutine('u1', {
+        name: 'X',
+        type: 'strength',
+        items: [timedItem({ exerciseId: 'ghost' })],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('keeps sent item ids in place, creates new ones and deletes the rest', async () => {
+    const routineItem = {
+      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      create: jest.fn().mockResolvedValue({}),
+      update: jest.fn().mockResolvedValue({}),
+    };
+    const routine = {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ items: [{ id: 'i1' }, { id: 'i2' }] }),
+      update: jest.fn().mockResolvedValue(routineRow()),
+    };
+    const prisma = prismaWith({ routine, routineItem });
+
+    await new TrainingService(prisma).replaceRoutine('u1', 'r1', {
+      name: 'Renamed',
+      type: 'stretching',
+      items: [timedItem({ exerciseId: 'e2' }), timedItem({ id: 'i2' })],
+    });
+
+    expect(routineItem.deleteMany).toHaveBeenCalledWith({
+      where: { routineId: 'r1', id: { notIn: ['i2'] } },
+    });
+    expect(routineItem.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        routineId: 'r1',
+        exerciseId: 'e2',
+        order: 0,
+      }),
+    });
+    expect(routineItem.update).toHaveBeenCalledWith({
+      where: { id: 'i2' },
+      data: expect.objectContaining({ order: 1 }),
+    });
+    expect(routine.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'r1' },
+        data: { name: 'Renamed', type: 'stretching' },
+      }),
+    );
+  });
+
+  it('rejects an item id from another routine', async () => {
+    const routine = {
+      findFirst: jest.fn().mockResolvedValue({ items: [{ id: 'i1' }] }),
+    };
+    const prisma = prismaWith({ routine });
+
+    await expect(
+      new TrainingService(prisma).replaceRoutine('u1', 'r1', {
+        name: 'X',
+        type: 'stretching',
+        items: [timedItem({ id: 'foreign' })],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('throws NotFound when replacing a routine that is not visible', async () => {
+    const prisma = prismaWith({
+      routine: { findFirst: jest.fn().mockResolvedValue(null) },
+    });
+
+    await expect(
+      new TrainingService(prisma).replaceRoutine('u1', 'ghost', {
+        name: 'X',
+        type: 'stretching',
+        items: [timedItem()],
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('hard-deletes a routine without sessions', async () => {
+    const routine = {
+      findFirst: jest.fn().mockResolvedValue({ _count: { sessions: 0 } }),
+      delete: jest.fn().mockResolvedValue({}),
+      update: jest.fn(),
+    };
+    const prisma = prismaWith({ routine });
+
+    await new TrainingService(prisma).deleteRoutine('u1', 'r1');
+
+    expect(routine.delete).toHaveBeenCalledWith({ where: { id: 'r1' } });
+    expect(routine.update).not.toHaveBeenCalled();
+  });
+
+  it('archives a routine with sessions and drops its reminders', async () => {
+    const routine = {
+      findFirst: jest.fn().mockResolvedValue({ _count: { sessions: 3 } }),
+      delete: jest.fn(),
+      update: jest.fn().mockResolvedValue({}),
+    };
+    const reminderRule = { deleteMany: jest.fn().mockResolvedValue({}) };
+    const prisma = prismaWith({ routine, reminderRule });
+
+    await new TrainingService(prisma).deleteRoutine('u1', 'r1');
+
+    expect(routine.delete).not.toHaveBeenCalled();
+    expect(routine.update).toHaveBeenCalledWith({
+      where: { id: 'r1' },
+      data: { archivedAt: expect.any(Date) },
+    });
+    expect(reminderRule.deleteMany).toHaveBeenCalledWith({
+      where: { routineId: 'r1' },
+    });
   });
 });

@@ -1,10 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -13,9 +16,14 @@ import { TrainingService } from './training.service';
 import { TrainingStreakService } from './training-streak.service';
 import {
   CreateSessionDto,
+  ExerciseRequestDto,
   parseTrainingTypeQuery,
+  RoutineRequestDto,
   UpdateSessionDto,
+  validateCreateExercise,
   validateCreateSession,
+  validateRoutineRequest,
+  validateUpdateExercise,
   validateUpdateSession,
 } from './training.dto';
 
@@ -38,10 +46,28 @@ export class TrainingController {
     return this.streaks.streak(userId, parseTrainingTypeQuery(type));
   }
 
-  /** The global exercise library. */
+  /** The global exercise library, optionally filtered by name (`?search=`,
+   * case- and diacritics-insensitive). */
   @Get('exercises')
-  async listExercises() {
-    return this.training.listExercises();
+  async listExercises(@Query('search') search?: string) {
+    return this.training.listExercises(search?.trim() || undefined);
+  }
+
+  /** Adds a custom exercise (name, optional description and help link). */
+  @Post('exercises')
+  async createExercise(@Body() dto: ExerciseRequestDto) {
+    validateCreateExercise(dto);
+    return this.training.createExercise(dto);
+  }
+
+  /** Patches an exercise's name, description and/or help link. */
+  @Patch('exercises/:id')
+  async updateExercise(
+    @Param('id') id: string,
+    @Body() dto: Partial<ExerciseRequestDto>,
+  ) {
+    validateUpdateExercise(dto);
+    return this.training.updateExercise(id, dto);
   }
 
   /** The user's routines, each enriched with ordered, exercise-enriched items. */
@@ -54,6 +80,37 @@ export class TrainingController {
   @Get('routines/:id')
   async getRoutine(@CurrentUser() userId: string, @Param('id') id: string) {
     return this.training.getRoutine(userId, id);
+  }
+
+  /** Creates a routine owned by the user. */
+  @Post('routines')
+  async createRoutine(
+    @CurrentUser() userId: string,
+    @Body() dto: RoutineRequestDto,
+  ) {
+    validateRoutineRequest(dto);
+    return this.training.createRoutine(userId, dto);
+  }
+
+  /** Replaces a routine's name, type and ordered items (shared templates too). */
+  @Put('routines/:id')
+  async replaceRoutine(
+    @CurrentUser() userId: string,
+    @Param('id') id: string,
+    @Body() dto: RoutineRequestDto,
+  ) {
+    validateRoutineRequest(dto);
+    return this.training.replaceRoutine(userId, id, dto);
+  }
+
+  /** Deletes a routine — or archives it when it already has sessions. */
+  @Delete('routines/:id')
+  @HttpCode(204)
+  async deleteRoutine(
+    @CurrentUser() userId: string,
+    @Param('id') id: string,
+  ): Promise<void> {
+    await this.training.deleteRoutine(userId, id);
   }
 
   /** The user's sessions, newest first, optionally filtered by routine/date range. */

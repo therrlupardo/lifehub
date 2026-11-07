@@ -87,6 +87,23 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        // Create a routine — declared before `training/routines/:id` so
+        // "new" is never read as an id.
+        path: 'training/routines/new',
+        loadComponent: () =>
+          import('./training/routine-editor/routine-editor').then(
+            (m) => m.RoutineEditor,
+          ),
+      },
+      {
+        // Edit a routine — same editor, prefilled.
+        path: 'training/routines/:id/edit',
+        loadComponent: () =>
+          import('./training/routine-editor/routine-editor').then(
+            (m) => m.RoutineEditor,
+          ),
+      },
+      {
         // Session start for one routine; swaps in the player in place once
         // the session is created (no `GET /sessions/:id` in the contract).
         // Also the tap target of a reminder push (`reminderTargetPath`, #20).

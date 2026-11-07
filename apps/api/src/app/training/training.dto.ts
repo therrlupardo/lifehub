@@ -1,5 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
-import { isTrainingType, type TrainingType } from '@lifehub/domain';
+import {
+  isHttpUrl,
+  isTrainingType,
+  ROUTINE_LIMITS,
+  type ExerciseRequest,
+  type RoutineItemRequest,
+  type RoutineRequest,
+  type TrainingType,
+} from '@lifehub/domain';
 import { isValidDate } from '../common/date.util';
 
 /** Request body for creating a training session. */
@@ -53,12 +61,146 @@ export function validateUpdateSession(dto: UpdateSessionDto): void {
     throw new BadRequestException('notes must be a string');
 }
 
+// region routine & exercise editing
+
+/** Request body of creating / replacing a routine (shared wire contract). */
+export type RoutineRequestDto = RoutineRequest;
+
+/** Request body of creating / patching an exercise (shared wire contract). */
+export type ExerciseRequestDto = ExerciseRequest;
+
+/** Validates a routine create / replace request: name, type and 1+ items. */
+export function validateRoutineRequest(dto: RoutineRequestDto): void {
+  assertName(dto?.name, 'name');
+  if (!isTrainingType(dto.type))
+    throw new BadRequestException('type must be stretching|strength|hangboard');
+  if (!Array.isArray(dto.items) || dto.items.length === 0)
+    throw new BadRequestException('items must be a non-empty array');
+  if (dto.items.length > ROUTINE_LIMITS.items)
+    throw new BadRequestException(
+      `a routine has at most ${ROUTINE_LIMITS.items} items`,
+    );
+  dto.items.forEach((item, index) => validateRoutineItem(item, index));
+  const ids = dto.items.flatMap((item) =>
+    item.id === undefined ? [] : [item.id],
+  );
+  if (new Set(ids).size !== ids.length)
+    throw new BadRequestException('item ids must be unique');
+}
+
+/** Validates an exercise creation request: a name, optional description / link. */
+export function validateCreateExercise(dto: ExerciseRequestDto): void {
+  assertName(dto?.name, 'name');
+  assertExerciseExtras(dto);
+}
+
+/** Validates an exercise patch: at least one field, each well-formed. */
+export function validateUpdateExercise(dto: Partial<ExerciseRequestDto>): void {
+  if (
+    dto?.name === undefined &&
+    dto?.description === undefined &&
+    dto?.helpUrl === undefined
+  )
+    throw new BadRequestException(
+      'at least one of name, description or helpUrl is required',
+    );
+  if (dto.name !== undefined) assertName(dto.name, 'name');
+  assertExerciseExtras(dto);
+}
+
+function validateRoutineItem(item: RoutineItemRequest, index: number): void {
+  const at = `items[${index}]`;
+  if (typeof item !== 'object' || item === null)
+    throw new BadRequestException(`${at} must be an object`);
+  if (item.id !== undefined && (typeof item.id !== 'string' || !item.id.trim()))
+    throw new BadRequestException(`${at}.id must be a non-empty string`);
+  if (typeof item.exerciseId !== 'string' || !item.exerciseId.trim())
+    throw new BadRequestException(`${at}.exerciseId is required`);
+  assertIntegerIn(item.sets, ROUTINE_LIMITS.sets, `${at}.sets`);
+  assertIntegerIn(item.restS, ROUTINE_LIMITS.restS, `${at}.restS`);
+  const timed = item.durationS !== null && item.durationS !== undefined;
+  const repBased = item.reps !== null && item.reps !== undefined;
+  if (timed === repBased)
+    throw new BadRequestException(
+      `${at} needs exactly one of durationS or reps`,
+    );
+  if (timed)
+    assertIntegerIn(
+      item.durationS,
+      ROUTINE_LIMITS.durationS,
+      `${at}.durationS`,
+    );
+  else assertIntegerIn(item.reps, ROUTINE_LIMITS.reps, `${at}.reps`);
+  if (item.loadKg !== null && item.loadKg !== undefined) {
+    const { min, max } = ROUTINE_LIMITS.loadKg;
+    if (
+      typeof item.loadKg !== 'number' ||
+      !Number.isFinite(item.loadKg) ||
+      item.loadKg < min ||
+      item.loadKg > max
+    )
+      throw new BadRequestException(
+        `${at}.loadKg must be a number between ${min} and ${max}`,
+      );
+  }
+}
+
+function assertName(name: unknown, field: string): void {
+  if (typeof name !== 'string' || !name.trim())
+    throw new BadRequestException(`${field} is required`);
+  if (name.trim().length > ROUTINE_LIMITS.nameLength)
+    throw new BadRequestException(
+      `${field} must be at most ${ROUTINE_LIMITS.nameLength} characters`,
+    );
+}
+
+function assertIntegerIn(
+  value: unknown,
+  range: { min: number; max: number },
+  field: string,
+): void {
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < range.min ||
+    value > range.max
+  )
+    throw new BadRequestException(
+      `${field} must be an integer between ${range.min} and ${range.max}`,
+    );
+}
+
+function assertExerciseExtras(dto: Partial<ExerciseRequestDto>): void {
+  if (dto.description !== undefined) {
+    if (typeof dto.description !== 'string')
+      throw new BadRequestException('description must be a string');
+    if (dto.description.length > ROUTINE_LIMITS.descriptionLength)
+      throw new BadRequestException(
+        `description must be at most ${ROUTINE_LIMITS.descriptionLength} characters`,
+      );
+  }
+  if (dto.helpUrl !== undefined && dto.helpUrl !== null) {
+    if (typeof dto.helpUrl !== 'string')
+      throw new BadRequestException('helpUrl must be a string or null');
+    const url = dto.helpUrl.trim();
+    if (url !== '' && !isHttpUrl(url))
+      throw new BadRequestException('helpUrl must be an http(s) URL');
+    if (url.length > ROUTINE_LIMITS.helpUrlLength)
+      throw new BadRequestException(
+        `helpUrl must be at most ${ROUTINE_LIMITS.helpUrlLength} characters`,
+      );
+  }
+}
+
+// endregion
+
 /** An exercise as returned by the API. */
 export interface ExerciseDto {
   id: string;
   name: string;
   description: string;
   media: string[];
+  helpUrl: string | null;
 }
 
 /** A routine item enriched with its exercise, as returned by the API. */

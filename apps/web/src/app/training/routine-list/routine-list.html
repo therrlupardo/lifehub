@@ -1,14 +1,24 @@
 <div class="lh-routines">
   <header class="lh-routines__head">
     <h1 class="lh-routines__title">Trening w domu</h1>
-    <a
-      class="lh-routines__reminders"
-      routerLink="/training/reminders"
-      data-testid="reminders-link"
-    >
-      <i class="pi pi-bell" aria-hidden="true"></i>
-      Przypomnienia
-    </a>
+    <span class="lh-routines__links">
+      <a
+        class="lh-routines__reminders"
+        routerLink="/training/reminders"
+        data-testid="reminders-link"
+      >
+        <i class="pi pi-bell" aria-hidden="true"></i>
+        Przypomnienia
+      </a>
+      <a
+        class="lh-routines__new"
+        routerLink="/training/routines/new"
+        data-testid="new-routine"
+      >
+        <i class="pi pi-plus" aria-hidden="true"></i>
+        Nowy trening
+      </a>
+    </span>
   </header>
 
   <lh-streak-tile class="lh-routines__streak" />
@@ -27,9 +37,26 @@
     Brak rutyn treningowych.
   </p>
   } @else {
+  <p-iconfield class="lh-routines__search">
+    <p-inputicon class="pi pi-search" />
+    <input
+      pInputText
+      type="search"
+      placeholder="Szukaj treningu po nazwie"
+      aria-label="Szukaj treningu po nazwie"
+      [value]="search()"
+      (input)="search.set($any($event.target).value)"
+      data-testid="routine-search"
+    />
+  </p-iconfield>
+  @if (filteredRoutines().length === 0) {
+  <p class="lh-routines__state" data-testid="routines-no-match">
+    Brak treningów pasujących do „{{ search().trim() }}”.
+  </p>
+  }
   <ul class="lh-routines__list">
-    @for (routine of routines.value(); track routine.id) {
-    <li>
+    @for (routine of filteredRoutines(); track routine.id) {
+    <li class="lh-routines__row">
       <a
         class="lh-routines__card"
         [routerLink]="['/training/routines', routine.id]"
@@ -40,6 +67,14 @@
           <span class="lh-routines__type">{{ typeLabel(routine.type) }}</span>
           <span class="lh-routines__summary"> {{ summary(routine) }} </span>
         </span>
+      </a>
+      <a
+        class="lh-routines__edit"
+        [routerLink]="['/training/routines', routine.id, 'edit']"
+        [attr.aria-label]="'Edytuj trening ' + routine.name"
+        [attr.data-testid]="'routine-edit-' + routine.id"
+      >
+        <i class="pi pi-pencil" aria-hidden="true"></i>
       </a>
     </li>
     }

@@ -1,0 +1,66 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="onVisibleChange($event)"
+  [header]="exercise()?.name ?? ''"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="true"
+  [style]="{ width: 'min(34rem, calc(100vw - 2rem))' }"
+  appendTo="body"
+>
+  @if (exercise(); as current) {
+  <div class="lh-exercise-help" data-testid="exercise-help">
+    <p class="lh-exercise-help__eyebrow">Jak to zrobić?</p>
+
+    @if (photos().length > 0) {
+    <div class="lh-exercise-help__photos">
+      @for (photo of photos(); track photo) {
+      <img
+        class="lh-exercise-help__photo"
+        [src]="photo"
+        [alt]="current.name"
+        loading="lazy"
+        decoding="async"
+        referrerpolicy="no-referrer"
+        (error)="onImageError(photo)"
+        data-testid="exercise-help-photo"
+      />
+      }
+    </div>
+    } @if (steps().length > 0) {
+    <ol class="lh-exercise-help__steps" data-testid="exercise-help-steps">
+      @for (step of steps(); track $index) {
+      <li>{{ step }}</li>
+      }
+    </ol>
+    } @else {
+    <p class="lh-exercise-help__empty" data-testid="exercise-help-no-steps">
+      To ćwiczenie nie ma jeszcze opisu.
+    </p>
+    } @if (link(); as help) {
+    <a
+      class="lh-exercise-help__link"
+      [href]="help.href"
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid="exercise-help-link"
+    >
+      <i [class]="help.icon" aria-hidden="true"></i>
+      {{ help.label }}
+    </a>
+    } @if (editable()) {
+    <div class="lh-exercise-help__actions">
+      <p-button
+        label="Edytuj ćwiczenie"
+        icon="pi pi-pencil"
+        severity="secondary"
+        [text]="true"
+        size="small"
+        (onClick)="requestEdit()"
+        data-testid="exercise-help-edit"
+      />
+    </div>
+    }
+  </div>
+  }
+</p-dialog>

@@ -29,6 +29,8 @@ export interface Exercise {
   description: string;
   /** Image / graphic URLs. */
   media: string[];
+  /** Optional external page explaining how to do the exercise. */
+  helpUrl: string | null;
 }
 
 /**
@@ -60,9 +62,10 @@ export interface Routine {
 }
 
 /**
- * A performed routine. Items are referenced, not copied (ticket 003): editing a
- * routine later changes the meaning of old sessions — an accepted cost (single
- * user, rare edits). The qualified DAY is the calendar date of `startedAt`.
+ * A performed routine. Items are referenced by id, not copied (ticket 003); the
+ * API snapshots the routine's item ids at session start (`plannedItemIds`) and
+ * judges completeness against that plan, so editing the routine later never
+ * flips an old session. The qualified DAY is the calendar date of `startedAt`.
  */
 export interface TrainingSession {
   id: string;

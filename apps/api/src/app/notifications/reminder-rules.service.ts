@@ -98,7 +98,11 @@ export class ReminderRulesService {
     routineId: string,
   ): Promise<void> {
     const routine = await this.prisma.routine.findFirst({
-      where: { id: routineId, OR: [{ userId: null }, { userId }] },
+      where: {
+        id: routineId,
+        archivedAt: null,
+        OR: [{ userId: null }, { userId }],
+      },
       select: { id: true },
     });
     if (!routine) {

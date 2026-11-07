@@ -1,10 +1,22 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { Prisma, PrismaService, TrainingSession } from '@lifehub/database';
-import { isSessionComplete, RoutineItem } from '@lifehub/domain';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  Exercise,
+  Prisma,
+  PrismaService,
+  TrainingSession,
+} from '@lifehub/database';
+import { isSessionComplete, matchesSearch, RoutineItem } from '@lifehub/domain';
 import type {
   CreateSessionDto,
   ExerciseDto,
+  ExerciseRequestDto,
   RoutineDto,
+  RoutineRequestDto,
   TrainingSessionDto,
   UpdateSessionDto,
 } from './training.dto';
@@ -14,46 +26,100 @@ type RoutineForDto = Prisma.RoutineGetPayload<{
   include: { items: { include: { exercise: true } } };
 }>;
 
-/** Sessions and their routines (id-only items, enough to derive `complete`). */
-type SessionForDto = Prisma.TrainingSessionGetPayload<{
-  include: { routine: { select: { items: { select: { id: true } } } } };
-}>;
-
 const ROUTINE_INCLUDE = {
   items: { include: { exercise: true }, orderBy: { order: 'asc' as const } },
 };
 
+/** Routines the user may see and edit: shared templates or their own, never archived. */
+function visibleRoutine(userId: string) {
+  return { archivedAt: null, OR: [{ userId: null }, { userId }] };
+}
+
 /** Home-training routines, exercises and sessions. `Exercise` is global
  * reference content; `Routine.userId` is optional — a routine may be a
  * shared template (`userId: null`) or a user's own; `TrainingSession` is
- * always scoped to the user who performed it (ADR 0001). */
+ * always scoped to the user who performed it (ADR 0001).
+ *
+ * Editing is safe for history: a session snapshots its routine's item ids
+ * (`plannedItemIds`) when it starts and its completeness is judged against
+ * that snapshot, so replacing a routine's items never flips past sessions;
+ * deleting a routine that has sessions only archives it (`archivedAt`). */
 @Injectable()
 export class TrainingService {
   private readonly logger = new Logger(TrainingService.name);
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Lists the global exercise library. */
-  async listExercises(): Promise<ExerciseDto[]> {
-    this.logger.log('Listing exercises');
+  // region exercises
+
+  /** Lists the global exercise library, optionally filtered by name
+   * (case- and diacritics-insensitive, the same rule as the web filters). */
+  async listExercises(search?: string): Promise<ExerciseDto[]> {
+    this.logger.log(
+      `Listing exercises${search ? ` matching "${search}"` : ''}`,
+    );
     const exercises = await this.prisma.exercise.findMany({
       orderBy: { name: 'asc' },
     });
-    this.logger.log(`Fetched ${exercises.length} exercises`);
-    return exercises.map((e) => ({
-      id: e.id,
-      name: e.name,
-      description: e.description,
-      media: e.media,
-    }));
+    // The library is ~100 rows: filtering in memory keeps the diacritics rule
+    // identical to the web's, without depending on Postgres `unaccent`.
+    const matching = search
+      ? exercises.filter((exercise) => matchesSearch(exercise.name, search))
+      : exercises;
+    this.logger.log(
+      `Fetched ${matching.length} of ${exercises.length} exercises`,
+    );
+    return matching.map((exercise) => this.toExerciseDto(exercise));
   }
 
+  /** Adds a custom exercise to the global library. */
+  async createExercise(dto: ExerciseRequestDto): Promise<ExerciseDto> {
+    const exercise = await this.prisma.exercise.create({
+      data: {
+        name: dto.name.trim(),
+        description: dto.description?.trim() ?? '',
+        media: [],
+        helpUrl: this.normalizedHelpUrl(dto.helpUrl) ?? null,
+      },
+    });
+    this.logger.log(`Created exercise ${exercise.id}`);
+    return this.toExerciseDto(exercise);
+  }
+
+  /** Patches an exercise's name, description and/or help link. */
+  async updateExercise(
+    id: string,
+    dto: Partial<ExerciseRequestDto>,
+  ): Promise<ExerciseDto> {
+    const existing = await this.prisma.exercise.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException(`Exercise ${id} not found`);
+    }
+    const helpUrl = this.normalizedHelpUrl(dto.helpUrl);
+    const exercise = await this.prisma.exercise.update({
+      where: { id },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+        ...(dto.description !== undefined
+          ? { description: dto.description.trim() }
+          : {}),
+        ...(helpUrl !== undefined ? { helpUrl } : {}),
+      },
+    });
+    this.logger.log(`Updated exercise ${id}`);
+    return this.toExerciseDto(exercise);
+  }
+
+  // endregion
+
+  // region routines
+
   /** Lists the user's routines plus shared templates (`userId: null`), each
-   * enriched with ordered, exercise-enriched items. */
+   * enriched with ordered, exercise-enriched items. Archived ones are hidden. */
   async listRoutines(userId: string): Promise<RoutineDto[]> {
     this.logger.log(`Listing routines for user ${userId}`);
     const routines = await this.prisma.routine.findMany({
-      where: { OR: [{ userId: null }, { userId }] },
+      where: visibleRoutine(userId),
       include: ROUTINE_INCLUDE,
       orderBy: { createdAt: 'asc' },
     });
@@ -65,7 +131,7 @@ export class TrainingService {
   async getRoutine(userId: string, id: string): Promise<RoutineDto> {
     this.logger.log(`Fetching routine ${id}`);
     const routine = await this.prisma.routine.findFirst({
-      where: { id, OR: [{ userId: null }, { userId }] },
+      where: { id, ...visibleRoutine(userId) },
       include: ROUTINE_INCLUDE,
     });
     if (!routine) {
@@ -74,14 +140,132 @@ export class TrainingService {
     return this.toRoutineDto(routine);
   }
 
-  /** Creates a training session for a shared or the user's own routine. */
+  /** Creates a routine owned by the user. */
+  async createRoutine(
+    userId: string,
+    dto: RoutineRequestDto,
+  ): Promise<RoutineDto> {
+    await this.assertExercisesExist(dto);
+    const routine = await this.prisma.routine.create({
+      data: {
+        userId,
+        name: dto.name.trim(),
+        type: dto.type,
+        items: {
+          create: dto.items.map((item, order) => this.itemData(item, order)),
+        },
+      },
+      include: ROUTINE_INCLUDE,
+    });
+    this.logger.log(`Created routine ${routine.id} for user ${userId}`);
+    return this.toRoutineDto(routine);
+  }
+
+  /**
+   * Replaces a routine's name, type and items in one transaction. Items sent
+   * with an `id` are updated IN PLACE (keeping their id, so sessions that
+   * checked them off still match), items without one are created, and items
+   * left out are deleted — safe, since sessions reference items only by id in
+   * `itemsDone` / `plannedItemIds`, never by FK. A shared template is edited
+   * in place (single-user MVP).
+   */
+  async replaceRoutine(
+    userId: string,
+    id: string,
+    dto: RoutineRequestDto,
+  ): Promise<RoutineDto> {
+    const existing = await this.prisma.routine.findFirst({
+      where: { id, ...visibleRoutine(userId) },
+      select: { items: { select: { id: true } } },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Routine ${id} not found`);
+    }
+    const existingIds = new Set(existing.items.map((item) => item.id));
+    const unknown = dto.items.find(
+      (item) => item.id !== undefined && !existingIds.has(item.id),
+    );
+    if (unknown) {
+      throw new BadRequestException(
+        `item ${unknown.id} does not belong to routine ${id}`,
+      );
+    }
+    await this.assertExercisesExist(dto);
+    const keptIds = dto.items.flatMap((item) =>
+      item.id === undefined ? [] : [item.id],
+    );
+    const routine = await this.prisma.$transaction(async (transaction) => {
+      await transaction.routineItem.deleteMany({
+        where: { routineId: id, id: { notIn: keptIds } },
+      });
+      for (const [order, item] of dto.items.entries()) {
+        if (item.id === undefined) {
+          await transaction.routineItem.create({
+            data: { routineId: id, ...this.itemData(item, order) },
+          });
+        } else {
+          await transaction.routineItem.update({
+            where: { id: item.id },
+            data: this.itemData(item, order),
+          });
+        }
+      }
+      return transaction.routine.update({
+        where: { id },
+        data: { name: dto.name.trim(), type: dto.type },
+        include: ROUTINE_INCLUDE,
+      });
+    });
+    this.logger.log(
+      `Replaced routine ${id}: ${dto.items.length} items (${keptIds.length} kept)`,
+    );
+    return this.toRoutineDto(routine);
+  }
+
+  /**
+   * Deletes a routine. One that already has sessions is ARCHIVED instead
+   * (`archivedAt`) — the sessions keep their FK, history and streak — and its
+   * reminder rules are removed, since an archived routine can't be started.
+   */
+  async deleteRoutine(userId: string, id: string): Promise<void> {
+    const routine = await this.prisma.routine.findFirst({
+      where: { id, ...visibleRoutine(userId) },
+      select: { _count: { select: { sessions: true } } },
+    });
+    if (!routine) {
+      throw new NotFoundException(`Routine ${id} not found`);
+    }
+    if (routine._count.sessions === 0) {
+      // Items and reminder rules cascade.
+      await this.prisma.routine.delete({ where: { id } });
+      this.logger.log(`Deleted routine ${id}`);
+      return;
+    }
+    await this.prisma.$transaction([
+      this.prisma.reminderRule.deleteMany({ where: { routineId: id } }),
+      this.prisma.routine.update({
+        where: { id },
+        data: { archivedAt: new Date() },
+      }),
+    ]);
+    this.logger.log(
+      `Archived routine ${id} — it has ${routine._count.sessions} sessions`,
+    );
+  }
+
+  // endregion
+
+  // region sessions
+
+  /** Creates a training session for a shared or the user's own routine,
+   * snapshotting the routine's current item ids as the plan. */
   async createSession(
     userId: string,
     dto: CreateSessionDto,
   ): Promise<TrainingSessionDto> {
     const routine = await this.prisma.routine.findFirst({
-      where: { id: dto.routineId, OR: [{ userId: null }, { userId }] },
-      select: { items: { select: { id: true } } },
+      where: { id: dto.routineId, ...visibleRoutine(userId) },
+      select: { items: { select: { id: true }, orderBy: { order: 'asc' } } },
     });
     if (!routine) {
       throw new NotFoundException(`Routine ${dto.routineId} not found`);
@@ -94,11 +278,12 @@ export class TrainingService {
         routineId: dto.routineId,
         startedAt,
         itemsDone: [],
+        plannedItemIds: routine.items.map((item) => item.id),
         notes: null,
       },
     });
     this.logger.log(`Created training session ${session.id}`);
-    return this.toSessionDto(session, routine.items);
+    return this.toSessionDto(session);
   }
 
   /** Updates a session's checked-off items and/or notes; owner only. */
@@ -109,7 +294,7 @@ export class TrainingService {
   ): Promise<TrainingSessionDto> {
     const existing = await this.prisma.trainingSession.findFirst({
       where: { id, userId },
-      include: { routine: { select: { items: { select: { id: true } } } } },
+      select: { id: true },
     });
     if (!existing) {
       throw new NotFoundException(`Training session ${id} not found`);
@@ -122,7 +307,7 @@ export class TrainingService {
       },
     });
     this.logger.log(`Updated training session ${id}`);
-    return this.toSessionDto(session, existing.routine.items);
+    return this.toSessionDto(session);
   }
 
   /** Lists the user's sessions, newest first, optionally filtered. */
@@ -144,13 +329,61 @@ export class TrainingService {
             }
           : {}),
       },
-      include: { routine: { select: { items: { select: { id: true } } } } },
       orderBy: { startedAt: 'desc' },
     });
     this.logger.log(`Fetched ${sessions.length} training sessions`);
-    return sessions.map((s: SessionForDto) =>
-      this.toSessionDto(s, s.routine.items),
-    );
+    return sessions.map((session) => this.toSessionDto(session));
+  }
+
+  // endregion
+
+  // region helpers
+
+  /** Rejects a routine request naming an exercise missing from the library. */
+  private async assertExercisesExist(dto: RoutineRequestDto): Promise<void> {
+    const ids = [...new Set(dto.items.map((item) => item.exerciseId))];
+    const found = await this.prisma.exercise.findMany({
+      where: { id: { in: ids } },
+      select: { id: true },
+    });
+    if (found.length !== ids.length) {
+      const known = new Set(found.map((exercise) => exercise.id));
+      const missing = ids.filter((exerciseId) => !known.has(exerciseId));
+      throw new BadRequestException(
+        `unknown exercise(s): ${missing.join(', ')}`,
+      );
+    }
+  }
+
+  private itemData(item: RoutineRequestDto['items'][number], order: number) {
+    return {
+      exerciseId: item.exerciseId,
+      order,
+      sets: item.sets,
+      durationS: item.durationS ?? null,
+      reps: item.reps ?? null,
+      restS: item.restS,
+      loadKg: item.loadKg ?? null,
+    };
+  }
+
+  /** `undefined` = leave as is; blank = clear (`null`); else the trimmed URL. */
+  private normalizedHelpUrl(
+    helpUrl: string | null | undefined,
+  ): string | null | undefined {
+    if (helpUrl === undefined) return undefined;
+    const trimmed = helpUrl?.trim() ?? '';
+    return trimmed === '' ? null : trimmed;
+  }
+
+  private toExerciseDto(exercise: Exercise): ExerciseDto {
+    return {
+      id: exercise.id,
+      name: exercise.name,
+      description: exercise.description,
+      media: exercise.media,
+      helpUrl: exercise.helpUrl,
+    };
   }
 
   private toRoutineDto(routine: RoutineForDto): RoutineDto {
@@ -166,20 +399,12 @@ export class TrainingService {
         reps: item.reps,
         restS: item.restS,
         loadKg: item.loadKg,
-        exercise: {
-          id: item.exercise.id,
-          name: item.exercise.name,
-          description: item.exercise.description,
-          media: item.exercise.media,
-        },
+        exercise: this.toExerciseDto(item.exercise),
       })),
     };
   }
 
-  private toSessionDto(
-    session: TrainingSession,
-    routineItems: { id: string }[],
-  ): TrainingSessionDto {
+  private toSessionDto(session: TrainingSession): TrainingSessionDto {
     return {
       id: session.id,
       routineId: session.routineId,
@@ -188,10 +413,15 @@ export class TrainingService {
       notes: session.notes,
       complete: isSessionComplete(
         { itemsDone: session.itemsDone },
-        // Completion only depends on item ids — a partial RoutineItem shape
-        // is enough at runtime; cast to satisfy the domain contract's type.
-        { items: routineItems as RoutineItem[] },
+        // Judged against the plan snapshotted at session start, not the
+        // routine's current items. Completion only depends on item ids — an
+        // id-only shape is enough at runtime; cast for the domain contract.
+        {
+          items: session.plannedItemIds.map((id) => ({ id })) as RoutineItem[],
+        },
       ),
     };
   }
+
+  // endregion
 }

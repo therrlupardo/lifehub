@@ -30,7 +30,7 @@ export class QualifiedDaysReader {
       select: {
         startedAt: true,
         itemsDone: true,
-        routine: { select: { items: { select: { id: true } } } },
+        plannedItemIds: true,
       },
     });
     const days = qualifiedDaysOf(
@@ -38,8 +38,14 @@ export class QualifiedDaysReader {
         startedAt: session.startedAt,
         complete: isSessionComplete(
           { itemsDone: session.itemsDone },
-          // Completion only depends on item ids — cast the id-only shape.
-          { items: session.routine.items as RoutineItem[] },
+          // Judged against the plan snapshotted at session start, so editing
+          // the routine later never rewrites history. Completion only depends
+          // on item ids — cast the id-only shape.
+          {
+            items: session.plannedItemIds.map((id) => ({
+              id,
+            })) as RoutineItem[],
+          },
         ),
       })),
     );

@@ -7,8 +7,10 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import type { Exercise } from '@lifehub/domain';
 import { DoseLabelPipe } from '../../shared/dose-label/dose-label.pipe';
+import { ExerciseHelp } from '../exercise-help/exercise-help';
 import { AudioCueService } from '../player/audio-cue.service';
 import { TrainingPlayer } from '../player/training-player';
 import { formatRoutineSummary, routineSummary } from '@lifehub/domain';
@@ -25,7 +27,8 @@ import { ROUTE_RESOURCE } from '../../errors/error.interceptor';
  * Session-start screen (Etap 2 — home training): shows the chosen routine's
  * ordered items and a "Rozpocznij trening" button that POSTs a new session
  * and opens the player in place. Mirrors `goals-panel`'s httpResource pattern
- * for the routine fetch.
+ * for the routine fetch. Each item opens the exercise's "Jak to zrobić?"
+ * help; "Edytuj" opens the routine editor.
  *
  * The player renders inline (no route change) rather than at its own URL:
  * the frozen API contract has no `GET /api/training/sessions/:id`, so a
@@ -34,7 +37,7 @@ import { ROUTE_RESOURCE } from '../../errors/error.interceptor';
  */
 @Component({
   selector: 'lh-session-start',
-  imports: [TrainingPlayer, DoseLabelPipe, BackLink],
+  imports: [TrainingPlayer, DoseLabelPipe, BackLink, ExerciseHelp, RouterLink],
   templateUrl: './session-start.html',
   styleUrl: './session-start.scss',
   encapsulation: ViewEncapsulation.None,
@@ -61,6 +64,9 @@ export class SessionStart {
         }
       : undefined;
   });
+
+  /** The exercise whose "Jak to zrobić?" help is open. */
+  protected readonly helpFor = signal<Exercise | null>(null);
 
   protected readonly starting = signal(false);
   protected readonly startError = signal(false);

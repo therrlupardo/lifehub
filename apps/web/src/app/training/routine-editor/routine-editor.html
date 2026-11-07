@@ -1,0 +1,282 @@
+<section class="lh-routine-editor">
+  <header class="lh-routine-editor__head">
+    <lh-back-link
+      [link]="isEdit() ? ['/training/routines', routineId()] : ['/training/routines']"
+      [label]="isEdit() ? 'Wróć do treningu' : 'Trening'"
+    />
+    <h1 class="lh-routine-editor__title">
+      {{ isEdit() ? 'Edycja treningu' : 'Nowy trening' }}
+    </h1>
+  </header>
+
+  @if (isEdit() && routine.isLoading()) {
+  <p class="lh-routine-editor__state" data-testid="editor-loading">
+    Ładowanie treningu…
+  </p>
+  } @else if (isEdit() && routine.error()) {
+  <div class="lh-routine-editor__state" data-testid="editor-load-error">
+    <p class="lh-routine-editor__error">Nie udało się wczytać treningu.</p>
+    <p-button
+      label="Spróbuj ponownie"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      size="small"
+      (onClick)="routine.reload()"
+    />
+  </div>
+  } @else {
+  <div class="lh-routine-editor__panel">
+    <label class="lh-routine-editor__field">
+      <span class="lh-routine-editor__label">Nazwa</span>
+      <input
+        pInputText
+        type="text"
+        placeholder="np. Poranne rozciąganie"
+        [ngModel]="name()"
+        (ngModelChange)="name.set($event)"
+        data-testid="routine-name"
+      />
+      @if (submitted() && nameError(); as error) {
+      <span class="lh-error" data-testid="routine-name-error">{{ error }}</span>
+      }
+    </label>
+
+    <div class="lh-routine-editor__field">
+      <span class="lh-routine-editor__label">Rodzaj</span>
+      <p-selectbutton
+        [options]="typeOptions"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [ngModel]="type()"
+        (ngModelChange)="type.set($event)"
+        data-testid="routine-type"
+      />
+    </div>
+  </div>
+
+  <div class="lh-routine-editor__items-head">
+    <h2 class="lh-routine-editor__subtitle">Ćwiczenia</h2>
+    <span class="lh-routine-editor__count">{{ items().length }}</span>
+  </div>
+
+  @if (items().length === 0) {
+  <p class="lh-routine-editor__empty" data-testid="editor-no-items">
+    Brak ćwiczeń — dodaj pierwsze z biblioteki.
+  </p>
+  }
+
+  <ol class="lh-routine-editor__items">
+    @for (item of items(); track item.key; let index = $index, first = $first,
+    last = $last) {
+    <li
+      class="lh-routine-editor__item"
+      [class.lh-routine-editor__item--invalid]="isInvalid(item)"
+      [attr.data-testid]="'editor-item-' + index"
+    >
+      <div class="lh-routine-editor__item-head">
+        @if (thumbnailOf(item); as thumbnail) {
+        <img
+          class="lh-routine-editor__thumbnail"
+          [src]="thumbnail"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerpolicy="no-referrer"
+        />
+        }
+        <span class="lh-routine-editor__item-name">
+          <span class="lh-routine-editor__position">{{ index + 1 }}.</span>
+          {{ item.exercise.name }}
+        </span>
+        <span class="lh-routine-editor__item-actions">
+          <p-button
+            icon="pi pi-info-circle"
+            severity="secondary"
+            [text]="true"
+            [rounded]="true"
+            size="small"
+            ariaLabel="Jak to zrobić?"
+            (onClick)="helpFor.set(item.exercise)"
+          />
+          <p-button
+            icon="pi pi-arrow-up"
+            severity="secondary"
+            [text]="true"
+            [rounded]="true"
+            size="small"
+            ariaLabel="Przesuń wyżej"
+            [disabled]="first"
+            (onClick)="moveItem(index, -1)"
+            data-testid="item-up"
+          />
+          <p-button
+            icon="pi pi-arrow-down"
+            severity="secondary"
+            [text]="true"
+            [rounded]="true"
+            size="small"
+            ariaLabel="Przesuń niżej"
+            [disabled]="last"
+            (onClick)="moveItem(index, 1)"
+            data-testid="item-down"
+          />
+          <p-button
+            icon="pi pi-trash"
+            severity="danger"
+            [text]="true"
+            [rounded]="true"
+            size="small"
+            ariaLabel="Usuń ćwiczenie"
+            (onClick)="removeItem(item.key)"
+            data-testid="item-remove"
+          />
+        </span>
+      </div>
+
+      <div class="lh-routine-editor__dose">
+        <p-selectbutton
+          class="lh-routine-editor__mode"
+          [options]="modeOptions"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          size="small"
+          [ngModel]="item.mode"
+          (ngModelChange)="setMode(item.key, $event)"
+          data-testid="item-mode"
+        />
+
+        <div class="lh-routine-editor__param">
+          <span class="lh-routine-editor__label">Serie</span>
+          <p-inputnumber
+            ariaLabel="Serie"
+            [ngModel]="item.sets"
+            (ngModelChange)="setNumber(item.key, 'sets', $event)"
+            [min]="limits.sets.min"
+            [max]="limits.sets.max"
+            [showButtons]="true"
+            buttonLayout="horizontal"
+            [fluid]="true"
+            data-testid="item-sets"
+          />
+        </div>
+
+        @if (item.mode === 'timed') {
+        <div class="lh-routine-editor__param">
+          <span class="lh-routine-editor__label">Czas serii [s]</span>
+          <p-inputnumber
+            ariaLabel="Czas serii [s]"
+            [ngModel]="item.durationS"
+            (ngModelChange)="setNumber(item.key, 'durationS', $event)"
+            [min]="limits.durationS.min"
+            [max]="limits.durationS.max"
+            [fluid]="true"
+            data-testid="item-duration"
+          />
+        </div>
+        } @else {
+        <div class="lh-routine-editor__param">
+          <span class="lh-routine-editor__label">Powtórzenia</span>
+          <p-inputnumber
+            ariaLabel="Powtórzenia"
+            [ngModel]="item.reps"
+            (ngModelChange)="setNumber(item.key, 'reps', $event)"
+            [min]="limits.reps.min"
+            [max]="limits.reps.max"
+            [fluid]="true"
+            data-testid="item-reps"
+          />
+        </div>
+        }
+
+        <div class="lh-routine-editor__param">
+          <span class="lh-routine-editor__label">Przerwa [s]</span>
+          <p-inputnumber
+            ariaLabel="Przerwa [s]"
+            [ngModel]="item.restS"
+            (ngModelChange)="setNumber(item.key, 'restS', $event)"
+            [min]="limits.restS.min"
+            [max]="limits.restS.max"
+            [fluid]="true"
+            data-testid="item-rest"
+          />
+        </div>
+
+        @if (showLoad()) {
+        <div class="lh-routine-editor__param">
+          <span class="lh-routine-editor__label">Obciążenie [kg]</span>
+          <p-inputnumber
+            ariaLabel="Obciążenie [kg]"
+            [ngModel]="item.loadKg"
+            (ngModelChange)="setNumber(item.key, 'loadKg', $event)"
+            [min]="limits.loadKg.min"
+            [max]="limits.loadKg.max"
+            [minFractionDigits]="0"
+            [maxFractionDigits]="1"
+            placeholder="opcjonalnie"
+            [fluid]="true"
+            data-testid="item-load"
+          />
+        </div>
+        }
+      </div>
+      @if (isInvalid(item)) {
+      <span class="lh-error" data-testid="item-error"
+        >Uzupełnij parametry tego ćwiczenia.</span
+      >
+      }
+    </li>
+    }
+  </ol>
+
+  <p-button
+    label="Dodaj ćwiczenie"
+    icon="pi pi-plus"
+    severity="secondary"
+    [outlined]="true"
+    styleClass="lh-routine-editor__add"
+    (onClick)="pickerOpen.set(true)"
+    data-testid="add-exercise"
+  />
+  @if (submitted() && itemsError(); as error) {
+  <p class="lh-error" data-testid="routine-items-error">{{ error }}</p>
+  } @if (saveError(); as message) {
+  <p class="lh-error" role="alert" data-testid="routine-save-error">
+    {{ message }}
+  </p>
+  }
+
+  <div class="lh-routine-editor__actions">
+    @if (isEdit()) {
+    <p-button
+      label="Usuń trening"
+      icon="pi pi-trash"
+      severity="danger"
+      [text]="true"
+      [loading]="deleting()"
+      (onClick)="confirmDelete()"
+      data-testid="routine-delete"
+    />
+    }
+    <p-button
+      [label]="isEdit() ? 'Zapisz zmiany' : 'Zapisz trening'"
+      icon="pi pi-check"
+      [loading]="saving()"
+      (onClick)="save()"
+      data-testid="routine-save"
+    />
+  </div>
+  }
+</section>
+
+<lh-exercise-picker
+  [open]="pickerOpen()"
+  (picked)="addExercise($event)"
+  (closed)="pickerOpen.set(false)"
+/>
+
+<lh-exercise-help [exercise]="helpFor()" (closed)="helpFor.set(null)" />
+
+<p-confirmdialog [style]="{ width: 'min(26rem, calc(100vw - 2rem))' }" />
