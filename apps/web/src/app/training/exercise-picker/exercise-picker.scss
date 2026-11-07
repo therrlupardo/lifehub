@@ -1,6 +1,16 @@
 // ViewEncapsulation.None: every selector is scoped by the `lh-exercise-picker` prefix.
+.lh-exercise-picker-dialog .p-dialog-content:has(> .lh-exercise-picker) {
+  // Browse mode: the dialog stays put and only the exercise list scrolls.
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .lh-exercise-picker {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   gap: 0.75rem;
 
   &__search {
@@ -12,7 +22,7 @@
   }
 
   &__create {
-    justify-self: start;
+    align-self: flex-start;
   }
 
   &__state {
@@ -28,7 +38,9 @@
     padding: 0;
     display: grid;
     gap: 0.35rem;
-    // No own scroll: the dialog content is the single scroll container.
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
   }
 
   &__row {
