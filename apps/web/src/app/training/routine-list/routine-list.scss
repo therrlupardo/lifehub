@@ -54,7 +54,8 @@
     position: relative;
   }
 
-  &__edit {
+  // Nested under the row so it outranks PrimeNG's `.p-button { position: relative }`.
+  &__row &__edit {
     position: absolute;
     top: 0.75rem;
     right: 0.75rem;
