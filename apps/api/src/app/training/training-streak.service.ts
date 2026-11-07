@@ -1,7 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
-  goalYearOf,
-  trainingAttendance,
   trainingStreak,
   type TrainingStreakView,
   type TrainingType,
@@ -9,9 +7,9 @@ import {
 import { QualifiedDaysReader } from './qualified-days.reader';
 
 /**
- * The live motivational streak and the current year's attendance of one
- * training type (ticket 003, #19). Pure functions over the qualified days —
- * nothing is stored.
+ * The live motivational home-training streak (ticket 003, #19): a day counts
+ * once any home training (or one `type`, when filtered) was fully completed.
+ * A pure function over the qualified days — nothing is stored.
  */
 @Injectable()
 export class TrainingStreakService {
@@ -24,21 +22,20 @@ export class TrainingStreakService {
     return new Date();
   }
 
+  /** The streak over every training type, or only `type` when given. */
   async streak(
     userId: string,
-    type: TrainingType,
+    type?: TrainingType,
   ): Promise<TrainingStreakView> {
-    const now = this.now();
     const days = (await this.qualifiedDays.read(userId, type)).map(
       (qualifiedDay) => qualifiedDay.day,
     );
     const view: TrainingStreakView = {
-      type,
-      ...trainingStreak(days, now),
-      attendance: trainingAttendance(days, goalYearOf(now), now),
+      type: type ?? null,
+      ...trainingStreak(days, this.now()),
     };
     this.logger.log(
-      `Streak of ${type} for user ${userId}: current=${view.current}, longest=${view.longest}`,
+      `Streak of ${type ?? 'any-type'} training for user ${userId}: current=${view.current}, longest=${view.longest}`,
     );
     return view;
   }

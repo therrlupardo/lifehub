@@ -109,7 +109,10 @@ describe('errorInterceptor', () => {
   it('5xx: toasts a server error and logs the details', () => {
     fail(503);
     expect(messages.add).toHaveBeenCalledWith(
-      expect.objectContaining({ severity: 'error', summary: 'Błąd serwera' }),
+      expect.objectContaining({
+        severity: 'error',
+        summary: 'Coś poszło nie tak',
+      }),
     );
     expect(console.warn).toHaveBeenCalled();
   });

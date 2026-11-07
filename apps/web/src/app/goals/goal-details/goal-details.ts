@@ -14,7 +14,7 @@ import { map } from 'rxjs';
 import { GoalSourceLabelPipe } from '../goal-source-label.pipe';
 import { GoalTile } from '../goal-tile/goal-tile';
 import { GoalsService } from '../goals.service';
-import { apiErrorMessage } from './api-error-message';
+import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { GoalContributions } from './goal-contributions';
 import { ManualEntries } from './manual-entries';
 import { BackLink } from '../../shared/back-link/back-link';

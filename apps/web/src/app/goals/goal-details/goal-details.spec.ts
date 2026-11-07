@@ -219,13 +219,13 @@ describe('GoalDetails', () => {
       httpMock
         .expectOne({ method: 'DELETE', url: '/api/goals/goal-1' })
         .flush(
-          { message: 'Cel jest zamrożony.' },
+          { message: 'Goal for 2025 is FROZEN — this change is not allowed' },
           { status: 409, statusText: 'Conflict' },
         );
       await harness.fixture.whenStable();
       expect(TestBed.inject(Router).url).toBe('/goals/goal-1');
       expect(byTestId(element, 'goal-delete-error')?.textContent).toContain(
-        'Cel jest zamrożony.',
+        'Nie udało się usunąć celu. Spróbuj ponownie.',
       );
     });
   });

@@ -64,7 +64,7 @@ describe('GoalsController', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('POST /goals rejects CALENDAR when the source does not support qualifyingDays', async () => {
+  it('POST /goals rejects CALENDAR when the source does not support calendarDays', async () => {
     const { controller } = buildController({
       registrySource: { key: 'manual' },
     });

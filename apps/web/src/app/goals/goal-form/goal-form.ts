@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -12,7 +11,9 @@ import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { form, FormField } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
+  calendarTarget,
   creatableGoalYears,
+  daysInCalendarYear,
   goalYearOf,
   isTrainingType,
   TRAINING_TYPES,
@@ -39,6 +40,7 @@ import {
 } from '../../climbing/climbing.service';
 import { GOAL_SOURCE_LABELS, goalEditabilityNote } from '../goal-labels';
 import { GoalsService } from '../goals.service';
+import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { BackLink } from '../../shared/back-link/back-link';
 import { TRAINING_TYPE_LABEL } from '../../training/routine-summary';
 
@@ -46,6 +48,9 @@ import { TRAINING_TYPE_LABEL } from '../../training/routine-summary';
 
 /** Discipline filter of a climbing source; `ANY` stores no filter at all. */
 type DisciplineFilter = Discipline | 'ANY';
+
+/** Training type of an attendance goal; `ANY` stores no type — every training counts. */
+type TrainingTypeFilter = TrainingType | 'ANY';
 
 type FormStep = 1 | 2 | 3;
 
@@ -62,8 +67,8 @@ interface GoalFormModel {
   minGradeId: string | null;
   /** Scale of a max-grade goal; its target is a grade rank on this scale. */
   scaleId: string | null;
-  /** Training type an attendance goal measures. */
-  trainingType: TrainingType;
+  /** Training type an attendance goal measures (`ANY` = every type). */
+  trainingType: TrainingTypeFilter;
   /** Attendance target in percent (1–100) — stored as `targetFactor`. */
   attendancePercent: number | null;
   /** Free choice for the manual source only — climbing sources derive it. */
@@ -115,25 +120,12 @@ const SOURCE_OPTIONS: readonly SourceOption[] = [
   },
 ];
 
-const FALLBACK_SAVE_ERROR = 'Nie udało się zapisać celu.';
+const FALLBACK_SAVE_ERROR = 'Nie udało się zapisać celu. Spróbuj ponownie.';
 
 /** The attendance a new goal suggests — 95% leaves ~18 days off a year (ticket 003). */
 const DEFAULT_ATTENDANCE_PERCENT = 95;
 
 const ATTENDANCE_SOURCE: GoalSourceKey = 'training.qualifiedDays';
-
-/**
- * The API's error message (Nest puts a string or a list of validation
- * messages in `error.message`), else a generic fallback.
- */
-function apiErrorMessage(error: unknown): string {
-  if (error instanceof HttpErrorResponse) {
-    const message: unknown = error.error?.message;
-    if (Array.isArray(message) && message.length > 0) return message.join(' ');
-    if (typeof message === 'string' && message.trim() !== '') return message;
-  }
-  return FALLBACK_SAVE_ERROR;
-}
 
 /** Shallow equality of two goal `params` objects (flat values only). */
 function sameParams(
@@ -164,8 +156,8 @@ function sortedGrades(scale: GradeScale | undefined): Grade[] {
  * the contribution source, (2) that source's filters, (3) name, year and
  * target. Shape and comparator are derived for the climbing and training
  * sources and only picked freely for manual entries. The target is FIXED,
- * except for attendance (`training.qualifiedDays`): a percentage of the
- * calendar days elapsed, stored as a CALENDAR `targetFactor` (ticket 003). In edit mode
+ * except for attendance (`training.qualifiedDays`): a percentage of all the
+ * days of the goal year, stored as a CALENDAR `targetFactor` (ticket 003). In edit mode
  * the source and year are the goal's identity, so they show but never change,
  * and a goal past its year (`GRACE`/`FROZEN`) is not editable at all. Saving
  * PATCHes only what changed; API errors are shown inline.
@@ -250,7 +242,7 @@ export class GoalForm {
     minGradeScaleId: null,
     minGradeId: null,
     scaleId: null,
-    trainingType: 'stretching',
+    trainingType: 'ANY',
     attendancePercent: DEFAULT_ATTENDANCE_PERCENT,
     shape: 'CUMULATIVE',
     comparator: 'GTE',
@@ -279,10 +271,16 @@ export class GoalForm {
     { label: 'Boulder', value: 'BOULDER' as DisciplineFilter },
     { label: 'Lina', value: 'ROPE' as DisciplineFilter },
   ];
-  protected readonly trainingTypeOptions = TRAINING_TYPES.map((type) => ({
-    label: TRAINING_TYPE_LABEL[type],
-    value: type,
-  }));
+  protected readonly trainingTypeOptions: {
+    label: string;
+    value: TrainingTypeFilter;
+  }[] = [
+    { label: 'Dowolny trening', value: 'ANY' },
+    ...TRAINING_TYPES.map((type) => ({
+      label: TRAINING_TYPE_LABEL[type],
+      value: type,
+    })),
+  ];
   protected readonly shapeOptions = [
     { label: 'Suma w roku', value: 'CUMULATIVE' as GoalShape },
     { label: 'Najlepszy wynik', value: 'THRESHOLD' as GoalShape },
@@ -368,7 +366,7 @@ export class GoalForm {
       case 'climbing.maxGrade':
         return model.scaleId ? { scaleId: model.scaleId } : {};
       case 'training.qualifiedDays':
-        return { type: model.trainingType };
+        return model.trainingType === 'ANY' ? {} : { type: model.trainingType };
       case 'manual':
       case null:
         return {};
@@ -389,6 +387,15 @@ export class GoalForm {
     const percent = this.model().attendancePercent;
     if (percent === null || !Number.isFinite(percent)) return null;
     return percent > 0 && percent <= 100 ? percent / 100 : null;
+  });
+
+  /** "95% z 365 dni roku 2026 to 347 dni.", or `null` while the percentage is invalid. */
+  protected readonly attendanceTargetHint = computed(() => {
+    const factor = this.attendanceFactor();
+    if (factor === null) return null;
+    const { attendancePercent, year } = this.model();
+    const days = daysInCalendarYear(year);
+    return `${attendancePercent}% z ${days} dni roku ${year} to ${calendarTarget(factor, days)} dni.`;
   });
 
   protected readonly targetValid = computed(() => {
@@ -611,7 +618,7 @@ export class GoalForm {
   private fail(error: unknown): void {
     console.warn('GoalForm: saving the goal failed', error);
     this.saving.set(false);
-    this.saveError.set(apiErrorMessage(error));
+    this.saveError.set(apiErrorMessage(error, FALLBACK_SAVE_ERROR));
   }
   // endregion
 
@@ -641,7 +648,7 @@ export class GoalForm {
       minGradeScaleId: null,
       minGradeId: readString(goal.params, 'minGradeId'),
       scaleId: readString(goal.params, 'scaleId'),
-      trainingType: isTrainingType(trainingType) ? trainingType : 'stretching',
+      trainingType: isTrainingType(trainingType) ? trainingType : 'ANY',
       attendancePercent:
         goal.targetFactor === null
           ? DEFAULT_ATTENDANCE_PERCENT

@@ -103,7 +103,7 @@ export const appRoutes: Route[] = [
         data: {
           icon: 'pi pi-lock',
           title: 'Brak dostępu',
-          message: 'Nie masz uprawnień do tej strony lub zasobu.',
+          message: 'Nie masz dostępu do tej strony.',
         } satisfies ErrorPageData,
       },
       {

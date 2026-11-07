@@ -5,7 +5,7 @@ import { StreakTile } from '../training/streak-tile/streak-tile';
 
 /**
  * Dashboard ("Kokpit") landing page. Goals live at the top (see #14), daily
- * habits (the live stretching streak, #19) below them.
+ * habits (the live home-training streak, #19) below them.
  */
 @Component({
   selector: 'lh-home',

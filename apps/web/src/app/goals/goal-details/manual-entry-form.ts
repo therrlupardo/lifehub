@@ -15,7 +15,7 @@ import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TextareaModule } from 'primeng/textarea';
 import { GoalsService } from '../goals.service';
-import { apiErrorMessage } from './api-error-message';
+import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { localNoonIso, polishDayAsLocalDate } from './goal-dates';
 
 const NOTE_MAX_LENGTH = 500;

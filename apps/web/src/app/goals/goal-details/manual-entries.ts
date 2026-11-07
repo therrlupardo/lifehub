@@ -15,7 +15,7 @@ import { ButtonModule } from 'primeng/button';
 import { ConfirmPopup } from 'primeng/confirmpopup';
 import { Dialog } from 'primeng/dialog';
 import { GoalsService } from '../goals.service';
-import { apiErrorMessage } from './api-error-message';
+import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { polishShortDayLabel } from './goal-dates';
 import { ManualEntryForm } from './manual-entry-form';
 

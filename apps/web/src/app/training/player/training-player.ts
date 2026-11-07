@@ -79,7 +79,7 @@ export class TrainingPlayer implements OnInit, OnDestroy {
   private lastFrameTime: number | null = null;
   private wakeLock: WakeLockSentinelLike | null = null;
   private readonly lastPatchedItemsDone = signal('[]');
-  /** The routine type's streak, fetched once the final PATCH confirms completion. */
+  /** The home-training streak, fetched once the final PATCH confirms completion. */
   private readonly streak = signal<TrainingStreakView | null>(null);
 
   ngOnInit(): void {
@@ -198,15 +198,15 @@ export class TrainingPlayer implements OnInit, OnDestroy {
     });
   }
 
-  /** Loads the live streak for the finished screen — the server has just
-   * confirmed the session complete, so the streak already includes today. */
+  /** Loads the live home-training streak (every training type, like the
+   * streak tile) for the finished screen — the server has just confirmed the
+   * session complete, so the streak already includes today. */
   private loadStreak(): void {
-    const type = this.routine().type;
-    this.training.streak(type).subscribe({
+    this.training.streak().subscribe({
       next: (streak) => this.streak.set(streak),
       error: (err) =>
         console.warn(
-          `[training] failed to load the ${type} streak — the finished screen shows none`,
+          '[training] failed to load the home-training streak — the finished screen shows none',
           err,
         ),
     });

@@ -53,4 +53,17 @@ describe('QualifiedDaysReader', () => {
       new QualifiedDaysReader(prisma).read('u1', 'stretching'),
     ).resolves.toEqual([]);
   });
+
+  it('reads complete sessions of every training type without a type', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = {
+      trainingSession: { findMany },
+    } as unknown as PrismaService;
+
+    await new QualifiedDaysReader(prisma).read('u1');
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 'u1' } }),
+    );
+  });
 });

@@ -177,7 +177,7 @@
         />
         <span class="lh-goal-form__hint"
           >Liczą się dni z co najmniej jednym w pełni ukończonym treningiem —
-          względem dni kalendarzowych, bez dni wolnych. Najlepiej pasuje do
+          względem wszystkich dni roku, bez dni wolnych. Najlepiej pasuje do
           codziennego nawyku.</span
         >
       </div>
@@ -261,9 +261,9 @@
           placeholder="np. 95"
           data-testid="attendance-input"
         />
-        <span class="lh-goal-form__hint"
-          >Odsetek dni kalendarzowych, które upłynęły w roku — 95% to ok. 18 dni
-          wolnego w roku.</span
+        <span class="lh-goal-form__hint" data-testid="attendance-hint"
+          >Odsetek wszystkich dni roku — 95% to ok. 18 dni wolnego. @if
+          (attendanceTargetHint(); as hint) { {{ hint }} }</span
         >
         } @else if (sourceKey() === 'climbing.maxGrade') {
         <p-select

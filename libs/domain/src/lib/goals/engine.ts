@@ -42,3 +42,16 @@ export function computeGoalState(input: GoalStateInput): GoalState {
     achieved: satisfies(comparator, current, target),
   };
 }
+
+/**
+ * The whole-day target of a CALENDAR goal: `targetFactor` × the source's
+ * calendar days, rounded up so the share is really reached — 95% of 365 days
+ * is 347 days (346.75 → 347). The product is snapped to the nearest millionth
+ * first, so float noise (0.2 × 365 = 73.00000000000001) never adds a day.
+ */
+export function calendarTarget(
+  targetFactor: number,
+  calendarDays: number,
+): number {
+  return Math.ceil(Math.round(targetFactor * calendarDays * 1e6) / 1e6);
+}

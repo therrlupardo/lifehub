@@ -7,6 +7,7 @@ import {
 import { Goal, Prisma, PrismaService } from '@lifehub/database';
 import { loadGradeLabelsByRank } from './grade-labels';
 import {
+  calendarTarget,
   computeGoalState,
   goalEditability,
   type GoalDisplay,
@@ -316,12 +317,17 @@ export class GoalsService {
         if (goal.targetFactor === null) {
           throw new BadRequestException('CALENDAR goal without targetFactor');
         }
-        if (!source.qualifyingDays) {
+        if (!source.calendarDays) {
           throw new BadRequestException(
-            `Source ${source.key} does not provide qualifying days for a CALENDAR goal`,
+            `Source ${source.key} does not provide calendar days for a CALENDAR goal`,
           );
         }
-        return goal.targetFactor * (await source.qualifyingDays(context));
+        // Recomputed on every read from the stored factor, so goals saved
+        // under the earlier elapsed-days rule follow the whole-year rule too.
+        return calendarTarget(
+          goal.targetFactor,
+          await source.calendarDays(context),
+        );
     }
   }
 

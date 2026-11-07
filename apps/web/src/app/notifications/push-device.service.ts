@@ -88,7 +88,7 @@ export class PushDevice {
           severity: 'warn',
           summary: 'Powiadomienia nie działają',
           detail:
-            'Subskrypcja powiadomień na tym urządzeniu wygasła. Włącz je ponownie w ustawieniach przypomnień.',
+            'Powiadomienia na tym urządzeniu przestały działać. Włącz je ponownie w ustawieniach przypomnień.',
           sticky: true,
         });
       }

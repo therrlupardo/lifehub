@@ -55,6 +55,11 @@ export function calendarDaysBetween(from: string, to: string): number {
   );
 }
 
+/** Calendar days in `year`: 365, or 366 in a leap year. */
+export function daysInCalendarYear(year: number): number {
+  return calendarDaysBetween(`${year}-01-01`, `${year}-12-31`) + 1;
+}
+
 const MILLISECONDS_PER_DAY = 86_400_000;
 
 function utcMidnightOf(day: string): number {
