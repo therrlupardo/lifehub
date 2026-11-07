@@ -19,7 +19,13 @@ const ROUTINE: RoutineDto = {
       reps: null,
       restS: 15,
       loadKg: null,
-      exercise: { id: 'ex1', name: 'Kot-krowa', description: '', media: [] },
+      exercise: {
+        id: 'ex1',
+        name: 'Kot-krowa',
+        description: '',
+        media: [],
+        helpUrl: null,
+      },
     },
   ],
 };
@@ -43,9 +49,11 @@ describe('TrainingService', () => {
     service.listExercises().subscribe((r) => (result = r));
     httpMock
       .expectOne('/api/training/exercises')
-      .flush([{ id: 'ex1', name: 'Plank', description: '', media: [] }]);
+      .flush([
+        { id: 'ex1', name: 'Plank', description: '', media: [], helpUrl: null },
+      ]);
     expect(result).toEqual([
-      { id: 'ex1', name: 'Plank', description: '', media: [] },
+      { id: 'ex1', name: 'Plank', description: '', media: [], helpUrl: null },
     ]);
   });
 
@@ -130,5 +138,60 @@ describe('TrainingService', () => {
     };
     req.flush(view);
     expect(result).toEqual(view);
+  });
+
+  it('searches exercises by name through ?search=', () => {
+    service.listExercises(' kot ').subscribe();
+    const req = httpMock.expectOne(
+      (request) =>
+        request.url === '/api/training/exercises' &&
+        request.params.get('search') === 'kot',
+    );
+    req.flush([]);
+  });
+
+  it('creates, replaces and deletes routines', () => {
+    const request = {
+      name: 'Nowy',
+      type: 'strength' as const,
+      items: [
+        {
+          exerciseId: 'ex1',
+          sets: 3,
+          durationS: null,
+          reps: 10,
+          restS: 60,
+          loadKg: null,
+        },
+      ],
+    };
+    service.createRoutine(request).subscribe();
+    const create = httpMock.expectOne('/api/training/routines');
+    expect(create.request.method).toBe('POST');
+    expect(create.request.body).toEqual(request);
+    create.flush(ROUTINE);
+
+    service.replaceRoutine('r1', request).subscribe();
+    const replace = httpMock.expectOne('/api/training/routines/r1');
+    expect(replace.request.method).toBe('PUT');
+    replace.flush(ROUTINE);
+
+    service.deleteRoutine('r1').subscribe();
+    const remove = httpMock.expectOne('/api/training/routines/r1');
+    expect(remove.request.method).toBe('DELETE');
+    remove.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('creates and patches exercises', () => {
+    service.createExercise({ name: 'Wall angel' }).subscribe();
+    const create = httpMock.expectOne('/api/training/exercises');
+    expect(create.request.method).toBe('POST');
+    create.flush({});
+
+    service.updateExercise('ex1', { helpUrl: null }).subscribe();
+    const patch = httpMock.expectOne('/api/training/exercises/ex1');
+    expect(patch.request.method).toBe('PATCH');
+    expect(patch.request.body).toEqual({ helpUrl: null });
+    patch.flush({});
   });
 });

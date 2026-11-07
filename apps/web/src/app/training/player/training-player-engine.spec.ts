@@ -10,7 +10,13 @@ function item(overrides: Partial<RoutineItemDto> = {}): RoutineItemDto {
     reps: null,
     restS: 5,
     loadKg: null,
-    exercise: { id: 'ex-1', name: 'Plank', description: '', media: [] },
+    exercise: {
+      id: 'ex-1',
+      name: 'Plank',
+      description: '',
+      media: [],
+      helpUrl: null,
+    },
     ...overrides,
   };
 }

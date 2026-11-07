@@ -8,8 +8,13 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
-import type { TrainingStreakView, TrainingType } from '@lifehub/domain';
+import type {
+  Exercise,
+  TrainingStreakView,
+  TrainingType,
+} from '@lifehub/domain';
 import { dayCountLabel } from '../../shared/attendance/attendance-labels';
+import { ExerciseHelp } from '../exercise-help/exercise-help';
 import {
   RoutineDto,
   TrainingService,
@@ -57,7 +62,7 @@ const TYPE_LABEL: Record<TrainingType, string> = {
  */
 @Component({
   selector: 'lh-training-player',
-  imports: [],
+  imports: [ExerciseHelp],
   templateUrl: './training-player.html',
   styleUrl: './training-player.scss',
   encapsulation: ViewEncapsulation.None,
@@ -324,6 +329,27 @@ export class TrainingPlayer implements OnInit, OnDestroy {
       return { name: item.exercise.name, done, total };
     });
   });
+
+  /** The exercise the "Jak to zrobić?" button explains: the current one, or
+   * — during a rest — the one coming next. */
+  protected readonly helpExercise = computed<Exercise | null>(() => {
+    const step = this.currentStep();
+    if (!step) return null;
+    if (step.kind === 'work') return step.item.exercise;
+    return this.engine?.upcomingWork()?.item.exercise ?? null;
+  });
+
+  /** The exercise whose help dialog is open. */
+  protected readonly helpOpenFor = signal<Exercise | null>(null);
+
+  /** Opens the help; a running clock is paused first so the set isn't lost
+   * while reading (the pause veil resumes it as usual). */
+  protected openHelp(): void {
+    const exercise = this.helpExercise();
+    if (!exercise) return;
+    if (this.running() && !this.isRepBased()) this.togglePause();
+    this.helpOpenFor.set(exercise);
+  }
 
   protected onScreenTap(): void {
     if (this.isRepBased()) this.completeSet();

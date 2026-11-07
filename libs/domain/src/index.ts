@@ -7,9 +7,11 @@ export * from './lib/training/types';
 export * from './lib/training/streak';
 export * from './lib/training/api';
 export * from './lib/training/routine-summary';
+export * from './lib/training/routine-editing';
 export * from './lib/notifications/api';
 export * from './lib/notifications/reminder-schedule';
 export * from './lib/climbing/grade-chart';
+export { matchesSearch } from './lib/text-search';
 export {
   daysInCalendarYear,
   isCalendarDay,

@@ -1,0 +1,119 @@
+<p-dialog
+  [visible]="open()"
+  (visibleChange)="onVisibleChange($event)"
+  [header]="header()"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: 'min(34rem, calc(100vw - 2rem))' }"
+  appendTo="body"
+>
+  @switch (mode().kind) { @case ('browse') {
+  <div class="lh-exercise-picker" data-testid="exercise-picker">
+    <p-iconfield class="lh-exercise-picker__search">
+      <p-inputicon class="pi pi-search" />
+      <input
+        pInputText
+        type="search"
+        placeholder="Szukaj ćwiczenia"
+        aria-label="Szukaj ćwiczenia"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+        data-testid="exercise-search"
+      />
+    </p-iconfield>
+
+    <p-button
+      label="Dodaj własne ćwiczenie"
+      icon="pi pi-plus"
+      severity="secondary"
+      [outlined]="true"
+      size="small"
+      (onClick)="startCreate()"
+      data-testid="exercise-create"
+    />
+
+    @if (exercises.error()) {
+    <div class="lh-exercise-picker__state" data-testid="exercise-picker-error">
+      <p>Nie udało się wczytać ćwiczeń.</p>
+      <p-button
+        label="Spróbuj ponownie"
+        icon="pi pi-refresh"
+        severity="secondary"
+        [text]="true"
+        size="small"
+        (onClick)="exercises.reload()"
+      />
+    </div>
+    } @else if (exercises.isLoading() && visibleExercises().length === 0) {
+    <p class="lh-exercise-picker__state">Ładowanie…</p>
+    } @else if (visibleExercises().length === 0) {
+    <p class="lh-exercise-picker__state" data-testid="exercise-picker-empty">
+      Brak ćwiczeń o tej nazwie — dodaj własne.
+    </p>
+    } @else {
+    <ul class="lh-exercise-picker__list">
+      @for (exercise of visibleExercises(); track exercise.id) {
+      <li class="lh-exercise-picker__row">
+        <button
+          type="button"
+          class="lh-exercise-picker__pick"
+          (click)="pick(exercise)"
+          [attr.data-testid]="'exercise-option-' + exercise.id"
+        >
+          @if (thumbnailOf(exercise); as thumbnail) {
+          <img
+            class="lh-exercise-picker__thumbnail"
+            [src]="thumbnail"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer"
+            (error)="onThumbnailError(thumbnail)"
+          />
+          } @else {
+          <span
+            class="lh-exercise-picker__thumbnail lh-exercise-picker__thumbnail--empty"
+            aria-hidden="true"
+          >
+            <i class="pi pi-image"></i>
+          </span>
+          }
+          <span class="lh-exercise-picker__name">{{ exercise.name }}</span>
+        </button>
+        <p-button
+          icon="pi pi-info-circle"
+          severity="secondary"
+          [text]="true"
+          [rounded]="true"
+          ariaLabel="Jak to zrobić?"
+          (onClick)="showHelp(exercise)"
+          [attr.data-testid]="'exercise-info-' + exercise.id"
+        />
+      </li>
+      }
+    </ul>
+    @if (truncatedNote(); as note) {
+    <p class="lh-exercise-picker__note">{{ note }}</p>
+    } }
+  </div>
+  } @case ('create') {
+  <lh-exercise-form
+    [initialName]="search()"
+    (saved)="onExerciseSaved($event)"
+    (cancelled)="backToBrowse()"
+  />
+  } @case ('edit') {
+  <lh-exercise-form
+    [exercise]="editedExercise()"
+    (saved)="onExerciseSaved($event)"
+    (cancelled)="backToBrowse()"
+  />
+  } }
+</p-dialog>
+
+<lh-exercise-help
+  [exercise]="helpFor()"
+  [editable]="true"
+  (closed)="helpFor.set(null)"
+  (edit)="startEdit($event)"
+/>

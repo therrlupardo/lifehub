@@ -3,7 +3,9 @@ import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import type {
   Exercise,
+  ExerciseRequest,
   Routine,
+  RoutineRequest,
   RoutineItem,
   TrainingStreakView,
 } from '@lifehub/domain';
@@ -59,9 +61,41 @@ function parseSession(res: SessionResponse): TrainingSessionDto {
 export class TrainingService {
   private readonly http = inject(HttpClient);
 
-  /** All exercises in the library. */
-  listExercises(): Observable<Exercise[]> {
-    return this.http.get<Exercise[]>('/api/training/exercises');
+  /** Exercises in the library; `search` filters by name server-side (case-
+   * and diacritics-insensitive). */
+  listExercises(search?: string): Observable<Exercise[]> {
+    const query = search?.trim();
+    return this.http.get<Exercise[]>('/api/training/exercises', {
+      ...(query ? { params: new HttpParams().set('search', query) } : {}),
+    });
+  }
+
+  /** Adds a custom exercise to the library. */
+  createExercise(request: ExerciseRequest): Observable<Exercise> {
+    return this.http.post<Exercise>('/api/training/exercises', request);
+  }
+
+  /** Patches an exercise's name, description and/or help link. */
+  updateExercise(
+    id: string,
+    request: Partial<ExerciseRequest>,
+  ): Observable<Exercise> {
+    return this.http.patch<Exercise>(`/api/training/exercises/${id}`, request);
+  }
+
+  /** Creates a routine owned by the current user. */
+  createRoutine(request: RoutineRequest): Observable<RoutineDto> {
+    return this.http.post<RoutineDto>('/api/training/routines', request);
+  }
+
+  /** Replaces a routine's name, type and ordered items. */
+  replaceRoutine(id: string, request: RoutineRequest): Observable<RoutineDto> {
+    return this.http.put<RoutineDto>(`/api/training/routines/${id}`, request);
+  }
+
+  /** Deletes a routine (the API archives it when it already has sessions). */
+  deleteRoutine(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/training/routines/${id}`);
   }
 
   /** All routines, each with its ordered, exercise-enriched items. */

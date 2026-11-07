@@ -16,7 +16,17 @@
   </div>
   } @else if (routine.value(); as r) {
   <header class="lh-session-start__head">
-    <h1 class="lh-session-start__title">{{ r.name }}</h1>
+    <div class="lh-session-start__title-row">
+      <h1 class="lh-session-start__title">{{ r.name }}</h1>
+      <a
+        class="lh-session-start__edit"
+        [routerLink]="['/training/routines', r.id, 'edit']"
+        data-testid="session-start-edit"
+      >
+        <i class="pi pi-pencil" aria-hidden="true"></i>
+        Edytuj
+      </a>
+    </div>
     @if (subtitle(); as subtitle) {
     <p class="lh-session-start__summary" data-testid="session-start-subtitle">
       {{ subtitle }}
@@ -27,10 +37,19 @@
   <ol class="lh-session-start__items">
     @for (item of r.items; track item.id) {
     <li class="lh-session-start__item">
-      <span>{{ item.exercise.name }}</span>
+      <span class="lh-session-start__exercise">{{ item.exercise.name }}</span>
       <span class="lh-session-start__dose"
         >{{ item.sets }} × {{ item | doseLabel }}</span
       >
+      <button
+        type="button"
+        class="lh-session-start__info"
+        aria-label="Jak to zrobić?"
+        (click)="helpFor.set(item.exercise)"
+        [attr.data-testid]="'session-start-info-' + item.id"
+      >
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+      </button>
     </li>
     }
   </ol>
@@ -51,4 +70,5 @@
   </button>
   }
 </div>
+<lh-exercise-help [exercise]="helpFor()" (closed)="helpFor.set(null)" />
 }

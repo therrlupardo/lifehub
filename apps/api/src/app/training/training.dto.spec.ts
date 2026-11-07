@@ -2,8 +2,12 @@ import { BadRequestException } from '@nestjs/common';
 import {
   CreateSessionDto,
   parseTrainingTypeQuery,
+  RoutineRequestDto,
   UpdateSessionDto,
+  validateCreateExercise,
   validateCreateSession,
+  validateRoutineRequest,
+  validateUpdateExercise,
   validateUpdateSession,
 } from './training.dto';
 
@@ -86,5 +90,96 @@ describe('parseTrainingTypeQuery', () => {
 
   it('rejects an unknown type', () => {
     expect(() => parseTrainingTypeQuery('yoga')).toThrow(BadRequestException);
+  });
+});
+
+const routineDto = (
+  over: Partial<RoutineRequestDto> = {},
+): RoutineRequestDto => ({
+  name: 'Wieczorne rozciąganie',
+  type: 'stretching',
+  items: [
+    {
+      exerciseId: 'e1',
+      sets: 2,
+      durationS: 45,
+      reps: null,
+      restS: 15,
+      loadKg: null,
+    },
+  ],
+  ...over,
+});
+
+type RoutineItemOverride = Partial<RoutineRequestDto['items'][number]>;
+
+const withItem = (over: RoutineItemOverride): RoutineRequestDto => {
+  const base = routineDto();
+  return { ...base, items: [{ ...base.items[0], ...over }] };
+};
+
+describe('validateRoutineRequest', () => {
+  it('accepts a well-formed timed or rep-based routine', () => {
+    expect(() => validateRoutineRequest(routineDto())).not.toThrow();
+    expect(() =>
+      validateRoutineRequest(
+        withItem({ durationS: null, reps: 8, loadKg: -10, id: 'i1' }),
+      ),
+    ).not.toThrow();
+  });
+
+  it.each([
+    ['a blank name', routineDto({ name: '  ' })],
+    ['a too long name', routineDto({ name: 'x'.repeat(101) })],
+    ['an unknown type', routineDto({ type: 'yoga' as never })],
+    ['no items', routineDto({ items: [] })],
+    ['a missing exercise', withItem({ exerciseId: '' })],
+    ['zero sets', withItem({ sets: 0 })],
+    ['fractional sets', withItem({ sets: 1.5 })],
+    ['both duration and reps', withItem({ reps: 8 })],
+    ['neither duration nor reps', withItem({ durationS: null })],
+    ['a negative rest', withItem({ restS: -1 })],
+    ['a non-numeric load', withItem({ loadKg: '5' as never })],
+  ])('rejects %s', (_label, dto) => {
+    expect(() => validateRoutineRequest(dto)).toThrow(BadRequestException);
+  });
+
+  it('rejects duplicate item ids', () => {
+    const base = routineDto();
+    const item = { ...base.items[0], id: 'i1' };
+    expect(() =>
+      validateRoutineRequest({ ...base, items: [item, item] }),
+    ).toThrow(BadRequestException);
+  });
+});
+
+describe('validateCreateExercise / validateUpdateExercise', () => {
+  it('accepts a name with optional description and http(s) link', () => {
+    expect(() => validateCreateExercise({ name: 'Wall angel' })).not.toThrow();
+    expect(() =>
+      validateCreateExercise({
+        name: 'Wall angel',
+        description: 'Plecy przy ścianie.',
+        helpUrl: 'https://www.youtube.com/watch?v=abc',
+      }),
+    ).not.toThrow();
+  });
+
+  it('accepts a blank or null link (clears it)', () => {
+    expect(() => validateUpdateExercise({ helpUrl: '' })).not.toThrow();
+    expect(() => validateUpdateExercise({ helpUrl: null })).not.toThrow();
+  });
+
+  it('rejects a missing name and a non-http link', () => {
+    expect(() => validateCreateExercise({ name: ' ' })).toThrow(
+      BadRequestException,
+    );
+    expect(() =>
+      validateCreateExercise({ name: 'X', helpUrl: 'javascript:alert(1)' }),
+    ).toThrow(BadRequestException);
+  });
+
+  it('rejects an empty patch', () => {
+    expect(() => validateUpdateExercise({})).toThrow(BadRequestException);
   });
 });

@@ -230,6 +230,9 @@ model Exercise {
   name        String
   description String
   media       String[]
+  /// Optional external page explaining the exercise (video, article). When
+  /// empty, the web app falls back to a generated video-search link.
+  helpUrl     String?
   createdAt   DateTime @default(now())
 
   routineItems RoutineItem[]
@@ -239,13 +242,16 @@ model Exercise {
 /// type (ticket 003). `userId` is OPTIONAL — a routine may be a shared
 /// template (`userId: null`, e.g. seeded starter content) or a user's own
 /// custom routine. Contrast with `TrainingSession`, which is always owned by
-/// the user who performed it.
+/// the user who performed it. Deleting a routine that already has sessions
+/// only ARCHIVES it (`archivedAt`): the sessions keep their FK and history,
+/// while the routine disappears from every list and can no longer be started.
 model Routine {
-  id        String       @id @default(uuid())
-  userId    String?
-  name      String
-  type      TrainingType
-  createdAt DateTime     @default(now())
+  id         String       @id @default(uuid())
+  userId     String?
+  name       String
+  type       TrainingType
+  createdAt  DateTime     @default(now())
+  archivedAt DateTime?
 
   user          User?             @relation(fields: [userId], references: [id])
   items         RoutineItem[]
@@ -275,18 +281,21 @@ model RoutineItem {
   @@index([routineId])
 }
 
-/// A performed routine (ticket 003). Items are referenced by id, not copied —
-/// editing a routine later changes the meaning of old sessions (accepted
-/// cost). The qualified DAY is the calendar date of `startedAt`. Owned
-/// per-user.
+/// A performed routine (ticket 003). Items are referenced by id, not copied.
+/// `plannedItemIds` snapshots the routine's item ids when the session starts,
+/// so completeness is judged against what was planned THEN — editing the
+/// routine later (adding/removing items) never flips an old session's
+/// `complete` nor breaks a streak. The qualified DAY is the calendar date of
+/// `startedAt`. Owned per-user.
 model TrainingSession {
-  id        String   @id @default(uuid())
-  userId    String
-  routineId String
-  startedAt DateTime // full, timezone-aware moment — never zeroed
-  itemsDone String[]
-  notes     String?
-  createdAt DateTime @default(now())
+  id             String   @id @default(uuid())
+  userId         String
+  routineId      String
+  startedAt      DateTime // full, timezone-aware moment — never zeroed
+  itemsDone      String[]
+  plannedItemIds String[] @default([])
+  notes          String?
+  createdAt      DateTime @default(now())
 
   user    User    @relation(fields: [userId], references: [id])
   routine Routine @relation(fields: [routineId], references: [id])

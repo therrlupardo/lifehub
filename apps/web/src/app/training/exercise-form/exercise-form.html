@@ -1,0 +1,81 @@
+<form
+  class="lh-exercise-form"
+  novalidate
+  (submit)="submit($event)"
+  data-testid="exercise-form"
+>
+  <label class="lh-exercise-form__field">
+    <span class="lh-exercise-form__label">Nazwa</span>
+    <input
+      pInputText
+      type="text"
+      placeholder="np. Rozciąganie łydki przy ścianie"
+      [formField]="exerciseForm.name"
+      data-testid="exercise-name"
+    />
+    @if (exerciseForm.name().touched()) { @for (error of
+    exerciseForm.name().errors(); track error.kind) {
+    <span class="lh-error" data-testid="exercise-name-error">
+      {{ error.message }}
+    </span>
+    } }
+  </label>
+
+  <label class="lh-exercise-form__field">
+    <span class="lh-exercise-form__label">Opis (opcjonalnie)</span>
+    <textarea
+      pTextarea
+      rows="4"
+      placeholder="Każdy krok w osobnej linii"
+      [formField]="exerciseForm.description"
+      data-testid="exercise-description"
+    ></textarea>
+  </label>
+
+  <label class="lh-exercise-form__field">
+    <span class="lh-exercise-form__label"
+      >Link do instrukcji (opcjonalnie)</span
+    >
+    <input
+      pInputText
+      type="url"
+      inputmode="url"
+      placeholder="https://…"
+      [formField]="exerciseForm.helpUrl"
+      data-testid="exercise-help-url"
+    />
+    <span class="lh-exercise-form__hint"
+      >Bez linku pomoc zaproponuje wyszukanie filmu z instrukcją.</span
+    >
+    @if (exerciseForm.helpUrl().touched()) { @for (error of
+    exerciseForm.helpUrl().errors(); track error.kind) {
+    <span class="lh-error" data-testid="exercise-help-url-error">
+      {{ error.message }}
+    </span>
+    } }
+  </label>
+
+  @if (apiError(); as message) {
+  <p class="lh-error" role="alert" data-testid="exercise-api-error">
+    {{ message }}
+  </p>
+  }
+
+  <div class="lh-exercise-form__actions">
+    <p-button
+      type="button"
+      label="Anuluj"
+      severity="secondary"
+      [text]="true"
+      (onClick)="cancel()"
+      data-testid="exercise-cancel"
+    />
+    <p-button
+      type="submit"
+      [label]="editing() ? 'Zapisz zmiany' : 'Dodaj ćwiczenie'"
+      icon="pi pi-check"
+      [loading]="saving()"
+      data-testid="exercise-submit"
+    />
+  </div>
+</form>

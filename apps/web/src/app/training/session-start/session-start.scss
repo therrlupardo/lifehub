@@ -26,6 +26,24 @@
     margin-bottom: 1.25rem;
   }
 
+  &__title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  &__edit {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--p-primary-color);
+    text-decoration: none;
+  }
+
   &__title {
     margin: 0.2rem 0 0;
     font-size: 1.5rem;
@@ -48,6 +66,7 @@
 
   &__item {
     display: flex;
+    align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.7rem 0.9rem;
@@ -58,6 +77,30 @@
       var(--p-content-background) 92%,
       transparent
     );
+  }
+
+  &__exercise {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__info {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin: -0.2rem -0.4rem -0.2rem 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--p-text-muted-color);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--p-primary-color);
+      background: var(--p-content-hover-background);
+    }
   }
 
   &__dose {

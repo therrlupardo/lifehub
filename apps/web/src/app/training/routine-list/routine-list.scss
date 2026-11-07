@@ -11,7 +11,15 @@
     margin-bottom: 1.25rem;
   }
 
-  &__reminders {
+  &__links {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.4rem 1rem;
+  }
+
+  &__reminders,
+  &__new {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
@@ -51,6 +59,37 @@
     font: inherit;
   }
 
+  &__search {
+    display: block;
+    margin-bottom: 0.75rem;
+
+    input {
+      width: 100%;
+    }
+  }
+
+  &__row {
+    position: relative;
+  }
+
+  &__edit {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 999px;
+    color: var(--p-text-muted-color);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--p-primary-color);
+      background: var(--p-content-hover-background);
+    }
+  }
+
   &__list {
     list-style: none;
     margin: 0;
@@ -69,6 +108,8 @@
       var(--p-content-background) 92%,
       transparent
     );
+    // Room for the edit action in the top-right corner.
+    padding-right: 3rem;
     text-decoration: none;
     color: inherit;
 

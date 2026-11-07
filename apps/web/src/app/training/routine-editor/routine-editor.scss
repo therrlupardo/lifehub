@@ -1,0 +1,150 @@
+@use '../../../styles/mixins' as *;
+
+// ViewEncapsulation.None: every selector is scoped by the `lh-routine-editor`
+// BEM prefix. Surfaces, text and the accent follow the theme tokens.
+.lh-routine-editor {
+  max-width: 640px;
+  margin: 0 auto;
+  padding-bottom: 4rem;
+
+  &__head {
+    display: grid;
+    gap: 0.375rem;
+    margin-bottom: 1rem;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  &__state {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 2.5rem 1rem;
+    margin: 0;
+    text-align: center;
+    color: var(--p-text-muted-color);
+  }
+
+  &__error {
+    margin: 0;
+    color: var(--lh-danger);
+  }
+
+  &__panel {
+    @include surface;
+
+    display: grid;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  &__field,
+  &__param {
+    @include field;
+  }
+
+  &__label {
+    @include caption;
+  }
+
+  &__items-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  &__subtitle {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  &__count {
+    @include numeric;
+    color: var(--p-text-muted-color);
+  }
+
+  &__empty {
+    margin: 0 0 0.75rem;
+    color: var(--p-text-muted-color);
+  }
+
+  &__items {
+    list-style: none;
+    margin: 0 0 0.75rem;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  &__item {
+    @include surface;
+
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem 0.9rem;
+
+    &--invalid {
+      border-color: var(--lh-danger);
+    }
+  }
+
+  &__item-head {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  &__thumbnail {
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 8px;
+    object-fit: cover;
+    background: var(--p-content-hover-background);
+  }
+
+  &__item-name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+  }
+
+  &__position {
+    @include numeric;
+    color: var(--p-text-muted-color);
+  }
+
+  &__item-actions {
+    display: flex;
+    flex: none;
+  }
+
+  &__dose {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  &__mode {
+    grid-column: 1 / -1;
+  }
+
+  &__add {
+    width: 100%;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+  }
+}

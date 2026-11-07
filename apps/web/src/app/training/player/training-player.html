@@ -27,6 +27,17 @@
 <div class="lh-player" [class]="phaseClass()" data-testid="training-player">
   <div class="lh-player__head">
     <span>{{ routine().name }}</span>
+    @if (helpExercise()) {
+    <button
+      type="button"
+      class="lh-player__help"
+      aria-label="Jak to zrobić?"
+      (click)="openHelp()"
+      data-testid="player-help"
+    >
+      <i class="pi pi-info-circle" aria-hidden="true"></i>
+    </button>
+    }
     <span class="lh-player__remain" data-testid="player-remaining"
       >{{ totalRemainingLabel() }}</span
     >
@@ -152,3 +163,5 @@
   }
 </div>
 }
+
+<lh-exercise-help [exercise]="helpOpenFor()" (closed)="helpOpenFor.set(null)" />

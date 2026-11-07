@@ -1,0 +1,58 @@
+@use '../../../styles/mixins' as *;
+
+// ViewEncapsulation.None: every selector is scoped by the `lh-exercise-help` prefix.
+.lh-exercise-help {
+  display: grid;
+  gap: 1rem;
+
+  &__eyebrow {
+    @include caption;
+    margin: 0;
+  }
+
+  &__photos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: 0.5rem;
+  }
+
+  &__photo {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid var(--p-content-border-color);
+    background: var(--p-content-hover-background);
+  }
+
+  &__steps {
+    margin: 0;
+    padding-left: 1.25rem;
+    display: grid;
+    gap: 0.5rem;
+    line-height: 1.45;
+  }
+
+  &__empty {
+    margin: 0;
+    color: var(--p-text-muted-color);
+  }
+
+  &__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 600;
+    color: var(--p-primary-color);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+}

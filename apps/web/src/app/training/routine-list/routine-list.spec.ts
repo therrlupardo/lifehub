@@ -24,10 +24,17 @@ const ROUTINES: RoutineDto[] = [
         reps: null,
         restS: 15,
         loadKg: null,
-        exercise: { id: 'ex1', name: 'Kot-krowa', description: '', media: [] },
+        exercise: {
+          id: 'ex1',
+          name: 'Kot-krowa',
+          description: '',
+          media: [],
+          helpUrl: null,
+        },
       },
     ],
   },
+  { id: 'r2', name: 'Siła — nogi', type: 'strength', items: [] },
 ];
 
 const STREAK: TrainingStreakView = {
@@ -108,5 +115,35 @@ describe('RoutineList', () => {
     );
 
     expect(el(fixture, 'routines-error')).toBeTruthy();
+  });
+
+  it('filters routines by name, ignoring case and diacritics', async () => {
+    const fixture = TestBed.createComponent(RoutineList);
+    await load(fixture, (req) => req.flush(ROUTINES));
+
+    const input = el(fixture, 'routine-search') as HTMLInputElement;
+    input.value = 'ROZCIAGANIE';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    expect(el(fixture, 'routine-card-r1')).toBeTruthy();
+    expect(el(fixture, 'routine-card-r2')).toBeFalsy();
+
+    input.value = 'joga';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(el(fixture, 'routines-no-match')?.textContent).toContain('joga');
+  });
+
+  it('links to the editor for a new routine and for each routine', async () => {
+    const fixture = TestBed.createComponent(RoutineList);
+    await load(fixture, (req) => req.flush(ROUTINES));
+
+    expect(el(fixture, 'new-routine')?.getAttribute('href')).toBe(
+      '/training/routines/new',
+    );
+    expect(el(fixture, 'routine-edit-r1')?.getAttribute('href')).toBe(
+      '/training/routines/r1/edit',
+    );
   });
 });

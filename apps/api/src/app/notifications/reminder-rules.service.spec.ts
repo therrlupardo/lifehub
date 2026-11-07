@@ -78,7 +78,11 @@ describe('ReminderRulesService', () => {
 
     expect(view).toEqual(expectedView);
     expect(routine.findFirst).toHaveBeenCalledWith({
-      where: { id: 'r1', OR: [{ userId: null }, { userId: 'u1' }] },
+      where: {
+        id: 'r1',
+        archivedAt: null,
+        OR: [{ userId: null }, { userId: 'u1' }],
+      },
       select: { id: true },
     });
     expect(reminderRule.create).toHaveBeenCalledWith(

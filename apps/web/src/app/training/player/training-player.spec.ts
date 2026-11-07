@@ -4,6 +4,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { RoutineDto, TrainingSessionDto } from '../training.service';
 import { TrainingPlayer } from './training-player';
 
@@ -33,6 +34,7 @@ const ROUTINE: RoutineDto = {
         name: 'Deska',
         description: '',
         media: [PHOTO, 'https://example.test/deska/1.jpg'],
+        helpUrl: null,
       },
     },
     {
@@ -43,7 +45,13 @@ const ROUTINE: RoutineDto = {
       reps: 8,
       restS: 0,
       loadKg: null,
-      exercise: { id: 'ex2', name: 'Przysiad', description: '', media: [] },
+      exercise: {
+        id: 'ex2',
+        name: 'Przysiad',
+        description: '',
+        media: [],
+        helpUrl: null,
+      },
     },
   ],
 };
@@ -64,7 +72,11 @@ describe('TrainingPlayer', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TrainingPlayer],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAnimations(),
+      ],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
 
@@ -227,5 +239,18 @@ describe('TrainingPlayer', () => {
     expect(el('player-streak')?.textContent).toContain(
       'Streak: 12 dni · rekord 30 dni',
     );
+  });
+
+  it('opens the help of the current exercise and pauses the clock', async () => {
+    (el('player-help') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(el('player-pause-veil')).toBeTruthy();
+    const help = document.querySelector('[data-testid="exercise-help"]');
+    expect(help).toBeTruthy();
+    expect(
+      document.querySelectorAll('[data-testid="exercise-help-photo"]'),
+    ).toHaveLength(2);
   });
 });

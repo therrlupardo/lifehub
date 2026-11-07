@@ -45,6 +45,21 @@
     color: var(--muted);
   }
 
+  &__help {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin: -6px 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
   &__remain {
     margin-left: auto;
     font-size: 15px;
