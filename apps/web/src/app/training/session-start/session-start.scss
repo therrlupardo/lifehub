@@ -28,20 +28,9 @@
 
   &__title-row {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-  }
-
-  &__edit {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    flex: none;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--p-primary-color);
-    text-decoration: none;
   }
 
   &__title {

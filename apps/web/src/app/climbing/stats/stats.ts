@@ -17,6 +17,7 @@ import { SelectModule } from 'primeng/select';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { ThemeService } from '../../layout/theme.service';
 import { BackLink } from '../../shared/back-link/back-link';
+import { Icon } from '../../shared/icon/icon';
 import { ClimbingService } from '../climbing.service';
 import { gradePalette } from './grade-palette';
 
@@ -42,6 +43,7 @@ const MONTH_FORMAT = new Intl.DateTimeFormat('pl-PL', {
     SelectModule,
     SelectButtonModule,
     BackLink,
+    Icon,
   ],
   templateUrl: './stats.html',
   styleUrl: './stats.scss',

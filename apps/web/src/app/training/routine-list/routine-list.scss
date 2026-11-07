@@ -11,24 +11,6 @@
     margin-bottom: 1.25rem;
   }
 
-  &__links {
-    display: inline-flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.4rem 1rem;
-  }
-
-  &__reminders,
-  &__new {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--p-primary-color);
-    text-decoration: none;
-  }
-
   &__title {
     font-size: 1.5rem;
     font-weight: 700;
@@ -74,20 +56,8 @@
 
   &__edit {
     position: absolute;
-    top: 0.6rem;
-    right: 0.6rem;
-    display: grid;
-    place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    border-radius: 999px;
-    color: var(--p-text-muted-color);
-    text-decoration: none;
-
-    &:hover {
-      color: var(--p-primary-color);
-      background: var(--p-content-hover-background);
-    }
+    top: 0.75rem;
+    right: 0.75rem;
   }
 
   &__list {

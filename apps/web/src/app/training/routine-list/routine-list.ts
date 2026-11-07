@@ -8,7 +8,9 @@ import {
 } from '@lifehub/domain';
 import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
+import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { Icon } from '../../shared/icon/icon';
 import { TRAINING_TYPE_LABEL } from '../routine-summary';
 import { RoutineDto } from '../training.service';
 import { StreakTile } from '../streak-tile/streak-tile';
@@ -22,7 +24,15 @@ import { StreakTile } from '../streak-tile/streak-tile';
  */
 @Component({
   selector: 'lh-routine-list',
-  imports: [IconField, InputIcon, InputTextModule, RouterLink, StreakTile],
+  imports: [
+    ButtonModule,
+    Icon,
+    IconField,
+    InputIcon,
+    InputTextModule,
+    RouterLink,
+    StreakTile,
+  ],
   templateUrl: './routine-list.html',
   styleUrl: './routine-list.scss',
   encapsulation: ViewEncapsulation.None,

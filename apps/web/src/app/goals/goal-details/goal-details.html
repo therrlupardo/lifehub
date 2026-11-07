@@ -21,28 +21,29 @@
         {{ goal.sourceKey | goalSourceLabel }} · {{ goal.year }}
       </p>
     </div>
-    <div class="lh-goal-details__actions">
+    <div class="lh-page-actions">
       @if (canEdit()) {
       <a
         pButton
-        class="lh-goal-details__action"
+        class="lh-icon-action"
         [routerLink]="['/goals', goal.id, 'edit']"
-        severity="secondary"
         [outlined]="true"
         size="small"
+        aria-label="Edytuj cel"
+        title="Edytuj"
         data-testid="goal-edit"
       >
         <i class="pi pi-pencil" pButtonIcon></i>
-        <span pButtonLabel>Edytuj</span>
       </a>
       } @if (canDelete()) {
       <p-button
-        label="Usuń"
         icon="pi pi-trash"
         severity="danger"
         [outlined]="true"
         size="small"
         [loading]="deleting()"
+        ariaLabel="Usuń cel"
+        title="Usuń"
         (onClick)="confirmDelete()"
         data-testid="goal-delete"
       />

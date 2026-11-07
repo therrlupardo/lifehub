@@ -94,8 +94,7 @@
           <p-button
             icon="pi pi-info-circle"
             severity="secondary"
-            [text]="true"
-            [rounded]="true"
+            [outlined]="true"
             size="small"
             ariaLabel="Jak to zrobić?"
             (onClick)="helpFor.set(item.exercise)"
@@ -103,8 +102,7 @@
           <p-button
             icon="pi pi-arrow-up"
             severity="secondary"
-            [text]="true"
-            [rounded]="true"
+            [outlined]="true"
             size="small"
             ariaLabel="Przesuń wyżej"
             [disabled]="first"
@@ -114,8 +112,7 @@
           <p-button
             icon="pi pi-arrow-down"
             severity="secondary"
-            [text]="true"
-            [rounded]="true"
+            [outlined]="true"
             size="small"
             ariaLabel="Przesuń niżej"
             [disabled]="last"
@@ -125,10 +122,10 @@
           <p-button
             icon="pi pi-trash"
             severity="danger"
-            [text]="true"
-            [rounded]="true"
+            [outlined]="true"
             size="small"
             ariaLabel="Usuń ćwiczenie"
+            title="Usuń"
             (onClick)="removeItem(item.key)"
             data-testid="item-remove"
           />
@@ -231,15 +228,14 @@
     }
   </ol>
 
-  <p-button
-    label="Dodaj ćwiczenie"
-    icon="pi pi-plus"
-    severity="secondary"
-    [outlined]="true"
-    styleClass="lh-routine-editor__add"
-    (onClick)="pickerOpen.set(true)"
+  <button
+    type="button"
+    class="lh-action lh-action--primary"
+    (click)="pickerOpen.set(true)"
     data-testid="add-exercise"
-  />
+  >
+    <lh-icon name="ui/plus" [size]="18" /> Dodaj ćwiczenie
+  </button>
   @if (submitted() && itemsError(); as error) {
   <p class="lh-error" data-testid="routine-items-error">{{ error }}</p>
   } @if (saveError(); as message) {

@@ -20,21 +20,4 @@
     margin: 0;
     color: var(--p-text-muted-color);
   }
-
-  &__home {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.5rem 0.9rem;
-    border-radius: 999px;
-    text-decoration: none;
-    font-size: 0.85rem;
-    font-weight: 600;
-    background: var(--p-primary-color);
-    color: var(--p-primary-contrast-color);
-
-    &:hover {
-      filter: brightness(1.05);
-    }
-  }
 }

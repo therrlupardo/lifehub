@@ -28,6 +28,7 @@ import { SelectButtonModule } from 'primeng/selectbutton';
 import { ROUTE_RESOURCE } from '../../errors/error.interceptor';
 import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { BackLink } from '../../shared/back-link/back-link';
+import { Icon } from '../../shared/icon/icon';
 import { ExerciseHelp } from '../exercise-help/exercise-help';
 import { ExercisePicker } from '../exercise-picker/exercise-picker';
 import { TRAINING_TYPE_LABEL } from '../routine-summary';
@@ -107,6 +108,7 @@ function inRange(
     ExerciseHelp,
     ExercisePicker,
     FormsModule,
+    Icon,
     InputNumberModule,
     InputTextModule,
     SelectButtonModule,

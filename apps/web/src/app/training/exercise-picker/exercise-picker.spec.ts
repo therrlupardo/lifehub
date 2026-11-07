@@ -102,7 +102,7 @@ describe('ExercisePicker', () => {
   it('adds a custom exercise and picks it right away', async () => {
     await loadLibrary();
 
-    el('exercise-create')?.querySelector('button')?.click();
+    el('exercise-create')?.click();
     await fixture.whenStable();
     const name = el<HTMLInputElement>('exercise-name');
     if (!name) throw new Error('exercise form missing');

@@ -22,15 +22,14 @@
       />
     </p-iconfield>
 
-    <p-button
-      label="Dodaj własne ćwiczenie"
-      icon="pi pi-plus"
-      severity="secondary"
-      [outlined]="true"
-      size="small"
-      (onClick)="startCreate()"
+    <button
+      type="button"
+      class="lh-exercise-picker__create lh-action lh-action--primary"
+      (click)="startCreate()"
       data-testid="exercise-create"
-    />
+    >
+      <lh-icon name="ui/plus" [size]="18" /> Dodaj własne ćwiczenie
+    </button>
 
     @if (exercises.error()) {
     <div class="lh-exercise-picker__state" data-testid="exercise-picker-error">

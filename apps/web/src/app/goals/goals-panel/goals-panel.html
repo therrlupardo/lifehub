@@ -1,9 +1,15 @@
 <section class="lh-goals" data-testid="goals-panel">
   <header class="lh-goals__head">
     <h2 class="lh-goals__title">Cele roczne</h2>
-    <a class="lh-goals__all" routerLink="/goals" data-testid="goals-all-link">
-      Wszystkie cele <i class="pi pi-angle-right" aria-hidden="true"></i>
-    </a>
+    <div class="lh-page-actions">
+      <a
+        class="lh-action lh-action--secondary"
+        routerLink="/goals"
+        data-testid="goals-all-link"
+      >
+        <i class="pi pi-list" aria-hidden="true"></i> Wszystkie cele
+      </a>
+    </div>
   </header>
 
   @if (goals.isLoading()) {
@@ -29,11 +35,11 @@
       Brak celów na ten rok. Dodaj pierwszy, aby zobaczyć postęp.
     </p>
     <a
-      class="lh-goals__add"
+      class="lh-action lh-action--primary"
       routerLink="/goals/new"
       data-testid="goals-add-first"
     >
-      <i class="pi pi-plus" aria-hidden="true"></i> Dodaj pierwszy cel
+      <lh-icon name="ui/plus" [size]="18" /> Dodaj pierwszy cel
     </a>
   </div>
   } @else {
