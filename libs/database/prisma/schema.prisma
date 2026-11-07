@@ -27,12 +27,14 @@ model User {
   passwordHash String?
   createdAt    DateTime @default(now())
 
-  goals            Goal[]
-  manualEntries    ManualEntry[]
-  gradeScales      GradeScale[]
-  climbingSessions ClimbingSession[]
-  routines         Routine[]
-  trainingSessions TrainingSession[]
+  goals             Goal[]
+  manualEntries     ManualEntry[]
+  gradeScales       GradeScale[]
+  climbingSessions  ClimbingSession[]
+  routines          Routine[]
+  trainingSessions  TrainingSession[]
+  reminderRules     ReminderRule[]
+  pushSubscriptions PushSubscription[]
 }
 
 /// Kształt celu — pokrywa sumy/liczniki (CUMULATIVE) i progi (THRESHOLD).
@@ -245,9 +247,10 @@ model Routine {
   type      TrainingType
   createdAt DateTime     @default(now())
 
-  user     User?             @relation(fields: [userId], references: [id])
-  items    RoutineItem[]
-  sessions TrainingSession[]
+  user          User?             @relation(fields: [userId], references: [id])
+  items         RoutineItem[]
+  sessions      TrainingSession[]
+  reminderRules ReminderRule[]
 
   @@index([userId])
 }
@@ -256,15 +259,15 @@ model Routine {
 /// is either timed or rep-based, never both. `loadKg` may be negative
 /// (assisted / de-loaded).
 model RoutineItem {
-  id        String  @id @default(uuid())
-  routineId String
+  id         String @id @default(uuid())
+  routineId  String
   exerciseId String
-  order     Int
-  sets      Int
-  durationS Int?
-  reps      Int?
-  restS     Int
-  loadKg    Float?
+  order      Int
+  sets       Int
+  durationS  Int?
+  reps       Int?
+  restS      Int
+  loadKg     Float?
 
   routine  Routine  @relation(fields: [routineId], references: [id], onDelete: Cascade)
   exercise Exercise @relation(fields: [exerciseId], references: [id])
@@ -289,4 +292,41 @@ model TrainingSession {
   routine Routine @relation(fields: [routineId], references: [id])
 
   @@index([userId, startedAt])
+}
+
+/// A reminder alarm for one routine (ticket 006) — a purely notification-level
+/// entity: an ignored reminder has no domain effect (no streak, no "skipped
+/// session"). The hourly scheduler sends a Web Push for every enabled rule
+/// whose weekday bit and hour match the current Polish time. Owned per-user.
+model ReminderRule {
+  id         String   @id @default(uuid())
+  userId     String
+  routineId  String
+  daysOfWeek Int // bit mask, bit 0 = Monday … bit 6 = Sunday (127 = every day)
+  hour       Int // full local hour 0–23, Europe/Warsaw — no minutes by design
+  enabled    Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id])
+  routine Routine @relation(fields: [routineId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([hour, enabled])
+}
+
+/// One device's Web Push subscription (ticket 006): the push-service endpoint
+/// and the keys the payload is encrypted with. A device re-registering moves
+/// its endpoint to the caller; the scheduler deletes subscriptions the push
+/// service reports as gone (404/410). Owned per-user.
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
 }

@@ -7,6 +7,7 @@ import { UserModule } from './user/user.module';
 import { GoalsModule } from './goals/goals.module';
 import { ClimbingModule } from './climbing/climbing.module';
 import { TrainingModule } from './training/training.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { TrainingModule } from './training/training.module';
     GoalsModule,
     ClimbingModule,
     TrainingModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

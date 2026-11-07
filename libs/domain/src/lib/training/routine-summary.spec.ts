@@ -1,18 +1,13 @@
-import type { RoutineItemDto } from './training.service';
-import { formatRoutineSummary, routineSummary } from './routine-summary';
+import {
+  formatRoutineSummary,
+  routineSummary,
+  type RoutineItemDose,
+} from './routine-summary';
 
-function item(overrides: Partial<RoutineItemDto> = {}): RoutineItemDto {
-  return {
-    id: 'i1',
-    order: 0,
-    sets: 1,
-    durationS: null,
-    reps: null,
-    restS: 0,
-    loadKg: null,
-    exercise: { id: 'ex1', name: 'Plank', description: '', media: [] },
-    ...overrides,
-  };
+function item(
+  overrides: Partial<RoutineItemDose> & { id?: string } = {},
+): RoutineItemDose {
+  return { sets: 1, durationS: null, reps: null, restS: 0, ...overrides };
 }
 
 describe('routineSummary', () => {

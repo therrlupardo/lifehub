@@ -1,0 +1,28 @@
+@use '../../../styles/mixins' as *;
+
+// ViewEncapsulation.None: every selector is scoped by the `lh-reminder-form` prefix.
+.lh-reminder-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  &__field {
+    @include field;
+
+    // Seven weekday toggles must fit a phone screen.
+    .p-selectbutton {
+      display: flex;
+      flex-wrap: wrap;
+    }
+  }
+
+  &__label {
+    @include caption;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+}

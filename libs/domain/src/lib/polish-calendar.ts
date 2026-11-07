@@ -62,6 +62,24 @@ function utcMidnightOf(day: string): number {
   return Date.UTC(year, month - 1, date);
 }
 
+/** Calendar date and full hour (0–23) of `moment` as seen in Polish time. */
+export function polishWallClockHour(moment: Date): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+} {
+  const parts = POLISH_WALL_CLOCK_FORMAT.formatToParts(moment);
+  const read = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((part) => part.type === type)?.value);
+  return {
+    year: read('year'),
+    month: read('month'),
+    day: read('day'),
+    hour: read('hour'),
+  };
+}
+
 /** True for an existing calendar day written as `YYYY-MM-DD`. */
 export function isCalendarDay(value: string): boolean {
   const match = CALENDAR_DAY_PATTERN.exec(value ?? '');

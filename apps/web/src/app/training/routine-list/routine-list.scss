@@ -4,7 +4,21 @@
   padding-bottom: 4rem;
 
   &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
     margin-bottom: 1.25rem;
+  }
+
+  &__reminders {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--p-primary-color);
+    text-decoration: none;
   }
 
   &__title {

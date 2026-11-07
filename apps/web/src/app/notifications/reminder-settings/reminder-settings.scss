@@ -1,0 +1,116 @@
+@use '../../../styles/mixins' as *;
+
+// ViewEncapsulation.None: every selector is scoped by the `lh-reminders` prefix.
+.lh-reminders {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 640px;
+  margin: 0 auto;
+  padding-bottom: 4rem;
+
+  &__title {
+    margin: 0.2rem 0 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  &__lead {
+    margin: 0.3rem 0 0;
+    font-size: 0.85rem;
+    color: var(--p-text-muted-color);
+  }
+
+  &__card {
+    @include surface;
+
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+  }
+
+  &__section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  &__subtitle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  &__note,
+  &__state {
+    margin: 0;
+    color: var(--p-text-muted-color);
+    font-size: 0.875rem;
+  }
+
+  &__ok {
+    color: var(--p-primary-color);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+
+    & + & {
+      border-top: 1px solid var(--p-content-border-color);
+    }
+
+    &--off {
+      opacity: 0.55;
+    }
+  }
+
+  &__hour {
+    @include numeric;
+
+    font-size: 1.1rem;
+  }
+
+  &__main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__routine {
+    overflow-wrap: anywhere;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  &__days {
+    color: var(--p-text-muted-color);
+    font-size: 0.8125rem;
+  }
+
+  &__item-actions {
+    display: flex;
+    gap: 0.125rem;
+  }
+}
