@@ -1,0 +1,204 @@
+import { httpResource } from '@angular/common/http';
+import {
+  Component,
+  computed,
+  inject,
+  signal,
+  ViewEncapsulation,
+} from '@angular/core';
+import type { ReminderRuleView, VapidPublicKeyView } from '@lifehub/domain';
+import { ConfirmationService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { ConfirmPopup } from 'primeng/confirmpopup';
+import { Dialog } from 'primeng/dialog';
+import { apiErrorMessage } from '../../goals/goal-details/api-error-message';
+import { BackLink } from '../../shared/back-link/back-link';
+import type { RoutineDto } from '../../training/training.service';
+import { NotificationsService } from '../notifications.service';
+import { PushDevice } from '../push-device.service';
+import { formatReminderDays, formatReminderHour } from '../reminder-labels';
+import { ReminderForm } from '../reminder-form/reminder-form';
+
+/** What the "this device" card shows. */
+type DeviceState =
+  'unsupported' | 'unconfigured' | 'denied' | 'lost' | 'on' | 'off';
+
+type ReminderDialog =
+  | { mode: 'closed' }
+  | { mode: 'add' }
+  | { mode: 'edit'; rule: ReminderRuleView };
+
+/**
+ * Reminder settings (ticket 006 / #20): enable Web Push on this device and
+ * manage `ReminderRule`s — routine × weekdays × full hour. A reminder is an
+ * alarm only: ignoring it has no effect on streaks or goals.
+ */
+@Component({
+  selector: 'lh-reminder-settings',
+  imports: [BackLink, ButtonModule, ConfirmPopup, Dialog, ReminderForm],
+  providers: [ConfirmationService],
+  templateUrl: './reminder-settings.html',
+  styleUrl: './reminder-settings.scss',
+  encapsulation: ViewEncapsulation.None,
+})
+export class ReminderSettings {
+  private readonly api = inject(NotificationsService);
+  private readonly confirmation = inject(ConfirmationService);
+  protected readonly device = inject(PushDevice);
+
+  // region state
+  protected readonly vapid = httpResource<VapidPublicKeyView>(
+    () => '/api/notifications/vapid-public-key',
+  );
+  protected readonly routines = httpResource<RoutineDto[]>(
+    () => '/api/training/routines',
+    { defaultValue: [] },
+  );
+  protected readonly reminders = httpResource<ReminderRuleView[]>(
+    () => '/api/notifications/reminders',
+    { defaultValue: [] },
+  );
+
+  protected readonly deviceState = computed<DeviceState>(() => {
+    if (!this.device.supported) return 'unsupported';
+    if (this.device.subscription()) return 'on';
+    if (this.vapid.hasValue() && !this.vapid.value().publicKey) {
+      return 'unconfigured';
+    }
+    if (this.device.permission() === 'denied') return 'denied';
+    if (this.device.enabledBefore()) return 'lost';
+    return 'off';
+  });
+
+  /** Rules with their display labels. */
+  protected readonly rows = computed(() =>
+    this.reminders.value().map((rule) => ({
+      rule,
+      days: formatReminderDays(rule.daysOfWeek),
+      hour: formatReminderHour(rule.hour),
+    })),
+  );
+
+  protected readonly deviceBusy = signal(false);
+  protected readonly deviceError = signal<string | null>(null);
+  protected readonly listError = signal<string | null>(null);
+
+  protected readonly dialog = signal<ReminderDialog>({ mode: 'closed' });
+  protected readonly dialogOpen = computed(
+    () => this.dialog().mode !== 'closed',
+  );
+  protected readonly editedRule = computed(() => {
+    const dialog = this.dialog();
+    return dialog.mode === 'edit' ? dialog.rule : null;
+  });
+  // endregion
+
+  // region device
+  protected async enableDevice(): Promise<void> {
+    const publicKey = this.vapid.hasValue()
+      ? this.vapid.value().publicKey
+      : null;
+    if (!publicKey || this.deviceBusy()) return;
+    this.deviceBusy.set(true);
+    this.deviceError.set(null);
+    try {
+      await this.device.enable(publicKey);
+    } catch (error) {
+      console.warn('[reminders] enabling push on this device failed', error);
+      this.deviceError.set(
+        this.device.permission() === 'denied'
+          ? 'Przeglądarka zablokowała powiadomienia dla tej strony.'
+          : 'Nie udało się włączyć powiadomień. Spróbuj ponownie.',
+      );
+    } finally {
+      this.deviceBusy.set(false);
+    }
+  }
+
+  protected async disableDevice(): Promise<void> {
+    if (this.deviceBusy()) return;
+    this.deviceBusy.set(true);
+    this.deviceError.set(null);
+    try {
+      await this.device.disable();
+    } catch (error) {
+      console.warn('[reminders] disabling push on this device failed', error);
+      this.deviceError.set(
+        'Nie udało się wyłączyć powiadomień. Spróbuj ponownie.',
+      );
+    } finally {
+      this.deviceBusy.set(false);
+    }
+  }
+
+  protected forgetDevice(): void {
+    this.device.forget();
+  }
+  // endregion
+
+  // region rules
+  protected openAdd(): void {
+    this.listError.set(null);
+    this.dialog.set({ mode: 'add' });
+  }
+
+  protected openEdit(rule: ReminderRuleView): void {
+    this.listError.set(null);
+    this.dialog.set({ mode: 'edit', rule });
+  }
+
+  protected closeDialog(): void {
+    this.dialog.set({ mode: 'closed' });
+  }
+
+  protected onSaved(): void {
+    this.closeDialog();
+    this.reminders.reload();
+  }
+
+  protected toggleEnabled(rule: ReminderRuleView): void {
+    this.listError.set(null);
+    this.api.updateReminder(rule.id, { enabled: !rule.enabled }).subscribe({
+      next: () => this.reminders.reload(),
+      error: (error: unknown) => {
+        console.warn('[reminders] toggling the reminder failed', error);
+        this.listError.set(
+          apiErrorMessage(
+            error,
+            'Nie udało się zmienić przypomnienia. Spróbuj ponownie.',
+          ),
+        );
+      },
+    });
+  }
+
+  protected confirmDelete(event: Event, rule: ReminderRuleView): void {
+    this.confirmation.confirm({
+      target: event.currentTarget as EventTarget,
+      message: 'Usunąć to przypomnienie?',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Usuń',
+      rejectLabel: 'Anuluj',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', text: true },
+      accept: () => this.delete(rule),
+    });
+  }
+  // endregion
+
+  private delete(rule: ReminderRuleView): void {
+    this.listError.set(null);
+    this.api.removeReminder(rule.id).subscribe({
+      next: () => this.reminders.reload(),
+      error: (error: unknown) => {
+        console.warn('[reminders] deleting the reminder failed', error);
+        this.listError.set(
+          apiErrorMessage(
+            error,
+            'Nie udało się usunąć przypomnienia. Spróbuj ponownie.',
+          ),
+        );
+      },
+    });
+  }
+}

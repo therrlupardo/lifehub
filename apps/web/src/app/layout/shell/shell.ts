@@ -7,6 +7,7 @@ import {
 } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { AuthService } from '../../auth/auth.service';
+import { PushDevice } from '../../notifications/push-device.service';
 import { Icon } from '../../shared/icon/icon';
 import { ThemeService } from '../theme.service';
 
@@ -34,6 +35,11 @@ export class Shell {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   protected readonly theme = inject(ThemeService);
+
+  constructor() {
+    // Ticket 006: a reminder subscription that silently died must be loud.
+    inject(PushDevice).verifyOnStartup();
+  }
 
   protected readonly nav: NavItem[] = [
     { label: 'Kokpit', icon: 'pi pi-home', link: '/', exact: true },

@@ -67,6 +67,8 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-lifehub}:${POSTGRES_PASSWORD:-lifehub}@postgres:5432/${POSTGRES_DB:-lifehub}?schema=public
       APP_PASSWORD: ${APP_PASSWORD:-change-me}
       AUTH_SECRET: ${AUTH_SECRET:-dev-insecure-secret-change-me}
+      # Web Push (#20): the browser subscribes with this key. Empty = push off.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       PORT: 3000
     depends_on:
       postgres:
@@ -84,11 +86,16 @@ services:
       retries: 15
       start_period: 40s
 
+  # Long-lived: sends the Web Push reminders on an hourly tick (#20). Without
+  # the three VAPID_* values it logs a warning and sends nothing.
   scheduler:
     image: ghcr.io/therrlupardo/lifehub-scheduler:latest
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-lifehub}:${POSTGRES_PASSWORD:-lifehub}@postgres:5432/${POSTGRES_DB:-lifehub}?schema=public
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       PORT: 3000
     depends_on:
       postgres:

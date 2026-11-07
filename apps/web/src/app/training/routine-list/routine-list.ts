@@ -1,11 +1,8 @@
 import { httpResource } from '@angular/common/http';
 import { Component, ViewEncapsulation } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {
-  formatRoutineSummary,
-  routineSummary,
-  TRAINING_TYPE_LABEL,
-} from '../routine-summary';
+import { formatRoutineSummary, routineSummary } from '@lifehub/domain';
+import { TRAINING_TYPE_LABEL } from '../routine-summary';
 import { RoutineDto } from '../training.service';
 import { StreakTile } from '../streak-tile/streak-tile';
 

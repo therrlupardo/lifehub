@@ -1,0 +1,194 @@
+<div class="lh-reminders">
+  <lh-back-link link="/training/routines" label="Trening" />
+  <header class="lh-reminders__head">
+    <h1 class="lh-reminders__title">Przypomnienia</h1>
+    <p class="lh-reminders__lead">
+      Powiadomienie o wybranej pełnej godzinie (czas polski). Dotknięcie otwiera
+      rutynę gotową do startu.
+    </p>
+  </header>
+
+  <section class="lh-reminders__card" data-testid="push-device">
+    <h2 class="lh-reminders__subtitle">
+      <i class="pi pi-mobile" aria-hidden="true"></i> To urządzenie
+    </h2>
+    @switch (deviceState()) { @case ('unsupported') {
+    <p class="lh-reminders__note" data-testid="push-unsupported">
+      Powiadomienia działają w aplikacji zainstalowanej na ekranie głównym
+      (wersja produkcyjna z service workerem).
+    </p>
+    } @case ('unconfigured') {
+    <p class="lh-reminders__note" data-testid="push-unconfigured">
+      Serwer nie ma skonfigurowanych kluczy VAPID — powiadomienia są wyłączone.
+    </p>
+    } @case ('denied') {
+    <p class="lh-reminders__note" data-testid="push-denied">
+      Powiadomienia są zablokowane dla tej strony. Odblokuj je w ustawieniach
+      przeglądarki i wróć tutaj.
+    </p>
+    } @case ('lost') {
+    <p class="lh-error" role="alert" data-testid="push-lost">
+      Powiadomienia były tu włączone, ale subskrypcja wygasła — przypomnienia
+      nie docierają.
+    </p>
+    <div class="lh-reminders__actions">
+      <p-button
+        label="Zapomnij to urządzenie"
+        severity="secondary"
+        [text]="true"
+        size="small"
+        (onClick)="forgetDevice()"
+        data-testid="push-forget"
+      />
+      <p-button
+        label="Włącz ponownie"
+        icon="pi pi-bell"
+        size="small"
+        [loading]="deviceBusy()"
+        (onClick)="enableDevice()"
+        data-testid="push-enable"
+      />
+    </div>
+    } @case ('on') {
+    <p class="lh-reminders__note" data-testid="push-on">
+      <i class="pi pi-check-circle lh-reminders__ok" aria-hidden="true"></i>
+      Powiadomienia są włączone na tym urządzeniu.
+    </p>
+    <div class="lh-reminders__actions">
+      <p-button
+        label="Wyłącz"
+        icon="pi pi-bell-slash"
+        severity="secondary"
+        size="small"
+        [loading]="deviceBusy()"
+        (onClick)="disableDevice()"
+        data-testid="push-disable"
+      />
+    </div>
+    } @case ('off') {
+    <p class="lh-reminders__note" data-testid="push-off">
+      Powiadomienia są wyłączone na tym urządzeniu.
+    </p>
+    <div class="lh-reminders__actions">
+      <p-button
+        label="Włącz powiadomienia"
+        icon="pi pi-bell"
+        size="small"
+        [loading]="deviceBusy()"
+        [disabled]="!vapid.hasValue()"
+        (onClick)="enableDevice()"
+        data-testid="push-enable"
+      />
+    </div>
+    } } @if (deviceError(); as message) {
+    <p class="lh-error" role="alert" data-testid="push-error">{{ message }}</p>
+    }
+  </section>
+
+  <section class="lh-reminders__card" data-testid="reminder-rules">
+    <header class="lh-reminders__section-head">
+      <h2 class="lh-reminders__subtitle">
+        <i class="pi pi-clock" aria-hidden="true"></i> Harmonogram
+      </h2>
+      <p-button
+        label="Dodaj"
+        icon="pi pi-plus"
+        size="small"
+        [disabled]="!routines.value().length"
+        (onClick)="openAdd()"
+        data-testid="reminder-add"
+      />
+    </header>
+
+    @if (listError(); as message) {
+    <p class="lh-error" role="alert" data-testid="reminder-list-error">
+      {{ message }}
+    </p>
+    } @if (reminders.error()) {
+    <div class="lh-reminders__state" data-testid="reminders-error">
+      <p>Nie udało się wczytać przypomnień.</p>
+      <p-button
+        label="Spróbuj ponownie"
+        size="small"
+        severity="secondary"
+        (onClick)="reminders.reload()"
+      />
+    </div>
+    } @else if (reminders.isLoading() && !rows().length) {
+    <p class="lh-reminders__state" data-testid="reminders-loading">
+      Ładowanie…
+    </p>
+    } @else if (!rows().length) {
+    <p class="lh-reminders__state" data-testid="reminders-empty">
+      Brak przypomnień. Dodaj pierwsze, np. codziennie o 08:00.
+    </p>
+    } @else {
+    <ul class="lh-reminders__list">
+      @for (row of rows(); track row.rule.id) {
+      <li
+        class="lh-reminders__item"
+        [class.lh-reminders__item--off]="!row.rule.enabled"
+        [attr.data-testid]="'reminder-' + row.rule.id"
+      >
+        <b class="lh-reminders__hour">{{ row.hour }}</b>
+        <span class="lh-reminders__main">
+          <span class="lh-reminders__routine">{{ row.rule.routineName }}</span>
+          <span class="lh-reminders__days">{{ row.days }}</span>
+        </span>
+        <span class="lh-reminders__item-actions">
+          <p-button
+            [icon]="row.rule.enabled ? 'pi pi-bell' : 'pi pi-bell-slash'"
+            severity="secondary"
+            [text]="true"
+            [rounded]="true"
+            [ariaLabel]="
+              row.rule.enabled ? 'Wstrzymaj przypomnienie' : 'Wznów przypomnienie'
+            "
+            (onClick)="toggleEnabled(row.rule)"
+            data-testid="reminder-toggle"
+          />
+          <p-button
+            icon="pi pi-pencil"
+            severity="secondary"
+            [text]="true"
+            [rounded]="true"
+            ariaLabel="Edytuj przypomnienie"
+            (onClick)="openEdit(row.rule)"
+            data-testid="reminder-edit"
+          />
+          <p-button
+            icon="pi pi-trash"
+            severity="danger"
+            [text]="true"
+            [rounded]="true"
+            ariaLabel="Usuń przypomnienie"
+            (onClick)="confirmDelete($event, row.rule)"
+            data-testid="reminder-delete"
+          />
+        </span>
+      </li>
+      }
+    </ul>
+    }
+  </section>
+</div>
+
+<p-confirmpopup />
+
+<p-dialog
+  [visible]="dialogOpen()"
+  (visibleChange)="$event || closeDialog()"
+  [header]="editedRule() ? 'Edytuj przypomnienie' : 'Nowe przypomnienie'"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: 'min(28rem, calc(100vw - 2rem))' }"
+>
+  @if (dialogOpen()) {
+  <lh-reminder-form
+    [routines]="routines.value()"
+    [rule]="editedRule()"
+    (saved)="onSaved()"
+    (cancelled)="closeDialog()"
+  />
+  }
+</p-dialog>

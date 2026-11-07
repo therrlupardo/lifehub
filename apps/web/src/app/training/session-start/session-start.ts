@@ -11,11 +11,8 @@ import { ActivatedRoute } from '@angular/router';
 import { DoseLabelPipe } from '../../shared/dose-label/dose-label.pipe';
 import { AudioCueService } from '../player/audio-cue.service';
 import { TrainingPlayer } from '../player/training-player';
-import {
-  formatRoutineSummary,
-  routineSummary,
-  TRAINING_TYPE_LABEL,
-} from '../routine-summary';
+import { formatRoutineSummary, routineSummary } from '@lifehub/domain';
+import { TRAINING_TYPE_LABEL } from '../routine-summary';
 import {
   RoutineDto,
   TrainingService,

@@ -78,8 +78,18 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        // Web Push reminders (#20): this device + ReminderRule CRUD. Declared
+        // before `training/routines/:id` only for readability — paths differ.
+        path: 'training/reminders',
+        loadComponent: () =>
+          import('./notifications/reminder-settings/reminder-settings').then(
+            (m) => m.ReminderSettings,
+          ),
+      },
+      {
         // Session start for one routine; swaps in the player in place once
         // the session is created (no `GET /sessions/:id` in the contract).
+        // Also the tap target of a reminder push (`reminderTargetPath`, #20).
         path: 'training/routines/:id',
         loadComponent: () =>
           import('./training/session-start/session-start').then(

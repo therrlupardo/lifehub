@@ -3,7 +3,9 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
+import { SwPush } from '@angular/service-worker';
 import { MessageService } from 'primeng/api';
+import { NEVER } from 'rxjs';
 import { Shell } from './shell';
 
 describe('Shell', () => {
@@ -16,6 +18,11 @@ describe('Shell', () => {
         provideRouter([]),
         provideNoopAnimations(),
         MessageService,
+        // Dev/test builds have no service worker — push is unsupported.
+        {
+          provide: SwPush,
+          useValue: { isEnabled: false, subscription: NEVER },
+        },
       ],
     }).compileComponents();
   });

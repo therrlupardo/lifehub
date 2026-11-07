@@ -1,0 +1,81 @@
+<form
+  class="lh-reminder-form"
+  novalidate
+  (submit)="submit($event)"
+  data-testid="reminder-form"
+>
+  <div class="lh-reminder-form__field">
+    <span class="lh-reminder-form__label">Rutyna</span>
+    <p-select
+      [options]="routines()"
+      optionLabel="name"
+      optionValue="id"
+      placeholder="Wybierz rutynę"
+      [formField]="$any(reminderForm.routineId)"
+      [fluid]="true"
+      appendTo="body"
+      data-testid="reminder-routine"
+    />
+    @if (reminderForm.routineId().touched()) { @for (error of
+    reminderForm.routineId().errors(); track error.kind) {
+    <p class="lh-error" data-testid="reminder-routine-error">
+      {{ error.message }}
+    </p>
+    } }
+  </div>
+
+  <div class="lh-reminder-form__field">
+    <span class="lh-reminder-form__label">Dni tygodnia</span>
+    <p-selectbutton
+      [options]="weekdayOptions"
+      optionLabel="label"
+      optionValue="value"
+      [multiple]="true"
+      [formField]="reminderForm.weekdays"
+      data-testid="reminder-weekdays"
+    />
+    @if (reminderForm.weekdays().touched()) { @for (error of
+    reminderForm.weekdays().errors(); track error.kind) {
+    <p class="lh-error" data-testid="reminder-weekdays-error">
+      {{ error.message }}
+    </p>
+    } }
+  </div>
+
+  <div class="lh-reminder-form__field">
+    <span class="lh-reminder-form__label">Godzina (czas polski)</span>
+    <p-select
+      [options]="hourOptions"
+      optionLabel="label"
+      optionValue="value"
+      [formField]="reminderForm.hour"
+      [fluid]="true"
+      appendTo="body"
+      data-testid="reminder-hour"
+    />
+  </div>
+
+  @if (apiError(); as message) {
+  <p class="lh-error" role="alert" data-testid="reminder-api-error">
+    {{ message }}
+  </p>
+  }
+
+  <div class="lh-reminder-form__actions">
+    <p-button
+      type="button"
+      label="Anuluj"
+      severity="secondary"
+      [text]="true"
+      (onClick)="cancel()"
+      data-testid="reminder-cancel"
+    />
+    <p-button
+      type="submit"
+      [label]="editing() ? 'Zapisz zmiany' : 'Dodaj przypomnienie'"
+      icon="pi pi-check"
+      [loading]="saving()"
+      data-testid="reminder-submit"
+    />
+  </div>
+</form>
