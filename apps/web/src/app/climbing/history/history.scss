@@ -1,3 +1,5 @@
+@use '../../../styles/mixins' as *;
+
 .lh-history {
   max-width: 760px;
   margin: 0 auto;
@@ -54,28 +56,7 @@
   }
 
   &__preset {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.3rem 0.75rem;
-    border-radius: 999px;
-    border: 1px solid var(--p-content-border-color);
-    background: none;
-    color: var(--p-text-color);
-    font: inherit;
-    font-size: 0.8rem;
-    cursor: pointer;
-
-    &:hover {
-      background: var(--p-content-hover-background);
-    }
-
-    &--active {
-      border-color: var(--p-primary-color);
-      background: color-mix(in srgb, var(--p-primary-color) 14%, transparent);
-      color: var(--p-primary-color);
-      font-weight: 600;
-    }
+    @include filter-chip;
 
     &--clear {
       color: var(--p-text-muted-color);

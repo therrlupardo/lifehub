@@ -76,16 +76,6 @@
       [attr.data-testid]="'editor-item-' + index"
     >
       <div class="lh-routine-editor__item-head">
-        @if (thumbnailOf(item); as thumbnail) {
-        <img
-          class="lh-routine-editor__thumbnail"
-          [src]="thumbnail"
-          alt=""
-          loading="lazy"
-          decoding="async"
-          referrerpolicy="no-referrer"
-        />
-        }
         <span class="lh-routine-editor__item-name">
           <span class="lh-routine-editor__position">{{ index + 1 }}.</span>
           {{ item.exercise.name }}
@@ -219,7 +209,15 @@
         </div>
         }
       </div>
-      @if (isInvalid(item)) {
+      @if (mismatchedItemKeys().has(item.key)) {
+      <p class="lh-routine-editor__mismatch" data-testid="item-type-mismatch">
+        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+        <span
+          >To ćwiczenie nie należy do rodzaju „{{ typeLabel() }}” — usuń je albo
+          zmień rodzaj treningu.</span
+        >
+      </p>
+      } @if (isInvalid(item)) {
       <span class="lh-error" data-testid="item-error"
         >Uzupełnij parametry tego ćwiczenia.</span
       >
@@ -269,6 +267,7 @@
 
 <lh-exercise-picker
   [open]="pickerOpen()"
+  [type]="type()"
   (picked)="addExercise($event)"
   (closed)="pickerOpen.set(false)"
 />

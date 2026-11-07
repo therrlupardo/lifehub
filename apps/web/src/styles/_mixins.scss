@@ -42,6 +42,33 @@
   transition: width 0.3s ease;
 }
 
+// Pill-shaped quick-filter chip (climbing history presets, lh-filter-chips).
+// The "on" state is the nested `&--active` modifier.
+@mixin filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--p-content-border-color);
+  background: none;
+  color: var(--p-text-color);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--p-content-hover-background);
+  }
+
+  &--active {
+    border-color: var(--p-primary-color);
+    background: color-mix(in srgb, var(--p-primary-color) 14%, transparent);
+    color: var(--p-primary-color);
+    font-weight: 600;
+  }
+}
+
 // Tabular figures so numbers don't jitter as they change.
 @mixin numeric {
   font-variant-numeric: tabular-nums;

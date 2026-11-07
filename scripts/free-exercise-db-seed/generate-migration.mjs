@@ -1,4 +1,4 @@
-// Generates the Prisma seed migration of the stretching library (#17) from
+// Generates the Prisma seed + tag migrations of the stretching library (#17) from
 // Free Exercise DB, pinned to DATASET_COMMIT (see mapping.mjs and README.md).
 //
 //   node scripts/free-exercise-db-seed/generate-migration.mjs
@@ -6,10 +6,15 @@
 //
 // Without --input the dataset is downloaded from the pinned commit, so the
 // output is reproducible either way.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DATASET_URL, renderMigration, selectExercises } from './mapping.mjs';
+import {
+  DATASET_URL,
+  renderSeedMigration,
+  renderTagMigration,
+  selectExercises,
+} from './mapping.mjs';
 import { TRANSLATIONS_PL } from './translations-pl.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -22,9 +27,13 @@ const existingTranslationPath = join(
   migrationsDirectory,
   '20261107130000_translate_training_content_pl/migration.sql',
 );
-const outputPath = join(
+const seedOutputPath = join(
   migrationsDirectory,
   '20261107100000_seed_free_exercise_db/migration.sql',
+);
+const tagOutputPath = join(
+  migrationsDirectory,
+  '20261107150100_tag_free_exercise_db/migration.sql',
 );
 
 // region Inputs
@@ -88,13 +97,14 @@ async function readDataset(argv) {
 
 // endregion
 
-const selection = selectExercises(
+const inserts = selectExercises(
   await readDataset(process.argv.slice(2)),
   readExistingExercises(),
   TRANSLATIONS_PL,
 );
-writeFileSync(outputPath, renderMigration(selection));
+writeFileSync(seedOutputPath, renderSeedMigration(inserts));
+mkdirSync(dirname(tagOutputPath), { recursive: true });
+writeFileSync(tagOutputPath, renderTagMigration(inserts));
 console.log(
-  `Wrote ${outputPath}: ${selection.inserts.length} new exercises, ` +
-    `${selection.mediaUpdates.length} photo updates of existing ones`,
+  `Wrote ${seedOutputPath} (${inserts.length} new exercises) and ${tagOutputPath}`,
 );

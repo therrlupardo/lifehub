@@ -14,8 +14,6 @@ import { TrainingPlayer } from './training-player';
 // item2 is real (a 0s rest is still a step; it just never blocks the UI
 // since we drive the clock only via explicit clicks in these tests, not a
 // live rAF loop).
-const PHOTO = 'https://example.test/deska/0.jpg';
-
 const ROUTINE: RoutineDto = {
   id: 'r1',
   name: 'Wieczorne rozciąganie',
@@ -33,7 +31,8 @@ const ROUTINE: RoutineDto = {
         id: 'ex1',
         name: 'Deska',
         description: '',
-        media: [PHOTO, 'https://example.test/deska/1.jpg'],
+        bodyParts: ['core'],
+        trainingTypes: ['strength'],
         helpUrl: null,
       },
     },
@@ -49,7 +48,8 @@ const ROUTINE: RoutineDto = {
         id: 'ex2',
         name: 'Przysiad',
         description: '',
-        media: [],
+        bodyParts: [],
+        trainingTypes: ['stretching'],
         helpUrl: null,
       },
     },
@@ -107,34 +107,10 @@ describe('TrainingPlayer', () => {
     expect(el('player-clock')?.textContent?.trim()).toBe('0:10');
   });
 
-  it("shows the exercise's first photo on a work step", () => {
-    const image = el('player-media') as HTMLImageElement;
-    expect(image).toBeTruthy();
-    expect(image.getAttribute('src')).toBe(PHOTO);
-  });
-
-  it('hides the photo on rest steps and for exercises without media', () => {
-    byLabel('dalej').click(); // i1 done -> rest
-    fixture.detectChanges();
-    httpMock
-      .expectOne('/api/training/sessions/s1')
-      .flush({ ...SESSION, itemsDone: ['i1'] });
-    expect(el('player-media')).toBeFalsy();
-
-    byLabel('dalej').click(); // rest -> i2 (no media)
-    fixture.detectChanges();
-    expect(el('player-media')).toBeFalsy();
-  });
-
-  it('hides a photo that fails to load and warns about it', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {
-      // silenced in test output; asserted below
-    });
-    (el('player-media') as HTMLImageElement).dispatchEvent(new Event('error'));
-    fixture.detectChanges();
-    expect(el('player-media')).toBeFalsy();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining(PHOTO));
-    warn.mockRestore();
+  it('shows no exercise photo', () => {
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('img'),
+    ).toBeNull();
   });
 
   it('tapping the screen pauses and shows the pause veil', () => {
@@ -249,8 +225,6 @@ describe('TrainingPlayer', () => {
     expect(el('player-pause-veil')).toBeTruthy();
     const help = document.querySelector('[data-testid="exercise-help"]');
     expect(help).toBeTruthy();
-    expect(
-      document.querySelectorAll('[data-testid="exercise-help-photo"]'),
-    ).toHaveLength(2);
+    expect(help?.querySelector('img')).toBeNull();
   });
 });

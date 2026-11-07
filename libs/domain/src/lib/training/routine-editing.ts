@@ -1,4 +1,5 @@
-import type { RoutineItem, Routine } from './types';
+import type { BodyPart } from './body-parts';
+import type { RoutineItem, Routine, TrainingType } from './types';
 
 // Wire contract of routine / exercise editing, shared by the API (validation)
 // and the web editor (form limits), so both enforce the same bounds.
@@ -24,12 +25,16 @@ export interface RoutineRequest extends Pick<Routine, 'name' | 'type'> {
 /**
  * `POST /api/training/exercises` (all fields) and
  * `PATCH /api/training/exercises/:id` (any subset). Empty `description` /
- * `helpUrl` are stored as "no description" / `null`.
+ * `helpUrl` are stored as "no description" / `null`. `trainingTypes` needs at
+ * least one type (an exercise of no type is offered to no routine);
+ * `bodyParts` may be empty.
  */
 export interface ExerciseRequest {
   name: string;
   description?: string;
   helpUrl?: string | null;
+  trainingTypes: TrainingType[];
+  bodyParts?: BodyPart[];
 }
 
 /** Inclusive bounds of the editable routine and exercise fields. */

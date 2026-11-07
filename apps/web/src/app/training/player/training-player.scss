@@ -101,17 +101,6 @@
     user-select: none;
   }
 
-  // Exercise photo (Free Exercise DB stills are white-background JPEGs):
-  // capped so the clock below stays the dominant element at arm's length.
-  &__media {
-    max-width: min(320px, 78%);
-    max-height: 26vh;
-    object-fit: contain;
-    border-radius: 12px;
-    margin-bottom: 14px;
-    background: var(--lh-player-bg);
-  }
-
   &__eyebrow {
     font-size: 13px;
     font-weight: 700;

@@ -3,14 +3,16 @@ import { PrismaService, TrainingType } from '@lifehub/database';
 import { TrainingService } from './training.service';
 
 describe('TrainingService.listExercises', () => {
-  it('maps exercises to the API shape', async () => {
+  it('maps exercises to the API shape, without photos', async () => {
     const findMany = jest.fn().mockResolvedValue([
       {
         id: 'e1',
-        name: 'Plank',
-        description: 'Hold a plank.',
-        media: [],
+        name: 'Deska',
+        description: 'Trzymaj deskę.',
+        media: ['https://example.test/old.jpg'],
         helpUrl: null,
+        bodyParts: ['core'],
+        trainingTypes: ['strength'],
       },
     ]);
     const prisma = {
@@ -23,13 +25,55 @@ describe('TrainingService.listExercises', () => {
     expect(result).toEqual([
       {
         id: 'e1',
-        name: 'Plank',
-        description: 'Hold a plank.',
-        media: [],
+        name: 'Deska',
+        description: 'Trzymaj deskę.',
+        bodyParts: ['core'],
+        trainingTypes: ['strength'],
         helpUrl: null,
       },
     ]);
-    expect(findMany).toHaveBeenCalledWith({ orderBy: { name: 'asc' } });
+    expect(findMany).toHaveBeenCalledWith({
+      where: {},
+      orderBy: { name: 'asc' },
+    });
+  });
+
+  it('filters by body part and routine type in the query', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = { exercise: { findMany } } as unknown as PrismaService;
+
+    await new TrainingService(prisma).listExercises({
+      bodyPart: 'calves',
+      type: 'stretching',
+    });
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        bodyParts: { has: 'calves' },
+        trainingTypes: { has: 'stretching' },
+      },
+      orderBy: { name: 'asc' },
+    });
+  });
+
+  it('skips unknown tag keys instead of sending them', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'e1',
+        name: 'Deska',
+        description: '',
+        media: [],
+        helpUrl: null,
+        bodyParts: ['core', 'spleen'],
+        trainingTypes: ['strength', 'yoga'],
+      },
+    ]);
+    const prisma = { exercise: { findMany } } as unknown as PrismaService;
+
+    const [exercise] = await new TrainingService(prisma).listExercises();
+
+    expect(exercise.bodyParts).toEqual(['core']);
+    expect(exercise.trainingTypes).toEqual(['strength']);
   });
 
   it('filters by name, ignoring case and diacritics', async () => {
@@ -39,6 +83,8 @@ describe('TrainingService.listExercises', () => {
       description: '',
       media: [],
       helpUrl: null,
+      bodyParts: [],
+      trainingTypes: ['stretching'],
     });
     const prisma = {
       exercise: {
@@ -51,7 +97,9 @@ describe('TrainingService.listExercises', () => {
       },
     } as unknown as PrismaService;
 
-    const result = await new TrainingService(prisma).listExercises('LYDEK');
+    const result = await new TrainingService(prisma).listExercises({
+      search: 'LYDEK',
+    });
 
     expect(result.map((e) => e.id)).toEqual(['e1']);
   });
@@ -76,6 +124,8 @@ const routineRow = () => ({
         description: 'Stretch it.',
         media: [],
         helpUrl: null,
+        bodyParts: ['hamstrings'],
+        trainingTypes: ['stretching'],
       },
     },
   ],
@@ -107,7 +157,8 @@ describe('TrainingService.listRoutines', () => {
               id: 'e1',
               name: 'Hamstring stretch',
               description: 'Stretch it.',
-              media: [],
+              bodyParts: ['hamstrings'],
+              trainingTypes: ['stretching'],
               helpUrl: null,
             },
           },
@@ -405,21 +456,38 @@ describe('TrainingService.createExercise / updateExercise', () => {
     description: '',
     media: [],
     helpUrl: null,
+    bodyParts: [],
+    trainingTypes: ['strength'],
   };
 
-  it('creates a custom exercise with trimmed fields and no media', async () => {
+  it('creates a custom exercise with trimmed fields, its tags and no media', async () => {
     const create = jest.fn().mockResolvedValue(row);
     const prisma = { exercise: { create } } as unknown as PrismaService;
 
     const result = await new TrainingService(prisma).createExercise({
       name: '  Wall angel ',
       helpUrl: '  ',
+      trainingTypes: ['strength'],
     });
 
     expect(create).toHaveBeenCalledWith({
-      data: { name: 'Wall angel', description: '', media: [], helpUrl: null },
+      data: {
+        name: 'Wall angel',
+        description: '',
+        media: [],
+        helpUrl: null,
+        trainingTypes: ['strength'],
+        bodyParts: [],
+      },
     });
-    expect(result).toEqual(row);
+    expect(result).toEqual({
+      id: 'e9',
+      name: 'Wall angel',
+      description: '',
+      helpUrl: null,
+      bodyParts: [],
+      trainingTypes: ['strength'],
+    });
   });
 
   it('patches only the sent fields; a blank help link clears it', async () => {
@@ -433,6 +501,23 @@ describe('TrainingService.createExercise / updateExercise', () => {
     expect(update).toHaveBeenCalledWith({
       where: { id: 'e9' },
       data: { helpUrl: null },
+    });
+  });
+
+  it('patches the tags when sent', async () => {
+    const update = jest.fn().mockResolvedValue(row);
+    const prisma = {
+      exercise: { findUnique: jest.fn().mockResolvedValue(row), update },
+    } as unknown as PrismaService;
+
+    await new TrainingService(prisma).updateExercise('e9', {
+      bodyParts: ['back'],
+      trainingTypes: ['strength', 'hangboard'],
+    });
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'e9' },
+      data: { bodyParts: ['back'], trainingTypes: ['strength', 'hangboard'] },
     });
   });
 

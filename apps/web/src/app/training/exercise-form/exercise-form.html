@@ -21,6 +21,40 @@
     } }
   </label>
 
+  <div class="lh-exercise-form__field">
+    <span class="lh-exercise-form__label">Rodzaj treningu</span>
+    <lh-filter-chips
+      [options]="trainingTypeOptions"
+      [selected]="trainingTypes()"
+      (selectedChange)="setTrainingTypes($event)"
+      [multiple]="true"
+      ariaLabel="Rodzaj treningu"
+      testId="exercise-training-type"
+    />
+    <span class="lh-exercise-form__hint"
+      >Ćwiczenie pojawi się przy wyborze ćwiczeń w treningach tych
+      rodzajów.</span
+    >
+    @if (exerciseForm.trainingTypes().touched()) { @for (error of
+    exerciseForm.trainingTypes().errors(); track error.kind) {
+    <span class="lh-error" data-testid="exercise-training-type-error">
+      {{ error.message }}
+    </span>
+    } }
+  </div>
+
+  <div class="lh-exercise-form__field">
+    <span class="lh-exercise-form__label">Partie ciała (opcjonalnie)</span>
+    <lh-filter-chips
+      [options]="bodyPartOptions"
+      [selected]="bodyParts()"
+      (selectedChange)="setBodyParts($event)"
+      [multiple]="true"
+      ariaLabel="Partie ciała"
+      testId="exercise-body-parts"
+    />
+  </div>
+
   <label class="lh-exercise-form__field">
     <span class="lh-exercise-form__label">Opis (opcjonalnie)</span>
     <textarea
@@ -45,7 +79,7 @@
       data-testid="exercise-help-url"
     />
     <span class="lh-exercise-form__hint"
-      >Bez linku pomoc zaproponuje wyszukanie filmu z instrukcją.</span
+      >Link pojawi się w pomocy „Jak to zrobić?”.</span
     >
     @if (exerciseForm.helpUrl().touched()) { @for (error of
     exerciseForm.helpUrl().errors(); track error.kind) {

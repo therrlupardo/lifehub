@@ -46,7 +46,7 @@
     display: flex;
     align-items: center;
     gap: 0.65rem;
-    padding: 0.4rem 0.5rem;
+    padding: 0.65rem 0.75rem;
     border: 0;
     border-radius: 10px;
     background: none;
@@ -57,21 +57,6 @@
 
     &:hover {
       background: var(--p-content-hover-background);
-    }
-  }
-
-  &__thumbnail {
-    flex: none;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 8px;
-    object-fit: cover;
-    background: var(--p-content-hover-background);
-
-    &--empty {
-      display: grid;
-      place-items: center;
-      color: var(--p-text-muted-color);
     }
   }
 

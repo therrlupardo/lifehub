@@ -4,6 +4,7 @@ export * from './lib/goals/engine';
 export * from './lib/goals/editability';
 export * from './lib/goals/api';
 export * from './lib/training/types';
+export * from './lib/training/body-parts';
 export * from './lib/training/streak';
 export * from './lib/training/api';
 export * from './lib/training/routine-summary';

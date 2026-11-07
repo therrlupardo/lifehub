@@ -3,14 +3,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
+  BODY_PART_KEYS,
+  bodyPartsFor,
   COVERED_BY_EXISTING,
-  DATASET_COMMIT,
   EXCLUDED,
   exerciseIdFor,
-  imageUrlFor,
-  renderMigration,
+  MUSCLE_BODY_PARTS,
+  renderSeedMigration,
+  renderTagMigration,
   selectExercises,
   sqlLiteral,
+  trainingTypesFor,
 } from './mapping.mjs';
 import { TRANSLATIONS_PL } from './translations-pl.mjs';
 
@@ -22,6 +25,8 @@ function entry(id, overrides = {}) {
     name: id.replaceAll('_', ' '),
     category: 'stretching',
     instructions: [`Do ${id}.`, '  Hold it.  '],
+    primaryMuscles: ['lower back'],
+    secondaryMuscles: ['middle back', 'traps'],
     images: [`${id}/0.jpg`, `${id}/1.jpg`],
     ...overrides,
   };
@@ -45,6 +50,16 @@ const translations = {
   Cat_Stretch: { name: 'Koci grzbiet', steps: ['Uklęknij.', '  Wytrzymaj.  '] },
 };
 
+function readMigration(folder) {
+  return readFileSync(
+    new URL(
+      `../../libs/database/prisma/migrations/${folder}/migration.sql`,
+      import.meta.url,
+    ),
+    'utf8',
+  );
+}
+
 // endregion
 
 describe('exerciseIdFor', () => {
@@ -56,61 +71,96 @@ describe('exerciseIdFor', () => {
   });
 });
 
-describe('imageUrlFor', () => {
-  it('pins the image to the dataset commit', () => {
-    assert.equal(
-      imageUrlFor('Cat_Stretch/0.jpg'),
-      `https://raw.githubusercontent.com/yuhonas/free-exercise-db/${DATASET_COMMIT}/exercises/Cat_Stretch/0.jpg`,
+describe('bodyPartsFor', () => {
+  it('maps primary and secondary muscles, unique and in display order', () => {
+    assert.deepEqual(
+      bodyPartsFor(
+        entry('X', {
+          primaryMuscles: ['hamstrings'],
+          secondaryMuscles: ['calves', 'lower back', 'lats'],
+        }),
+      ),
+      ['back', 'hamstrings', 'calves'],
+    );
+  });
+
+  it('adds the hip group to hip-flexor stretches the muscles miss', () => {
+    assert.deepEqual(
+      bodyPartsFor(
+        entry('Standing_Hip_Flexors', {
+          primaryMuscles: ['quadriceps'],
+          secondaryMuscles: [],
+        }),
+      ),
+      ['hips', 'quads'],
+    );
+  });
+
+  it('fails loudly on an unknown muscle or none at all', () => {
+    assert.throws(
+      () => bodyPartsFor(entry('X', { primaryMuscles: ['spleen'] })),
+      /Unknown muscle "spleen" in X/,
+    );
+    assert.throws(
+      () =>
+        bodyPartsFor(entry('X', { primaryMuscles: [], secondaryMuscles: [] })),
+      /No body part for X/,
+    );
+  });
+
+  it('only produces keys of the domain BODY_PARTS list', () => {
+    const domainSource = readFileSync(
+      new URL(
+        '../../libs/domain/src/lib/training/body-parts.ts',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const domainKeys = [...domainSource.matchAll(/\{ key: '(\w+)'/g)].map(
+      ([, key]) => key,
+    );
+    assert.deepEqual(BODY_PART_KEYS, domainKeys);
+    for (const part of Object.values(MUSCLE_BODY_PARTS)) {
+      assert.ok(BODY_PART_KEYS.includes(part), part);
+    }
+  });
+});
+
+describe('trainingTypesFor', () => {
+  it('maps stretching (foam rolling included) and strength categories', () => {
+    assert.deepEqual(trainingTypesFor(entry('Calves-SMR')), ['stretching']);
+    assert.deepEqual(
+      trainingTypesFor(entry('Squat', { category: 'powerlifting' })),
+      ['strength'],
+    );
+  });
+
+  it('fails on a category with no routine type', () => {
+    assert.throws(
+      () => trainingTypesFor(entry('Run', { category: 'cardio' })),
+      /No training type for category "cardio"/,
     );
   });
 });
 
 describe('selectExercises', () => {
-  it('inserts new stretches, skips other categories and partner stretches', () => {
+  it('inserts new stretches, skips other categories, partner stretches and covered entries', () => {
     const dataset = [
       ...ruleEntries(),
       entry('Cat_Stretch'),
       entry('Barbell_Squat', { category: 'strength' }),
     ];
-    const { inserts } = selectExercises(
-      dataset,
-      existingExercises,
-      translations,
-    );
-    assert.deepEqual(
-      inserts.map((row) => row.datasetId),
-      ['Cat_Stretch'],
-    );
-    assert.deepEqual(inserts[0], {
-      id: exerciseIdFor('Cat_Stretch'),
-      datasetId: 'Cat_Stretch',
-      name: 'Koci grzbiet',
-      description: 'Uklęknij.\nWytrzymaj.',
-      media: [
-        imageUrlFor('Cat_Stretch/0.jpg'),
-        imageUrlFor('Cat_Stretch/1.jpg'),
-      ],
-    });
-  });
-
-  it('turns entries covered by the hand-written seed into photo updates', () => {
-    const { mediaUpdates } = selectExercises(
-      [...ruleEntries(), entry('Cat_Stretch')],
-      existingExercises,
-      translations,
-    );
-    const childsPose = mediaUpdates.find(
-      (row) => row.datasetId === 'Childs_Pose',
-    );
-    assert.deepEqual(childsPose, {
-      id: COVERED_BY_EXISTING.Childs_Pose,
-      datasetId: 'Childs_Pose',
-      media: [
-        imageUrlFor('Childs_Pose/0.jpg'),
-        imageUrlFor('Childs_Pose/1.jpg'),
-      ],
-    });
-    assert.equal(mediaUpdates.length, Object.keys(COVERED_BY_EXISTING).length);
+    const inserts = selectExercises(dataset, existingExercises, translations);
+    assert.deepEqual(inserts, [
+      {
+        id: exerciseIdFor('Cat_Stretch'),
+        datasetId: 'Cat_Stretch',
+        name: 'Koci grzbiet',
+        description: 'Uklęknij.\nWytrzymaj.',
+        bodyParts: ['back'],
+        trainingTypes: ['stretching'],
+      },
+    ]);
   });
 
   it('rejects an unmapped duplicate of an existing exercise name', () => {
@@ -124,7 +174,7 @@ describe('selectExercises', () => {
     );
   });
 
-  it('rejects malformed entries and suspicious image paths', () => {
+  it('rejects malformed entries', () => {
     assert.throws(
       () =>
         selectExercises(
@@ -137,11 +187,11 @@ describe('selectExercises', () => {
     assert.throws(
       () =>
         selectExercises(
-          [...ruleEntries(), entry('Evil', { images: ['../../x.jpg'] })],
+          [...ruleEntries(), entry('NoMuscles', { primaryMuscles: null })],
           existingExercises,
           translations,
         ),
-      /Unexpected image path in Evil/,
+      /Unexpected dataset entry shape: NoMuscles/,
     );
   });
 
@@ -200,17 +250,11 @@ describe('Polish translations', () => {
     );
   });
 
-  it('covers every dataset entry of the committed migration, with a unique name', () => {
-    const migration = readFileSync(
-      new URL(
-        '../../libs/database/prisma/migrations/20261107100000_seed_free_exercise_db/migration.sql',
-        import.meta.url,
-      ),
-      'utf8',
+  it('covers every dataset entry of the committed migrations, with a unique name', () => {
+    const seed = readMigration('20261107100000_seed_free_exercise_db');
+    const insertedIds = [...seed.matchAll(/::TEXT\[\]\),? -- (\S+)$/gm)].map(
+      ([, datasetId]) => datasetId,
     );
-    const insertedIds = [
-      ...migration.matchAll(/::TEXT\[\]\),? -- (\S+)$/gm),
-    ].map(([, datasetId]) => datasetId);
     assert.equal(insertedIds.length, 102);
     assert.deepEqual(
       [...insertedIds].sort(),
@@ -218,7 +262,7 @@ describe('Polish translations', () => {
     );
     for (const datasetId of insertedIds) {
       assert.ok(
-        migration.includes(sqlLiteral(TRANSLATIONS_PL[datasetId].name)),
+        seed.includes(sqlLiteral(TRANSLATIONS_PL[datasetId].name)),
         `migration is stale for ${datasetId} — regenerate it`,
       );
     }
@@ -226,6 +270,21 @@ describe('Polish translations', () => {
       name.toLowerCase(),
     );
     assert.equal(new Set(names).size, names.length);
+
+    const tags = readMigration('20261107150100_tag_free_exercise_db');
+    const taggedIds = [
+      ...tags.matchAll(
+        /ARRAY\['[^\]]+\]::TEXT\[\], ARRAY\['[^\]]+\]::TEXT\[\]\),? -- (\S+)$/gm,
+      ),
+    ].map(([, datasetId]) => datasetId);
+    assert.deepEqual(taggedIds, insertedIds);
+  });
+
+  it('seeds no photos', () => {
+    const seed = readMigration('20261107100000_seed_free_exercise_db');
+    assert.equal(seed.includes('raw.githubusercontent.com'), false);
+    assert.equal(seed.includes('.jpg'), false);
+    assert.equal(seed.includes('UPDATE'), false);
   });
 
   it('never translates excluded or already covered entries', () => {
@@ -238,36 +297,31 @@ describe('Polish translations', () => {
   });
 });
 
-describe('renderMigration', () => {
-  it('escapes quotes and renders idempotent statements', () => {
-    const sql = renderMigration({
-      inserts: [
-        {
-          id: '11000000-0000-0000-0000-000000000001',
-          datasetId: 'Childs_Pose',
-          name: "Child's Pose",
-          description: 'Kneel.',
-          media: ['https://example.test/0.jpg'],
-        },
-        {
-          id: '11000000-0000-0000-0000-000000000002',
-          datasetId: 'Cat_Stretch',
-          name: 'Cat Stretch',
-          description: 'Arch.',
-          media: [],
-        },
-      ],
-      mediaUpdates: [
-        {
-          id: '10000000-0000-0000-0000-000000000001',
-          datasetId: 'Quad_Stretch',
-          media: ['https://example.test/1.jpg'],
-        },
-      ],
-    });
+describe('rendering', () => {
+  const inserts = [
+    {
+      id: '11000000-0000-0000-0000-000000000001',
+      datasetId: 'Childs_Pose',
+      name: "Child's Pose",
+      description: 'Kneel.',
+      bodyParts: ['back', 'glutes'],
+      trainingTypes: ['stretching'],
+    },
+    {
+      id: '11000000-0000-0000-0000-000000000002',
+      datasetId: 'Cat_Stretch',
+      name: 'Cat Stretch',
+      description: 'Arch.',
+      bodyParts: ['back'],
+      trainingTypes: ['stretching'],
+    },
+  ];
+
+  it('renders an idempotent seed with escaped quotes and no media', () => {
+    const sql = renderSeedMigration(inserts);
     assert.ok(
       sql.includes(
-        "('11000000-0000-0000-0000-000000000001', 'Child''s Pose', 'Kneel.', ARRAY['https://example.test/0.jpg']::TEXT[]), -- Childs_Pose\n",
+        "('11000000-0000-0000-0000-000000000001', 'Child''s Pose', 'Kneel.', ARRAY[]::TEXT[]), -- Childs_Pose\n",
       ),
     );
     assert.ok(
@@ -275,11 +329,16 @@ describe('renderMigration', () => {
         "('11000000-0000-0000-0000-000000000002', 'Cat Stretch', 'Arch.', ARRAY[]::TEXT[]) -- Cat_Stretch\nON CONFLICT (\"id\") DO NOTHING;",
       ),
     );
+  });
+
+  it('renders the tags as one UPDATE matched by id', () => {
+    const sql = renderTagMigration(inserts);
     assert.ok(
       sql.includes(
-        `WHERE "id" = '10000000-0000-0000-0000-000000000001' AND cardinality("media") = 0;`,
+        "  ('11000000-0000-0000-0000-000000000001', ARRAY['back', 'glutes']::TEXT[], ARRAY['stretching']::TEXT[]), -- Childs_Pose\n",
       ),
     );
+    assert.ok(sql.includes('WHERE e."id" = t.id;'));
   });
 
   it('refuses NUL bytes in literals', () => {

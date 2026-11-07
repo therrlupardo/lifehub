@@ -8,17 +8,26 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import type { Exercise } from '@lifehub/domain';
+import {
+  BODY_PARTS,
+  type BodyPart,
+  type Exercise,
+  type TrainingType,
+} from '@lifehub/domain';
 import { ButtonModule } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { switchMap, timer } from 'rxjs';
+import {
+  FilterChips,
+  type FilterChipOption,
+} from '../../shared/filter-chips/filter-chips';
 import { Icon } from '../../shared/icon/icon';
 import { ExerciseForm } from '../exercise-form/exercise-form';
 import { ExerciseHelp } from '../exercise-help/exercise-help';
-import { TrainingService } from '../training.service';
+import { TrainingService, type ExerciseListFilter } from '../training.service';
 
 /** What the picker dialog shows: the searchable library or the exercise form. */
 type PickerMode =
@@ -29,14 +38,15 @@ type PickerMode =
 /** Pause after the last keystroke before the library is searched. */
 const SEARCH_DEBOUNCE_MS = 250;
 
-/** Rows rendered at once — the library has ~100 entries, a phone needs fewer. */
+/** Rows rendered at once — the library has ~150 entries, a phone needs fewer. */
 const VISIBLE_LIMIT = 60;
 
 /**
- * Exercise picker dialog of the routine editor: searches the library through
- * `GET /api/training/exercises?search=` (debounced), lists matches with a
- * thumbnail of their first photo, opens the "Jak to zrobić?" help per row and
- * lets the owner add a missing exercise ("Dodaj własne ćwiczenie") or edit an
+ * Exercise picker dialog of the routine editor: lists the library exercises of
+ * the routine's `type` through `GET /api/training/exercises?type=` — narrowed
+ * by a body-part chip ("Wszystkie" or one part) and a debounced name search —
+ * opens the "Jak to zrobić?" help per row and lets the owner add a missing
+ * exercise ("Dodaj własne ćwiczenie", pre-set to the routine type) or edit an
  * existing one. Emits `picked` with the chosen (or freshly created) exercise.
  */
 @Component({
@@ -46,6 +56,7 @@ const VISIBLE_LIMIT = 60;
     Dialog,
     ExerciseForm,
     ExerciseHelp,
+    FilterChips,
     Icon,
     IconField,
     InputIcon,
@@ -60,25 +71,40 @@ export class ExercisePicker {
 
   /** Whether the dialog is shown. */
   readonly open = input(false);
+  /** Type of the routine being edited — only its exercises are offered. */
+  readonly type = input.required<TrainingType>();
 
   readonly picked = output<Exercise>();
   readonly closed = output<void>();
 
+  protected readonly bodyPartOptions: readonly FilterChipOption<BodyPart>[] =
+    BODY_PARTS.map((part) => ({ value: part.key, label: part.label }));
+
   // region state
   protected readonly search = signal('');
+  /** The chosen body-part chip; empty = "Wszystkie". */
+  protected readonly bodyParts = signal<readonly BodyPart[]>([]);
   protected readonly mode = signal<PickerMode>({ kind: 'browse' });
   /** The exercise whose help view is open. */
   protected readonly helpFor = signal<Exercise | null>(null);
-  /** Thumbnails that failed to load — replaced by the placeholder icon. */
-  private readonly brokenThumbnails = signal<ReadonlySet<string>>(new Set());
 
   /** Idle while the dialog is closed — the host keeps the picker mounted. */
-  protected readonly exercises = rxResource<Exercise[], string | undefined>({
-    params: () => (this.open() ? this.search().trim() : undefined),
-    // An empty query loads at once; typing waits for a pause first. A new
-    // query cancels the previous stream, so the debounce is just the timer.
+  protected readonly exercises = rxResource<
+    Exercise[],
+    ExerciseListFilter | undefined
+  >({
+    params: () =>
+      this.open()
+        ? {
+            search: this.search().trim(),
+            bodyPart: this.bodyParts()[0] ?? null,
+            type: this.type(),
+          }
+        : undefined,
+    // Typing waits for a pause first; a chip or an empty query loads at once.
+    // A new query cancels the previous stream, so the debounce is the timer.
     stream: ({ params }) =>
-      timer(params ? SEARCH_DEBOUNCE_MS : 0).pipe(
+      timer(params.search ? SEARCH_DEBOUNCE_MS : 0).pipe(
         switchMap(() => this.training.listExercises(params)),
       ),
     defaultValue: [],
@@ -115,16 +141,6 @@ export class ExercisePicker {
   // endregion
 
   // region actions
-  protected thumbnailOf(exercise: Exercise): string | null {
-    const image = exercise.media[0];
-    return image && !this.brokenThumbnails().has(image) ? image : null;
-  }
-
-  protected onThumbnailError(image: string): void {
-    console.warn(`[training] exercise thumbnail failed to load — ${image}`);
-    this.brokenThumbnails.update((broken) => new Set([...broken, image]));
-  }
-
   protected pick(exercise: Exercise): void {
     this.picked.emit(exercise);
     this.reset();

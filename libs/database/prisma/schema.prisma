@@ -229,10 +229,16 @@ model Exercise {
   id          String   @id @default(uuid())
   name        String
   description String
+  /// Legacy photo URLs — no longer seeded nor shown by the app; kept so no
+  /// data is dropped.
   media       String[]
-  /// Optional external page explaining the exercise (video, article). When
-  /// empty, the web app falls back to a generated video-search link.
+  /// Optional external page explaining the exercise (video, article); the
+  /// help view links it only when set — no generated links.
   helpUrl     String?
+  /// Body-part keys (`BODY_PARTS` in @lifehub/domain) — picker filter.
+  bodyParts     String[] @default([])
+  /// TrainingType keys of the routines the exercise is offered to.
+  trainingTypes String[] @default([])
   createdAt   DateTime @default(now())
 
   routineItems RoutineItem[]
