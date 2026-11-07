@@ -45,7 +45,17 @@
     (keydown.space)="onScreenTap()"
     data-testid="player-main"
   >
-    @if (isRepBased()) {
+    @if (exerciseImage(); as image) {
+    <img
+      class="lh-player__media"
+      [src]="image"
+      alt=""
+      decoding="async"
+      referrerpolicy="no-referrer"
+      (error)="onImageError(image)"
+      data-testid="player-media"
+    />
+    } @if (isRepBased()) {
     <div class="lh-player__eyebrow">
       Seria {{ currentStep()?.set }}/{{ currentStep()?.item?.sets }} · na
       powtórzenia
