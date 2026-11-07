@@ -15,6 +15,7 @@ import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { switchMap, timer } from 'rxjs';
+import { Icon } from '../../shared/icon/icon';
 import { ExerciseForm } from '../exercise-form/exercise-form';
 import { ExerciseHelp } from '../exercise-help/exercise-help';
 import { TrainingService } from '../training.service';
@@ -45,6 +46,7 @@ const VISIBLE_LIMIT = 60;
     Dialog,
     ExerciseForm,
     ExerciseHelp,
+    Icon,
     IconField,
     InputIcon,
     InputTextModule,

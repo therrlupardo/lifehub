@@ -19,12 +19,16 @@
     <div class="lh-session-start__title-row">
       <h1 class="lh-session-start__title">{{ r.name }}</h1>
       <a
-        class="lh-session-start__edit"
+        pButton
+        class="lh-icon-action"
         [routerLink]="['/training/routines', r.id, 'edit']"
+        [outlined]="true"
+        size="small"
+        aria-label="Edytuj trening"
+        title="Edytuj"
         data-testid="session-start-edit"
       >
-        <i class="pi pi-pencil" aria-hidden="true"></i>
-        Edytuj
+        <i class="pi pi-pencil" pButtonIcon></i>
       </a>
     </div>
     @if (subtitle(); as subtitle) {

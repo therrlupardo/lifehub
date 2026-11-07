@@ -14,6 +14,7 @@ import { ConfirmPopup } from 'primeng/confirmpopup';
 import { Dialog } from 'primeng/dialog';
 import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { BackLink } from '../../shared/back-link/back-link';
+import { Icon } from '../../shared/icon/icon';
 import type { RoutineDto } from '../../training/training.service';
 import { NotificationsService } from '../notifications.service';
 import { PushDevice } from '../push-device.service';
@@ -36,7 +37,7 @@ type ReminderDialog =
  */
 @Component({
   selector: 'lh-reminder-settings',
-  imports: [BackLink, ButtonModule, ConfirmPopup, Dialog, ReminderForm],
+  imports: [BackLink, ButtonModule, ConfirmPopup, Dialog, Icon, ReminderForm],
   providers: [ConfirmationService],
   templateUrl: './reminder-settings.html',
   styleUrl: './reminder-settings.scss',

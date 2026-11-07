@@ -9,6 +9,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { creatableGoalYears, goalYearOf, type GoalView } from '@lifehub/domain';
 import { ButtonModule } from 'primeng/button';
+import { Icon } from '../../shared/icon/icon';
 import { GOAL_SOURCE_LABELS, goalEditabilityNote } from '../goal-labels';
 import { GoalProgressPipe } from '../goal-progress';
 import { GoalsService } from '../goals.service';
@@ -21,7 +22,7 @@ import { GoalsService } from '../goals.service';
  */
 @Component({
   selector: 'lh-goal-list',
-  imports: [RouterLink, ButtonModule, GoalProgressPipe],
+  imports: [RouterLink, ButtonModule, GoalProgressPipe, Icon],
   templateUrl: './goal-list.html',
   styleUrl: './goal-list.scss',
   encapsulation: ViewEncapsulation.None,

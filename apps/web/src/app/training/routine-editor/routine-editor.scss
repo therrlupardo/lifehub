@@ -124,6 +124,7 @@
   &__item-actions {
     display: flex;
     flex: none;
+    gap: 0.25rem;
   }
 
   &__dose {
@@ -134,10 +135,6 @@
 
   &__mode {
     grid-column: 1 / -1;
-  }
-
-  &__add {
-    width: 100%;
   }
 
   &__actions {

@@ -23,8 +23,8 @@
   } @else if (!view()!.scaleId) {
   <div class="lh-climbing-stats__state" data-testid="stats-empty">
     <p>Brak sesji z wycenionymi przejściami.</p>
-    <a class="lh-climbing-stats__add" routerLink="/climbing/new">
-      <i class="pi pi-plus" aria-hidden="true"></i> Dodaj sesję
+    <a class="lh-action lh-action--primary" routerLink="/climbing/new">
+      <lh-icon name="ui/plus" [size]="18" /> Dodaj sesję
     </a>
   </div>
   } @else {

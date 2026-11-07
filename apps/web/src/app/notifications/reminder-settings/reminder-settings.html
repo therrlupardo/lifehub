@@ -90,14 +90,17 @@
       <h2 class="lh-reminders__subtitle">
         <i class="pi pi-clock" aria-hidden="true"></i> Harmonogram
       </h2>
-      <p-button
-        label="Dodaj"
-        icon="pi pi-plus"
-        size="small"
-        [disabled]="!routines.value().length"
-        (onClick)="openAdd()"
-        data-testid="reminder-add"
-      />
+      <div class="lh-page-actions">
+        <button
+          type="button"
+          class="lh-action lh-action--primary"
+          [disabled]="!routines.value().length"
+          (click)="openAdd()"
+          data-testid="reminder-add"
+        >
+          <lh-icon name="ui/plus" [size]="18" /> Dodaj
+        </button>
+      </div>
     </header>
 
     @if (listError(); as message) {
@@ -139,8 +142,8 @@
           <p-button
             [icon]="row.rule.enabled ? 'pi pi-bell' : 'pi pi-bell-slash'"
             severity="secondary"
-            [text]="true"
-            [rounded]="true"
+            [outlined]="true"
+            size="small"
             [ariaLabel]="
               row.rule.enabled ? 'Wstrzymaj przypomnienie' : 'Wznów przypomnienie'
             "
@@ -149,19 +152,20 @@
           />
           <p-button
             icon="pi pi-pencil"
-            severity="secondary"
-            [text]="true"
-            [rounded]="true"
+            [outlined]="true"
+            size="small"
             ariaLabel="Edytuj przypomnienie"
+            title="Edytuj"
             (onClick)="openEdit(row.rule)"
             data-testid="reminder-edit"
           />
           <p-button
             icon="pi pi-trash"
             severity="danger"
-            [text]="true"
-            [rounded]="true"
+            [outlined]="true"
+            size="small"
             ariaLabel="Usuń przypomnienie"
+            title="Usuń"
             (onClick)="confirmDelete($event, row.rule)"
             data-testid="reminder-delete"
           />

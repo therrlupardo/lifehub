@@ -2,13 +2,16 @@
   <header class="lh-entries__head">
     <h2 class="lh-entries__title">Wpisy ręczne</h2>
     @if (editable()) {
-    <p-button
-      label="Dodaj wpis"
-      icon="pi pi-plus"
-      size="small"
-      (onClick)="openAdd()"
-      data-testid="entry-add"
-    />
+    <div class="lh-page-actions">
+      <button
+        type="button"
+        class="lh-action lh-action--primary"
+        (click)="openAdd()"
+        data-testid="entry-add"
+      >
+        <lh-icon name="ui/plus" [size]="18" /> Dodaj wpis
+      </button>
+    </div>
     }
   </header>
 
@@ -51,19 +54,20 @@
       <div class="lh-entries__actions">
         <p-button
           icon="pi pi-pencil"
-          severity="secondary"
-          [text]="true"
-          [rounded]="true"
+          [outlined]="true"
+          size="small"
           ariaLabel="Edytuj wpis"
+          title="Edytuj"
           (onClick)="openEdit(row.entry)"
           data-testid="entry-edit"
         />
         <p-button
           icon="pi pi-trash"
           severity="danger"
-          [text]="true"
-          [rounded]="true"
+          [outlined]="true"
+          size="small"
           ariaLabel="Usuń wpis"
+          title="Usuń"
           (onClick)="confirmDelete($event, row.entry)"
           data-testid="entry-delete"
         />

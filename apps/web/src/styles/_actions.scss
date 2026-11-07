@@ -1,0 +1,77 @@
+// One button language for the whole app, modelled on the climbing history
+// header ("Wykresy" + "Dodaj sesję") and its session cards. Global classes, so
+// every module uses the same recipe instead of re-describing a pill per
+// component. Colours come from the PrimeNG theme tokens only, so both pills
+// follow the light/dark skin.
+//
+// Recipe:
+// - Page / section header actions sit in `.lh-page-actions` (right-aligned,
+//   wraps on narrow screens).
+// - Create / add ("Dodaj sesję", "Nowy trening", "Dodaj cel", …):
+//   `class="lh-action lh-action--primary"` — filled accent pill with a plus
+//   icon (`<lh-icon name="ui/plus" [size]="18" />`) and a label.
+// - Secondary navigation ("Wykresy", "Przypomnienia", "Wszystkie cele"):
+//   `class="lh-action lh-action--secondary"` — outlined pill, icon + label.
+// - Edit / delete of an item: icon-only PrimeNG buttons, `[outlined]="true"`
+//   `size="small"` — the default (accent) severity with `pi pi-pencil` for
+//   edit, `severity="danger"` with `pi pi-trash` for delete — plus a Polish
+//   `aria-label` and `title`. An anchor (`<a pButton>`) also gets
+//   `.lh-icon-action` to drop the link underline.
+// - Form footers: the primary submit (`icon="pi pi-check"`) on the right, the
+//   way back / cancel as `severity="secondary"`, a destructive "Usuń" as a
+//   `severity="danger"` text button — as in the climbing session form.
+
+.lh-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.lh-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid var(--lh-focus-ring);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  &--primary {
+    background: var(--p-primary-color);
+    color: var(--p-primary-contrast-color);
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.05);
+    }
+  }
+
+  &--secondary {
+    border: 1px solid var(--p-content-border-color);
+    color: var(--p-text-color);
+
+    &:hover:not(:disabled) {
+      background: var(--p-content-hover-background);
+    }
+  }
+}
+
+.lh-icon-action {
+  text-decoration: none;
+}

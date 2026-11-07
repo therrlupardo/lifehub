@@ -22,7 +22,11 @@ export interface ErrorPageData {
       <i class="lh-error-page__icon" [class]="page.icon" aria-hidden="true"></i>
       <h1 class="lh-error-page__title">{{ page.title }}</h1>
       <p class="lh-error-page__message">{{ page.message }}</p>
-      <a class="lh-error-page__home" routerLink="/" data-testid="error-home">
+      <a
+        class="lh-action lh-action--primary"
+        routerLink="/"
+        data-testid="error-home"
+      >
         <i class="pi pi-home" aria-hidden="true"></i> Wróć do kokpitu
       </a>
     </section>

@@ -2,15 +2,16 @@
   <header class="lh-goal-list__head">
     <h1 class="lh-goal-list__title">Cele roczne</h1>
     @if (canCreate()) {
-    <a
-      class="lh-goal-list__add"
-      [routerLink]="['/goals/new']"
-      [queryParams]="{ year: year() }"
-      data-testid="goal-add"
-    >
-      <i class="pi pi-plus" aria-hidden="true"></i>
-      <span>Dodaj cel</span>
-    </a>
+    <div class="lh-page-actions">
+      <a
+        class="lh-action lh-action--primary"
+        [routerLink]="['/goals/new']"
+        [queryParams]="{ year: year() }"
+        data-testid="goal-add"
+      >
+        <lh-icon name="ui/plus" [size]="18" /> Dodaj cel
+      </a>
+    </div>
     }
   </header>
 

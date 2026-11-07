@@ -1,9 +1,9 @@
 <div class="lh-routines">
   <header class="lh-routines__head">
     <h1 class="lh-routines__title">Trening w domu</h1>
-    <span class="lh-routines__links">
+    <span class="lh-page-actions">
       <a
-        class="lh-routines__reminders"
+        class="lh-action lh-action--secondary"
         routerLink="/training/reminders"
         data-testid="reminders-link"
       >
@@ -11,11 +11,11 @@
         Przypomnienia
       </a>
       <a
-        class="lh-routines__new"
+        class="lh-action lh-action--primary"
         routerLink="/training/routines/new"
         data-testid="new-routine"
       >
-        <i class="pi pi-plus" aria-hidden="true"></i>
+        <lh-icon name="ui/plus" [size]="18" />
         Nowy trening
       </a>
     </span>
@@ -69,12 +69,16 @@
         </span>
       </a>
       <a
-        class="lh-routines__edit"
+        pButton
+        class="lh-routines__edit lh-icon-action"
         [routerLink]="['/training/routines', routine.id, 'edit']"
+        [outlined]="true"
+        size="small"
         [attr.aria-label]="'Edytuj trening ' + routine.name"
+        title="Edytuj"
         [attr.data-testid]="'routine-edit-' + routine.id"
       >
-        <i class="pi pi-pencil" aria-hidden="true"></i>
+        <i class="pi pi-pencil" pButtonIcon></i>
       </a>
     </li>
     }

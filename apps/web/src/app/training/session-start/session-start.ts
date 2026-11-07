@@ -21,6 +21,7 @@ import {
   TrainingSessionDto,
 } from '../training.service';
 import { BackLink } from '../../shared/back-link/back-link';
+import { ButtonModule } from 'primeng/button';
 import { ROUTE_RESOURCE } from '../../errors/error.interceptor';
 
 /**
@@ -37,7 +38,14 @@ import { ROUTE_RESOURCE } from '../../errors/error.interceptor';
  */
 @Component({
   selector: 'lh-session-start',
-  imports: [TrainingPlayer, DoseLabelPipe, BackLink, ExerciseHelp, RouterLink],
+  imports: [
+    TrainingPlayer,
+    DoseLabelPipe,
+    BackLink,
+    ButtonModule,
+    ExerciseHelp,
+    RouterLink,
+  ],
   templateUrl: './session-start.html',
   styleUrl: './session-start.scss',
   encapsulation: ViewEncapsulation.None,

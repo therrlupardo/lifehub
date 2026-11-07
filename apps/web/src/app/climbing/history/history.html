@@ -8,15 +8,15 @@
       </p>
       }
     </div>
-    <div class="lh-history__actions">
+    <div class="lh-page-actions">
       <a
-        class="lh-history__charts"
+        class="lh-action lh-action--secondary"
         routerLink="/climbing/stats"
         data-testid="history-charts"
       >
         <i class="pi pi-chart-bar" aria-hidden="true"></i> Wykresy
       </a>
-      <a class="lh-history__add" routerLink="/climbing/new">
+      <a class="lh-action lh-action--primary" routerLink="/climbing/new">
         <lh-icon name="ui/plus" [size]="18" /> Dodaj sesję
       </a>
     </div>
@@ -83,7 +83,7 @@
   } @else if (!items().length) {
   <div class="lh-history__state" data-testid="history-empty">
     <p>Brak sesji. Dodaj pierwszą, a pojawi się tutaj.</p>
-    <a class="lh-history__add" routerLink="/climbing/new">
+    <a class="lh-action lh-action--primary" routerLink="/climbing/new">
       <lh-icon name="ui/plus" [size]="18" /> Dodaj sesję
     </a>
   </div>
@@ -200,7 +200,7 @@
           <div class="lh-history__actions">
             <a
               pButton
-              class="lh-history__action"
+              class="lh-icon-action"
               [routerLink]="['/climbing/sessions', s.id, 'edit']"
               [outlined]="true"
               size="small"
@@ -213,7 +213,7 @@
             <button
               pButton
               type="button"
-              class="lh-history__action"
+              class="lh-icon-action"
               severity="danger"
               [outlined]="true"
               size="small"

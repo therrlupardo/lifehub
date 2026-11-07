@@ -3,6 +3,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import type { GoalView } from '@lifehub/domain';
+import { Icon } from '../../shared/icon/icon';
 import { GoalTile } from '../goal-tile/goal-tile';
 import { GoalsService } from '../goals.service';
 
@@ -14,7 +15,7 @@ import { GoalsService } from '../goals.service';
  */
 @Component({
   selector: 'lh-goals-panel',
-  imports: [GoalTile, RouterLink, ButtonModule],
+  imports: [GoalTile, RouterLink, ButtonModule, Icon],
   templateUrl: './goals-panel.html',
   styleUrl: './goals-panel.scss',
   encapsulation: ViewEncapsulation.None,

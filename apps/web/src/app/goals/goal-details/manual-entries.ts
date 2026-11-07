@@ -16,6 +16,7 @@ import { ConfirmPopup } from 'primeng/confirmpopup';
 import { Dialog } from 'primeng/dialog';
 import { GoalsService } from '../goals.service';
 import { apiErrorMessage } from '../../shared/api-error/api-error-message';
+import { Icon } from '../../shared/icon/icon';
 import { polishShortDayLabel } from './goal-dates';
 import { ManualEntryForm } from './manual-entry-form';
 
@@ -33,7 +34,14 @@ type EntryDialog =
  */
 @Component({
   selector: 'lh-manual-entries',
-  imports: [DecimalPipe, ButtonModule, ConfirmPopup, Dialog, ManualEntryForm],
+  imports: [
+    DecimalPipe,
+    ButtonModule,
+    ConfirmPopup,
+    Dialog,
+    Icon,
+    ManualEntryForm,
+  ],
   providers: [ConfirmationService],
   templateUrl: './manual-entries.html',
   styleUrl: './manual-entries.scss',
