@@ -97,7 +97,7 @@ describe('ExerciseForm', () => {
     request.flush(EXERCISE);
   });
 
-  it('shows an API rejection inline', async () => {
+  it('shows a plain Polish message when the API rejects the exercise', async () => {
     fixture.componentRef.setInput('initialName', 'X');
     await fixture.whenStable();
     submit();
@@ -111,7 +111,8 @@ describe('ExerciseForm', () => {
     await fixture.whenStable();
 
     expect(el('exercise-api-error').textContent).toContain(
-      'helpUrl must be an http(s) URL',
+      'Nie udało się zapisać ćwiczenia. Spróbuj ponownie.',
     );
+    expect(el('exercise-api-error').textContent).not.toContain('helpUrl');
   });
 });
