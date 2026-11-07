@@ -8,9 +8,12 @@ import {
   Query,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/current-user.decorator';
+import type { TrainingStreakView } from '@lifehub/domain';
 import { TrainingService } from './training.service';
+import { TrainingStreakService } from './training-streak.service';
 import {
   CreateSessionDto,
+  parseTrainingTypeQuery,
   UpdateSessionDto,
   validateCreateSession,
   validateUpdateSession,
@@ -18,7 +21,22 @@ import {
 
 @Controller('training')
 export class TrainingController {
-  constructor(private readonly training: TrainingService) {}
+  constructor(
+    private readonly training: TrainingService,
+    private readonly streaks: TrainingStreakService,
+  ) {}
+
+  /**
+   * The live streak of one training type (`?type=`, default `stretching`)
+   * plus its attendance in the current year.
+   */
+  @Get('streak')
+  async streak(
+    @CurrentUser() userId: string,
+    @Query('type') type?: string,
+  ): Promise<TrainingStreakView> {
+    return this.streaks.streak(userId, parseTrainingTypeQuery(type));
+  }
 
   /** The global exercise library. */
   @Get('exercises')

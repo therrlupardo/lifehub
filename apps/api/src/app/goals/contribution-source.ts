@@ -11,7 +11,10 @@ export interface ContributionContext {
 /**
  * Contribution source strategy. Code, not data — reads the module's table
  * directly (the stream is an interface, not a table). `qualifyingDays` is only
- * required for goals with a CALENDAR target (e.g. the streak formula).
+ * required for goals with a CALENDAR target: the number of calendar days the
+ * goal's `targetFactor` multiplies — for attendance (`training.qualifiedDays`)
+ * the days elapsed in the goal year, so 0.95 reads "95% of the days so far"
+ * (ticket 003).
  */
 export interface ContributionSource {
   readonly key: string;

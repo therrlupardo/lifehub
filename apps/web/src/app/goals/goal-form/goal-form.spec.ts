@@ -224,6 +224,41 @@ describe('GoalForm', () => {
       });
     });
 
+    it('creates a 95% stretching attendance goal as a CALENDAR target', async () => {
+      await open('/goals/new');
+      click('source-training.qualifiedDays');
+      click('next-button');
+      expect(el('training-type-select')).toBeTruthy();
+      click('next-button');
+      expect(el('attendance-input')).toBeTruthy();
+      expect(el('target-input')).toBeNull();
+      setModel({ name: 'Rozciąganie 95%' });
+
+      const body = await saveAndAnswer('POST', '/api/goals', { id: 'new-5' });
+      expect(body).toEqual({
+        name: 'Rozciąganie 95%',
+        year: 2026,
+        sourceKey: 'training.qualifiedDays',
+        params: { type: 'stretching' },
+        shape: 'CUMULATIVE',
+        comparator: 'GTE',
+        targetKind: 'CALENDAR',
+        targetFactor: 0.95,
+      });
+    });
+
+    it('rejects an attendance target outside 1–100%', async () => {
+      await open('/goals/new');
+      click('source-training.qualifiedDays');
+      click('step-tab-3');
+      setModel({ name: 'Frekwencja', attendancePercent: 120 });
+      expect(button('save-button')?.disabled).toBe(true);
+      setModel({ attendancePercent: 0 });
+      expect(button('save-button')?.disabled).toBe(true);
+      setModel({ attendancePercent: 90 });
+      expect(button('save-button')?.disabled).toBe(false);
+    });
+
     it('keeps save disabled until name and target are set', async () => {
       await open('/goals/new');
       click('source-climbing.sessions');
@@ -311,6 +346,27 @@ describe('GoalForm', () => {
         name: 'Wszystkie przejścia',
         params: { minGradeId: 'f-6a' },
       });
+    });
+
+    it('PATCHes a changed attendance percentage as targetFactor', async () => {
+      const attendanceGoal = makeGoalView({
+        id: 'goal-9',
+        name: 'Rozciąganie',
+        sourceKey: 'training.qualifiedDays',
+        params: { type: 'stretching' },
+        targetKind: 'CALENDAR',
+        targetValue: null,
+        targetFactor: 0.95,
+      });
+      await open('/goals/goal-9/edit', { goal: attendanceGoal });
+      click('step-tab-3');
+      setModel({ attendancePercent: 90 });
+
+      const body = await saveAndAnswer('PATCH', '/api/goals/goal-9', {
+        ...attendanceGoal,
+        targetFactor: 0.9,
+      });
+      expect(body).toEqual({ targetFactor: 0.9 });
     });
 
     it('locks a goal past its year with an explanation and no save', async () => {

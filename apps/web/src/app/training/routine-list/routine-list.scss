@@ -13,6 +13,11 @@
     margin: 0;
   }
 
+  &__streak {
+    display: block;
+    margin-bottom: 1.25rem;
+  }
+
   &__state {
     text-align: center;
     color: var(--p-text-muted-color);

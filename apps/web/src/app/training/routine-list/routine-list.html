@@ -3,6 +3,8 @@
     <h1 class="lh-routines__title">Trening w domu</h1>
   </header>
 
+  <lh-streak-tile class="lh-routines__streak" />
+
   @if (routines.isLoading()) {
   <p class="lh-routines__state" data-testid="routines-loading">Ładowanie…</p>
   } @else if (routines.error()) {

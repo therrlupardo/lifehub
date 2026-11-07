@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import type { TrainingStreakView } from '@lifehub/domain';
 import { RoutineDto } from '../training.service';
 import { RoutineList } from './routine-list';
 
@@ -28,6 +29,15 @@ const ROUTINES: RoutineDto[] = [
     ],
   },
 ];
+
+const STREAK: TrainingStreakView = {
+  type: 'stretching',
+  current: 4,
+  longest: 9,
+  doneToday: false,
+  lastQualifiedDay: '2026-05-09',
+  attendance: { year: 2026, qualifiedDays: 120, elapsedDays: 129, ratio: 0.93 },
+};
 
 describe('RoutineList', () => {
   let httpMock: HttpTestingController;
@@ -58,6 +68,10 @@ describe('RoutineList', () => {
   ): Promise<void> {
     TestBed.tick();
     respond(httpMock.expectOne('/api/training/routines'));
+    // The streak tile on top loads on its own.
+    httpMock
+      .expectOne((request) => request.url === '/api/training/streak')
+      .flush(STREAK);
     await fixture.whenStable();
     TestBed.tick();
   }
@@ -72,6 +86,13 @@ describe('RoutineList', () => {
     expect(card?.textContent).toContain('Rozciąganie');
     // 2 sets * (45s + 15s) = 120s = 2min
     expect(card?.textContent).toContain('1 ćwiczenie, 2 serie, ~2 minuty');
+  });
+
+  it('shows the stretching streak above the routines', async () => {
+    const fixture = TestBed.createComponent(RoutineList);
+    await load(fixture, (req) => req.flush(ROUTINES));
+
+    expect(el(fixture, 'streak-current')?.textContent).toContain('4 dni');
   });
 
   it('shows an empty state when there are no routines', async () => {

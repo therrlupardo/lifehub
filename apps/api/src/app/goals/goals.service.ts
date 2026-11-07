@@ -21,6 +21,7 @@ import type {
 } from './contribution-source';
 import {
   assertShapeMatchesSource,
+  assertSourceParams,
   type CreateGoalDto,
   type UpdateGoalDto,
 } from './goals.dto';
@@ -122,7 +123,13 @@ export class GoalsService {
         `targetValue can only be set on FIXED goals (this one is ${goal.targetKind})`,
       );
     }
+    if (dto.targetFactor !== undefined && goal.targetKind !== 'CALENDAR') {
+      throw new BadRequestException(
+        `targetFactor can only be set on CALENDAR goals (this one is ${goal.targetKind})`,
+      );
+    }
     const params = dto.params ?? this.paramsOf(goal);
+    assertSourceParams(goal.sourceKey, params);
     const targetValue = dto.targetValue ?? goal.targetValue;
     if (
       goal.sourceKey === MAX_GRADE_SOURCE &&
@@ -142,6 +149,7 @@ export class GoalsService {
         shape: dto.shape,
         comparator: dto.comparator,
         targetValue: dto.targetValue,
+        targetFactor: dto.targetFactor,
       },
     });
     this.logger.log(

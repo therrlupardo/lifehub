@@ -49,6 +49,13 @@ $lh-tile-achieved: #16a34a;
     color: var(--p-text-muted-color);
   }
 
+  &__detail {
+    @include caption;
+    @include numeric;
+
+    margin: -0.5rem 0 0.75rem;
+  }
+
   &__bar {
     @include progress-track;
   }

@@ -205,9 +205,34 @@ describe('TrainingPlayer', () => {
     expect(req.request.body).toEqual({ itemsDone: ['i1', 'i2'] });
     req.flush({ ...SESSION, itemsDone: ['i1', 'i2'], complete: true });
 
+    // The server confirmed completion → the finished screen loads the streak.
+    httpMock
+      .expectOne(
+        (request) =>
+          request.url === '/api/training/streak' &&
+          request.params.get('type') === 'stretching',
+      )
+      .flush({
+        type: 'stretching',
+        current: 12,
+        longest: 30,
+        doneToday: true,
+        lastQualifiedDay: '2026-08-02',
+        attendance: {
+          year: 2026,
+          qualifiedDays: 200,
+          elapsedDays: 214,
+          ratio: 200 / 214,
+        },
+      });
+    fixture.detectChanges();
+
     expect(el('training-player')).toBeFalsy();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Dzień zaliczony',
+    );
+    expect(el('player-streak')?.textContent).toContain(
+      'Streak: 12 dni · rekord 30 dni',
     );
   });
 });

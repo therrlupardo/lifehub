@@ -6,6 +6,18 @@
  */
 export type TrainingType = 'stretching' | 'strength' | 'hangboard';
 
+/** Every training type, in display order. */
+export const TRAINING_TYPES: readonly TrainingType[] = [
+  'stretching',
+  'strength',
+  'hangboard',
+];
+
+/** Narrows an untrusted value (query string, goal params) to a `TrainingType`. */
+export function isTrainingType(value: unknown): value is TrainingType {
+  return TRAINING_TYPES.includes(value as TrainingType);
+}
+
 /**
  * Pure content — no execution parameters (ticket 003). The "dose" (duration,
  * reps, sets, rest) lives on the routine item, not here: the same plank is 45 s

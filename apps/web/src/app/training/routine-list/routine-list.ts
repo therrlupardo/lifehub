@@ -7,15 +7,16 @@ import {
   TRAINING_TYPE_LABEL,
 } from '../routine-summary';
 import { RoutineDto } from '../training.service';
+import { StreakTile } from '../streak-tile/streak-tile';
 
 /**
- * Routine list (Etap 2 — home training): every reusable routine as a card,
- * linking to its session-start screen. Mirrors `goals-panel`'s httpResource
+ * Routine list (Etap 2 — home training): the live stretching streak on top,
+ * then every reusable routine as a card, linking to its session-start screen. Mirrors `goals-panel`'s httpResource
  * loading/empty/error pattern and `history`'s card styling.
  */
 @Component({
   selector: 'lh-routine-list',
-  imports: [RouterLink],
+  imports: [RouterLink, StreakTile],
   templateUrl: './routine-list.html',
   styleUrl: './routine-list.scss',
   encapsulation: ViewEncapsulation.None,

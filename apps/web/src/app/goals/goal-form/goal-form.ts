@@ -14,11 +14,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   creatableGoalYears,
   goalYearOf,
+  isTrainingType,
+  TRAINING_TYPES,
   type Comparator,
   type CreateGoalRequest,
   type GoalShape,
   type GoalSourceKey,
   type GoalView,
+  type TrainingType,
   type UpdateGoalRequest,
 } from '@lifehub/domain';
 import { MessageService } from 'primeng/api';
@@ -37,6 +40,7 @@ import {
 import { GOAL_SOURCE_LABELS, goalEditabilityNote } from '../goal-labels';
 import { GoalsService } from '../goals.service';
 import { BackLink } from '../../shared/back-link/back-link';
+import { TRAINING_TYPE_LABEL } from '../../training/routine-summary';
 
 // region model
 
@@ -58,6 +62,10 @@ interface GoalFormModel {
   minGradeId: string | null;
   /** Scale of a max-grade goal; its target is a grade rank on this scale. */
   scaleId: string | null;
+  /** Training type an attendance goal measures. */
+  trainingType: TrainingType;
+  /** Attendance target in percent (1–100) — stored as `targetFactor`. */
+  attendancePercent: number | null;
   /** Free choice for the manual source only — climbing sources derive it. */
   shape: GoalShape;
   comparator: Comparator;
@@ -94,6 +102,12 @@ const SOURCE_OPTIONS: readonly SourceOption[] = [
     icon: 'pi pi-angle-double-up',
   },
   {
+    key: 'training.qualifiedDays',
+    label: GOAL_SOURCE_LABELS['training.qualifiedDays'],
+    hint: 'Odsetek dni z pełnym treningiem, np. 95% rozciągania',
+    icon: 'pi pi-percentage',
+  },
+  {
     key: 'manual',
     label: GOAL_SOURCE_LABELS.manual,
     hint: 'Dowolna wartość dopisywana ręcznie',
@@ -102,6 +116,11 @@ const SOURCE_OPTIONS: readonly SourceOption[] = [
 ];
 
 const FALLBACK_SAVE_ERROR = 'Nie udało się zapisać celu.';
+
+/** The attendance a new goal suggests — 95% leaves ~18 days off a year (ticket 003). */
+const DEFAULT_ATTENDANCE_PERCENT = 95;
+
+const ATTENDANCE_SOURCE: GoalSourceKey = 'training.qualifiedDays';
 
 /**
  * The API's error message (Nest puts a string or a list of validation
@@ -143,8 +162,10 @@ function sortedGrades(scale: GradeScale | undefined): Grade[] {
  * Create / edit an annual goal (#46) — one component, the mode comes from the
  * route (`goals/new` vs `goals/:id/edit`). Three steps: (1) what is counted —
  * the contribution source, (2) that source's filters, (3) name, year and
- * target. Shape and comparator are derived for the climbing sources and only
- * picked freely for manual entries; the target is always FIXED. In edit mode
+ * target. Shape and comparator are derived for the climbing and training
+ * sources and only picked freely for manual entries. The target is FIXED,
+ * except for attendance (`training.qualifiedDays`): a percentage of the
+ * calendar days elapsed, stored as a CALENDAR `targetFactor` (ticket 003). In edit mode
  * the source and year are the goal's identity, so they show but never change,
  * and a goal past its year (`GRACE`/`FROZEN`) is not editable at all. Saving
  * PATCHes only what changed; API errors are shown inline.
@@ -229,6 +250,8 @@ export class GoalForm {
     minGradeScaleId: null,
     minGradeId: null,
     scaleId: null,
+    trainingType: 'stretching',
+    attendancePercent: DEFAULT_ATTENDANCE_PERCENT,
     shape: 'CUMULATIVE',
     comparator: 'GTE',
     name: '',
@@ -256,6 +279,10 @@ export class GoalForm {
     { label: 'Boulder', value: 'BOULDER' as DisciplineFilter },
     { label: 'Lina', value: 'ROPE' as DisciplineFilter },
   ];
+  protected readonly trainingTypeOptions = TRAINING_TYPES.map((type) => ({
+    label: TRAINING_TYPE_LABEL[type],
+    value: type,
+  }));
   protected readonly shapeOptions = [
     { label: 'Suma w roku', value: 'CUMULATIVE' as GoalShape },
     { label: 'Najlepszy wynik', value: 'THRESHOLD' as GoalShape },
@@ -311,6 +338,7 @@ export class GoalForm {
       switch (model.sourceKey) {
         case 'climbing.sessions':
         case 'climbing.ascents':
+        case 'training.qualifiedDays':
           return { shape: 'CUMULATIVE', comparator: 'GTE' };
         case 'climbing.maxGrade':
           return { shape: 'THRESHOLD', comparator: 'GTE' };
@@ -339,6 +367,8 @@ export class GoalForm {
       }
       case 'climbing.maxGrade':
         return model.scaleId ? { scaleId: model.scaleId } : {};
+      case 'training.qualifiedDays':
+        return { type: model.trainingType };
       case 'manual':
       case null:
         return {};
@@ -354,8 +384,17 @@ export class GoalForm {
         this.scaleById(this.model().scaleId) !== undefined),
   );
 
+  /** Attendance target as a share in (0, 1], or `null` while invalid. */
+  private readonly attendanceFactor = computed(() => {
+    const percent = this.model().attendancePercent;
+    if (percent === null || !Number.isFinite(percent)) return null;
+    return percent > 0 && percent <= 100 ? percent / 100 : null;
+  });
+
   protected readonly targetValid = computed(() => {
     const { targetValue, sourceKey } = this.model();
+    if (sourceKey === ATTENDANCE_SOURCE)
+      return this.attendanceFactor() !== null;
     if (targetValue === null || !Number.isFinite(targetValue)) return false;
     if (sourceKey === 'climbing.maxGrade') {
       return this.targetGradeOptions().some(
@@ -480,15 +519,15 @@ export class GoalForm {
   private create(): void {
     const model = this.model();
     const sourceKey = model.sourceKey;
-    if (sourceKey === null || model.targetValue === null) return;
+    const target = this.target();
+    if (sourceKey === null || target === null) return;
     const request: CreateGoalRequest = {
       name: model.name.trim(),
       year: model.year,
       sourceKey,
       params: this.params(),
       ...this.shapeAndComparator(),
-      targetKind: 'FIXED',
-      targetValue: model.targetValue,
+      ...target,
     };
     this.goalsService
       .create(request)
@@ -497,6 +536,23 @@ export class GoalForm {
         next: (id) => this.finish(id, 'Cel został dodany'),
         error: (error: unknown) => this.fail(error),
       });
+  }
+
+  /** The target part of a create request, or `null` while it is invalid. */
+  private target(): Pick<
+    CreateGoalRequest,
+    'targetKind' | 'targetValue' | 'targetFactor'
+  > | null {
+    const model = this.model();
+    if (model.sourceKey === ATTENDANCE_SOURCE) {
+      const targetFactor = this.attendanceFactor();
+      return targetFactor === null
+        ? null
+        : { targetKind: 'CALENDAR', targetFactor };
+    }
+    return model.targetValue === null
+      ? null
+      : { targetKind: 'FIXED', targetValue: model.targetValue };
   }
 
   /** PATCH only the fields that differ from the loaded goal. */
@@ -522,8 +578,22 @@ export class GoalForm {
     if (!sameParams(params, goal.params)) request.params = params;
     if (shape !== goal.shape) request.shape = shape;
     if (comparator !== goal.comparator) request.comparator = comparator;
-    if (model.targetValue !== null && model.targetValue !== goal.targetValue) {
-      request.targetValue = model.targetValue;
+    switch (goal.targetKind) {
+      case 'CALENDAR': {
+        const targetFactor = this.attendanceFactor();
+        if (targetFactor !== null && targetFactor !== goal.targetFactor) {
+          request.targetFactor = targetFactor;
+        }
+        break;
+      }
+      case 'FIXED':
+        if (
+          model.targetValue !== null &&
+          model.targetValue !== goal.targetValue
+        ) {
+          request.targetValue = model.targetValue;
+        }
+        break;
     }
     return request;
   }
@@ -562,6 +632,7 @@ export class GoalForm {
 
   private populate(goal: GoalView): void {
     const discipline = readString(goal.params, 'discipline');
+    const trainingType = goal.params['type'];
     this.unresolvedMinGradeId.set(readString(goal.params, 'minGradeId'));
     this.model.set({
       sourceKey: goal.sourceKey,
@@ -570,6 +641,11 @@ export class GoalForm {
       minGradeScaleId: null,
       minGradeId: readString(goal.params, 'minGradeId'),
       scaleId: readString(goal.params, 'scaleId'),
+      trainingType: isTrainingType(trainingType) ? trainingType : 'stretching',
+      attendancePercent:
+        goal.targetFactor === null
+          ? DEFAULT_ATTENDANCE_PERCENT
+          : Math.round(goal.targetFactor * 1000) / 10,
       shape: goal.shape,
       comparator: goal.comparator,
       name: goal.name,

@@ -6,9 +6,17 @@ import type { Comparator, GoalShape, GoalState } from './types';
 
 /** Contribution sources a goal can be built on (CONTEXT.md → "Źródło wkładu"). */
 export type GoalSourceKey =
-  'manual' | 'climbing.sessions' | 'climbing.ascents' | 'climbing.maxGrade';
+  | 'manual'
+  | 'climbing.sessions'
+  | 'climbing.ascents'
+  | 'climbing.maxGrade'
+  | 'training.qualifiedDays';
 
-/** How the target is resolved. Only `FIXED` is offered in the UI for now. */
+/**
+ * How the target is resolved. `CALENDAR` = `targetFactor` × the source's
+ * calendar days — offered for `training.qualifiedDays` (attendance, e.g. 95%
+ * of the calendar days elapsed in the year, ticket 003); `FIXED` elsewhere.
+ */
 export type GoalTargetKind = 'FIXED' | 'CALENDAR';
 
 /** The editable-at-creation definition of an annual goal. */
@@ -16,14 +24,17 @@ export interface GoalDefinition {
   name: string;
   year: number;
   sourceKey: GoalSourceKey;
-  /** Source filters: `discipline`, `minGradeId` (ascents), `scaleId` (maxGrade). */
+  /**
+   * Source filters: `discipline`, `minGradeId` (ascents), `scaleId` (maxGrade),
+   * `type` (training, a `TrainingType`).
+   */
   params: Record<string, unknown>;
   shape: GoalShape;
   comparator: Comparator;
   targetKind: GoalTargetKind;
   /** Set for `FIXED`. For `climbing.maxGrade` it is a grade `rank` on `params.scaleId`. */
   targetValue: number | null;
-  /** Set for `CALENDAR`. */
+  /** Set for `CALENDAR`: a share in (0, 1], e.g. `0.95`. */
   targetFactor: number | null;
 }
 
@@ -65,7 +76,10 @@ export interface UpdateGoalRequest {
   params?: Record<string, unknown>;
   shape?: GoalShape;
   comparator?: Comparator;
+  /** Only on `FIXED` goals. */
   targetValue?: number;
+  /** Only on `CALENDAR` goals, in (0, 1]. */
+  targetFactor?: number;
 }
 
 /** One contribution in a goal's history (`GET /api/goals/:id/contributions`). */

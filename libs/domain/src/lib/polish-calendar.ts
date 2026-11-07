@@ -31,6 +31,37 @@ export function polishCalendarDate(moment: Date): {
   return { year: read('year'), month: read('month'), day: read('day') };
 }
 
+/** The Polish calendar day of `moment` as `YYYY-MM-DD`. */
+export function polishCalendarDay(moment: Date): string {
+  const { year, month, day } = polishCalendarDate(moment);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/**
+ * The calendar day `dayOffset` days after `day` (both `YYYY-MM-DD`). Pure date
+ * arithmetic on calendar days — DST never shifts it, no clock is involved.
+ */
+export function shiftCalendarDay(day: string, dayOffset: number): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, date + dayOffset))
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** Whole calendar days from `from` to `to` (`YYYY-MM-DD`); negative when `to` is earlier. */
+export function calendarDaysBetween(from: string, to: string): number {
+  return Math.round(
+    (utcMidnightOf(to) - utcMidnightOf(from)) / MILLISECONDS_PER_DAY,
+  );
+}
+
+const MILLISECONDS_PER_DAY = 86_400_000;
+
+function utcMidnightOf(day: string): number {
+  const [year, month, date] = day.split('-').map(Number);
+  return Date.UTC(year, month - 1, date);
+}
+
 /** True for an existing calendar day written as `YYYY-MM-DD`. */
 export function isCalendarDay(value: string): boolean {
   const match = CALENDAR_DAY_PATTERN.exec(value ?? '');

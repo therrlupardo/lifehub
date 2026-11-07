@@ -111,4 +111,26 @@ describe('TrainingService', () => {
     expect(result?.itemsDone).toEqual(['i1']);
     expect(result?.complete).toBe(true);
   });
+
+  it('fetches the streak of a training type', () => {
+    let result: unknown;
+    service.streak('stretching').subscribe((view) => (result = view));
+
+    const req = httpMock.expectOne(
+      (request) =>
+        request.url === '/api/training/streak' &&
+        request.params.get('type') === 'stretching',
+    );
+    expect(req.request.method).toBe('GET');
+    const view = {
+      type: 'stretching',
+      current: 3,
+      longest: 5,
+      doneToday: true,
+      lastQualifiedDay: '2026-05-10',
+      attendance: { year: 2026, qualifiedDays: 3, elapsedDays: 4, ratio: 0.75 },
+    };
+    req.flush(view);
+    expect(result).toEqual(view);
+  });
 });

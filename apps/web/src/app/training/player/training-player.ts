@@ -8,7 +8,8 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
-import type { TrainingType } from '@lifehub/domain';
+import type { TrainingStreakView, TrainingType } from '@lifehub/domain';
+import { dayCountLabel } from '../../shared/attendance/attendance-labels';
 import {
   RoutineDto,
   TrainingService,
@@ -78,6 +79,8 @@ export class TrainingPlayer implements OnInit, OnDestroy {
   private lastFrameTime: number | null = null;
   private wakeLock: WakeLockSentinelLike | null = null;
   private readonly lastPatchedItemsDone = signal('[]');
+  /** The routine type's streak, fetched once the final PATCH confirms completion. */
+  private readonly streak = signal<TrainingStreakView | null>(null);
 
   ngOnInit(): void {
     this.engine = new TrainingPlayerEngine(this.routine().items);
@@ -187,8 +190,25 @@ export class TrainingPlayer implements OnInit, OnDestroy {
       `[training] patching session ${sessionId} itemsDone=${ids.length}`,
     );
     this.training.updateSession(sessionId, { itemsDone: ids }).subscribe({
+      next: (session) => {
+        if (session.complete) this.loadStreak();
+      },
       error: () =>
         console.info(`[training] failed to patch session ${sessionId}`),
+    });
+  }
+
+  /** Loads the live streak for the finished screen — the server has just
+   * confirmed the session complete, so the streak already includes today. */
+  private loadStreak(): void {
+    const type = this.routine().type;
+    this.training.streak(type).subscribe({
+      next: (streak) => this.streak.set(streak),
+      error: (err) =>
+        console.warn(
+          `[training] failed to load the ${type} streak — the finished screen shows none`,
+          err,
+        ),
     });
   }
 
@@ -233,6 +253,13 @@ export class TrainingPlayer implements OnInit, OnDestroy {
   protected readonly finished = computed(() => {
     this.frame();
     return this.engine?.finished ?? false;
+  });
+
+  /** "Streak: 37 dni · rekord 52 dni", or `null` until the streak arrives. */
+  protected readonly streakLabel = computed(() => {
+    const streak = this.streak();
+    if (!streak) return null;
+    return `Streak: ${dayCountLabel(streak.current)} · rekord ${dayCountLabel(streak.longest)}`;
   });
 
   protected typeLabel(): string {
