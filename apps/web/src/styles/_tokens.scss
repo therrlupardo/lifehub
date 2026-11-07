@@ -45,6 +45,7 @@
 
   // Inline feedback (errors / warnings) — not a theme surface token.
   --lh-danger: #dc2626;
+  --lh-warning: #b45309;
 
   // Competition result colours (level bar + result map, tickets #13/#19):
   // zone/top/flash background plus their "-ink" readable text colour.
@@ -122,6 +123,7 @@
   --lh-surface-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
 
   --lh-danger: #f87171;
+  --lh-warning: #fbbf24;
 
   // Brightened slightly for contrast against the dark surfaces; ink stays the
   // same near-black/near-white pairing since it's still overlaid on the same

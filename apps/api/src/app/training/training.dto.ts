@@ -1,8 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 import {
+  BODY_PARTS,
+  isBodyPart,
   isHttpUrl,
   isTrainingType,
   ROUTINE_LIMITS,
+  type BodyPart,
   type ExerciseRequest,
   type RoutineItemRequest,
   type RoutineRequest,
@@ -88,9 +91,12 @@ export function validateRoutineRequest(dto: RoutineRequestDto): void {
     throw new BadRequestException('item ids must be unique');
 }
 
-/** Validates an exercise creation request: a name, optional description / link. */
+/** Validates an exercise creation request: a name, 1+ training types,
+ * optional description / link / body parts. */
 export function validateCreateExercise(dto: ExerciseRequestDto): void {
   assertName(dto?.name, 'name');
+  if (dto.trainingTypes === undefined)
+    throw new BadRequestException('trainingTypes is required');
   assertExerciseExtras(dto);
 }
 
@@ -99,13 +105,30 @@ export function validateUpdateExercise(dto: Partial<ExerciseRequestDto>): void {
   if (
     dto?.name === undefined &&
     dto?.description === undefined &&
-    dto?.helpUrl === undefined
+    dto?.helpUrl === undefined &&
+    dto?.trainingTypes === undefined &&
+    dto?.bodyParts === undefined
   )
     throw new BadRequestException(
-      'at least one of name, description or helpUrl is required',
+      'at least one of name, description, helpUrl, trainingTypes or bodyParts is required',
     );
   if (dto.name !== undefined) assertName(dto.name, 'name');
   assertExerciseExtras(dto);
+}
+
+/**
+ * The optional `?bodyPart=` query of the exercise list: a body-part key, or
+ * `undefined` (absent or empty) for every body part.
+ */
+export function parseBodyPartQuery(
+  bodyPart: string | undefined,
+): BodyPart | undefined {
+  if (bodyPart === undefined || bodyPart === '') return undefined;
+  if (!isBodyPart(bodyPart))
+    throw new BadRequestException(
+      `bodyPart must be one of ${BODY_PARTS.map((part) => part.key).join('|')}`,
+    );
+  return bodyPart;
 }
 
 function validateRoutineItem(item: RoutineItemRequest, index: number): void {
@@ -170,6 +193,11 @@ function assertIntegerIn(
     );
 }
 
+function assertUnique(values: readonly string[], field: string): void {
+  if (new Set(values).size !== values.length)
+    throw new BadRequestException(`${field} must not repeat a value`);
+}
+
 function assertExerciseExtras(dto: Partial<ExerciseRequestDto>): void {
   if (dto.description !== undefined) {
     if (typeof dto.description !== 'string')
@@ -178,6 +206,24 @@ function assertExerciseExtras(dto: Partial<ExerciseRequestDto>): void {
       throw new BadRequestException(
         `description must be at most ${ROUTINE_LIMITS.descriptionLength} characters`,
       );
+  }
+  if (dto.trainingTypes !== undefined) {
+    if (
+      !Array.isArray(dto.trainingTypes) ||
+      dto.trainingTypes.length === 0 ||
+      !dto.trainingTypes.every(isTrainingType)
+    )
+      throw new BadRequestException(
+        'trainingTypes must be a non-empty array of stretching|strength|hangboard',
+      );
+    assertUnique(dto.trainingTypes, 'trainingTypes');
+  }
+  if (dto.bodyParts !== undefined) {
+    if (!Array.isArray(dto.bodyParts) || !dto.bodyParts.every(isBodyPart))
+      throw new BadRequestException(
+        'bodyParts must be an array of body-part keys',
+      );
+    assertUnique(dto.bodyParts, 'bodyParts');
   }
   if (dto.helpUrl !== undefined && dto.helpUrl !== null) {
     if (typeof dto.helpUrl !== 'string')
@@ -199,7 +245,8 @@ export interface ExerciseDto {
   id: string;
   name: string;
   description: string;
-  media: string[];
+  bodyParts: BodyPart[];
+  trainingTypes: TrainingType[];
   helpUrl: string | null;
 }
 

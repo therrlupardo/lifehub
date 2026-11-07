@@ -1,0 +1,12 @@
+@use '../../../styles/mixins' as *;
+
+// ViewEncapsulation.None: every selector is scoped by the `lh-filter-chips` prefix.
+.lh-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+
+  &__chip {
+    @include filter-chip;
+  }
+}

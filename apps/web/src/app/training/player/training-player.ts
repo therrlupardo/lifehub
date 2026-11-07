@@ -8,13 +8,10 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
-import type {
-  Exercise,
-  TrainingStreakView,
-  TrainingType,
-} from '@lifehub/domain';
+import type { Exercise, TrainingStreakView } from '@lifehub/domain';
 import { dayCountLabel } from '../../shared/attendance/attendance-labels';
 import { ExerciseHelp } from '../exercise-help/exercise-help';
+import { TRAINING_TYPE_LABEL } from '../routine-summary';
 import {
   RoutineDto,
   TrainingService,
@@ -32,12 +29,6 @@ import {
 interface WakeLockSentinelLike {
   release(): Promise<void>;
 }
-
-const TYPE_LABEL: Record<TrainingType, string> = {
-  stretching: 'Rozciąganie',
-  strength: 'Siła',
-  hangboard: 'Hangboard',
-};
 
 /**
  * Training player — port of prototype 012 v2 ("wielki zegar"): full-screen
@@ -228,23 +219,6 @@ export class TrainingPlayer implements OnInit, OnDestroy {
     () => this.currentStep()?.kind === 'rest',
   );
 
-  /** Photo URLs that failed to load — hidden instead of showing a broken image. */
-  private readonly brokenImages = signal<ReadonlySet<string>>(new Set());
-
-  /** First photo of the current exercise, shown on work steps only; null when
-   * the exercise has none (e.g. the hand-written hangboard holds). */
-  protected readonly exerciseImage = computed(() => {
-    const step = this.currentStep();
-    if (!step || step.kind === 'rest') return null;
-    const image = step.item.exercise.media[0];
-    return image && !this.brokenImages().has(image) ? image : null;
-  });
-
-  protected onImageError(image: string): void {
-    console.warn(`[training] exercise photo failed to load — hiding ${image}`);
-    this.brokenImages.update((broken) => new Set([...broken, image]));
-  }
-
   protected readonly isRepBased = computed(() => {
     this.frame();
     return this.engine?.isRepBased ?? false;
@@ -268,7 +242,7 @@ export class TrainingPlayer implements OnInit, OnDestroy {
   });
 
   protected typeLabel(): string {
-    return TYPE_LABEL[this.routine().type];
+    return TRAINING_TYPE_LABEL[this.routine().type];
   }
 
   /** Full-screen phase colors: green = exercise, indigo = rest, amber = rep-based set. */

@@ -22,6 +22,14 @@
       />
     </p-iconfield>
 
+    <lh-filter-chips
+      [options]="bodyPartOptions"
+      [(selected)]="bodyParts"
+      allLabel="Wszystkie"
+      ariaLabel="Partia ciała"
+      testId="exercise-body-part"
+    />
+
     <button
       type="button"
       class="lh-exercise-picker__create lh-action lh-action--primary"
@@ -47,7 +55,7 @@
     <p class="lh-exercise-picker__state">Ładowanie…</p>
     } @else if (visibleExercises().length === 0) {
     <p class="lh-exercise-picker__state" data-testid="exercise-picker-empty">
-      Brak ćwiczeń o tej nazwie — dodaj własne.
+      Brak pasujących ćwiczeń — zmień filtr albo dodaj własne.
     </p>
     } @else {
     <ul class="lh-exercise-picker__list">
@@ -59,24 +67,6 @@
           (click)="pick(exercise)"
           [attr.data-testid]="'exercise-option-' + exercise.id"
         >
-          @if (thumbnailOf(exercise); as thumbnail) {
-          <img
-            class="lh-exercise-picker__thumbnail"
-            [src]="thumbnail"
-            alt=""
-            loading="lazy"
-            decoding="async"
-            referrerpolicy="no-referrer"
-            (error)="onThumbnailError(thumbnail)"
-          />
-          } @else {
-          <span
-            class="lh-exercise-picker__thumbnail lh-exercise-picker__thumbnail--empty"
-            aria-hidden="true"
-          >
-            <i class="pi pi-image"></i>
-          </span>
-          }
           <span class="lh-exercise-picker__name">{{ exercise.name }}</span>
         </button>
         <p-button
@@ -98,6 +88,8 @@
   } @case ('create') {
   <lh-exercise-form
     [initialName]="search()"
+    [initialTrainingType]="type()"
+    [initialBodyParts]="bodyParts()"
     (saved)="onExerciseSaved($event)"
     (cancelled)="backToBrowse()"
   />

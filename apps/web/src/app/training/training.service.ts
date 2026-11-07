@@ -2,13 +2,22 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import type {
+  BodyPart,
   Exercise,
   ExerciseRequest,
   Routine,
   RoutineRequest,
   RoutineItem,
   TrainingStreakView,
+  TrainingType,
 } from '@lifehub/domain';
+
+/** Optional server-side filters of `listExercises`. */
+export interface ExerciseListFilter {
+  search?: string;
+  bodyPart?: BodyPart | null;
+  type?: TrainingType | null;
+}
 
 /** One dose of an exercise inside a routine, enriched with the exercise itself
  * (the API joins it server-side so the client never needs to look it up). */
@@ -61,13 +70,16 @@ function parseSession(res: SessionResponse): TrainingSessionDto {
 export class TrainingService {
   private readonly http = inject(HttpClient);
 
-  /** Exercises in the library; `search` filters by name server-side (case-
-   * and diacritics-insensitive). */
-  listExercises(search?: string): Observable<Exercise[]> {
-    const query = search?.trim();
-    return this.http.get<Exercise[]>('/api/training/exercises', {
-      ...(query ? { params: new HttpParams().set('search', query) } : {}),
-    });
+  /** Exercises in the library, filtered server-side: `search` by name (case-
+   * and diacritics-insensitive), `bodyPart`, and `type` — the routine type
+   * they are offered to. Empty filters are left out. */
+  listExercises(filter: ExerciseListFilter = {}): Observable<Exercise[]> {
+    let params = new HttpParams();
+    const search = filter.search?.trim();
+    if (search) params = params.set('search', search);
+    if (filter.bodyPart) params = params.set('bodyPart', filter.bodyPart);
+    if (filter.type) params = params.set('type', filter.type);
+    return this.http.get<Exercise[]>('/api/training/exercises', { params });
   }
 
   /** Adds a custom exercise to the library. */

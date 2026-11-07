@@ -2,316 +2,284 @@
 --
 -- Stretching library seeded from Free Exercise DB (#17):
 -- https://github.com/yuhonas/free-exercise-db (Unlicense / public domain),
--- pinned to commit f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5; photos are referenced at that commit.
+-- pinned to commit f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5.
 -- Names and descriptions are Polish translations of the dataset text
--- (scripts/free-exercise-db-seed/translations-pl.mjs).
+-- (scripts/free-exercise-db-seed/translations-pl.mjs). No photos: `media` stays
+-- empty. Body parts and training types are set by
+-- 20261107150100_tag_free_exercise_db, once their columns exist.
 --
--- 102 new exercises (ids 11000000-0000-0000-0000-<sha256(dataset id)[:12]>)
--- + photos for 8 exercises of the hand-written seed that the dataset
--- also covers (only where they have no media yet, so own photos are never overwritten).
--- Idempotent: inserts are ON CONFLICT DO NOTHING, updates only touch empty media.
+-- 102 new exercises (ids 11000000-0000-0000-0000-<sha256(dataset id)[:12]>).
+-- Idempotent: ON CONFLICT DO NOTHING.
 
 INSERT INTO "Exercise" ("id", "name", "description", "media") VALUES
 ('11000000-0000-0000-0000-aff11e09db1e', 'Tył uda 90/90', 'Połóż się na plecach, jedna noga wyprostowana na podłodze.
 Drugą nogę zegnij w biodrze i kolanie do 90°, w razie potrzeby podtrzymaj ją dłońmi. To pozycja wyjściowa.
 Wyprostuj nogę w górę, zatrzymaj się na chwilę na górze i wróć do pozycji wyjściowej.
-Zrób 10–20 powtórzeń i zmień nogę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/90_90_Hamstring/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/90_90_Hamstring/1.jpg']::TEXT[]), -- 90_90_Hamstring
+Zrób 10–20 powtórzeń i zmień nogę.', ARRAY[]::TEXT[]), -- 90_90_Hamstring
 ('11000000-0000-0000-0000-b3b8e6403d14', 'Rolowanie przywodzicieli', 'Połóż się przodem do podłogi, jedna noga na wałku.
 Obróć nogę tak, żeby wałek dotykał wewnętrznej strony uda, i przenieś na niego tyle ciężaru, ile wytrzymasz.
-Rozluźnij wewnętrzną stronę uda i roluj ją od biodra do kolana, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz drugą nogą.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Adductor/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Adductor/1.jpg']::TEXT[]), -- Adductor
+Rozluźnij wewnętrzną stronę uda i roluj ją od biodra do kolana, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz drugą nogą.', ARRAY[]::TEXT[]), -- Adductor
 ('11000000-0000-0000-0000-041847eefca8', 'Rozciąganie czworogłowego uda w klęku podpartym', 'Uklęknij w podporze na dłoniach i kolanach, unieś jedną nogę i złap stopę dłonią.
 Trzymaj stopę lub kostkę, kolano mocno zgięte — czujesz rozciąganie przodu uda i zginacza biodra.
-Wypychaj biodra w stronę podłogi. Wytrzymaj 10–20 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/All_Fours_Quad_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/All_Fours_Quad_Stretch/1.jpg']::TEXT[]), -- All_Fours_Quad_Stretch
+Wypychaj biodra w stronę podłogi. Wytrzymaj 10–20 s i zmień stronę.', ARRAY[]::TEXT[]), -- All_Fours_Quad_Stretch
 ('11000000-0000-0000-0000-11efbf7e8088', 'Krążenia stóp', 'Stań przy stabilnym oparciu i przytrzymaj się go.
 Unieś prawą stopę kilka centymetrów nad podłogę i rysuj dużym palcem duże koła. Jedno koło to jedno powtórzenie; oddychaj swobodnie.
-Powtórz lewą nogą.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Ankle_Circles/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Ankle_Circles/1.jpg']::TEXT[]), -- Ankle_Circles
+Powtórz lewą nogą.', ARRAY[]::TEXT[]), -- Ankle_Circles
 ('11000000-0000-0000-0000-379590758ea9', 'Rolowanie przedniej strony goleni', 'Usiądź na podłodze z ugiętymi nogami, stopy na ziemi.
-Rollerem do masażu lub wałkiem do ciasta dociskaj mięśnie po zewnętrznej stronie goleni, od kolana do kostki, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz drugą nogą.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Anterior_Tibialis-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Anterior_Tibialis-SMR/1.jpg']::TEXT[]), -- Anterior_Tibialis-SMR
+Rollerem do masażu lub wałkiem do ciasta dociskaj mięśnie po zewnętrznej stronie goleni, od kolana do kostki, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz drugą nogą.', ARRAY[]::TEXT[]), -- Anterior_Tibialis-SMR
 ('11000000-0000-0000-0000-4e8a81583581', 'Krążenia ramion', 'Stań i wyprostuj ręce w bok, równolegle do podłogi. To pozycja wyjściowa.
 Powoli rysuj wyprostowanymi rękami koła o średnicy ok. 30 cm, oddychając swobodnie.
-Krąż przez ok. 10 s, potem zmień kierunek.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Arm_Circles/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Arm_Circles/1.jpg']::TEXT[]), -- Arm_Circles
+Krąż przez ok. 10 s, potem zmień kierunek.', ARRAY[]::TEXT[]), -- Arm_Circles
 ('11000000-0000-0000-0000-83f02dd44e8c', 'Rolowanie mięśnia ramiennego', 'Połóż się na boku, ramię na wałku, mniej więcej w linii z tułowiem — wałek dociska zewnętrzną stronę bicepsa.
-Unieś biodra, opierając ciężar na ramieniu i stopach. Wytrzymaj 10–30 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Brachialis-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Brachialis-SMR/1.jpg']::TEXT[]), -- Brachialis-SMR
+Unieś biodra, opierając ciężar na ramieniu i stopach. Wytrzymaj 10–30 s i zmień stronę.', ARRAY[]::TEXT[]), -- Brachialis-SMR
 ('11000000-0000-0000-0000-4b6ee2528f6e', 'Rozciąganie łydek z przedramionami na ścianie', 'Stań przodem do ściany, ok. 60 cm od niej.
 Oprzyj się o ścianę przedramionami.
-Trzymaj pięty na podłodze i wytrzymaj 10–20 s. Im dalej od ściany, tym mocniej.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Calf_Stretch_Elbows_Against_Wall/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Calf_Stretch_Elbows_Against_Wall/1.jpg']::TEXT[]), -- Calf_Stretch_Elbows_Against_Wall
+Trzymaj pięty na podłodze i wytrzymaj 10–20 s. Im dalej od ściany, tym mocniej.', ARRAY[]::TEXT[]), -- Calf_Stretch_Elbows_Against_Wall
 ('11000000-0000-0000-0000-f140a09324f4', 'Rozciąganie łydki z dłońmi na ścianie', 'Stań przodem do ściany, ok. 1 m od niej, jedna stopa wysunięta do przodu.
 Pochyl się i oprzyj dłonie o ścianę; pięta, biodro i głowa w jednej linii.
-Trzymaj tylną piętę na podłodze. Wytrzymaj 10–20 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Calf_Stretch_Hands_Against_Wall/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Calf_Stretch_Hands_Against_Wall/1.jpg']::TEXT[]), -- Calf_Stretch_Hands_Against_Wall
+Trzymaj tylną piętę na podłodze. Wytrzymaj 10–20 s i zmień stronę.', ARRAY[]::TEXT[]), -- Calf_Stretch_Hands_Against_Wall
 ('11000000-0000-0000-0000-c8db3e2112c3', 'Rolowanie łydek', 'Usiądź na podłodze z wałkiem pod łydką. Drugą nogę połóż na pierwszej albo oprzyj na podłodze. To pozycja wyjściowa.
-Oprzyj dłonie obok lub za sobą i unieś biodra, przenosząc ciężar na łydkę. Roluj od kolana do kostki, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz drugą nogą.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Calves-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Calves-SMR/1.jpg']::TEXT[]), -- Calves-SMR
+Oprzyj dłonie obok lub za sobą i unieś biodra, przenosząc ciężar na łydkę. Roluj od kolana do kostki, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz drugą nogą.', ARRAY[]::TEXT[]), -- Calves-SMR
 ('11000000-0000-0000-0000-27fdca9da9ae', 'Koci grzbiet', 'Uklęknij w podporze na dłoniach i kolanach.
 Wciągnij brzuch i zaokrąglij kręgosłup, lędźwie, barki i szyję, opuszczając głowę.
-Wytrzymaj 15 s.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Cat_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Cat_Stretch/1.jpg']::TEXT[]), -- Cat_Stretch
+Wytrzymaj 15 s.', ARRAY[]::TEXT[]), -- Cat_Stretch
 ('11000000-0000-0000-0000-4afef9de61af', 'Wyprost nogi na krześle', 'Usiądź prosto na krześle i złap siedzisko po bokach.
 Unieś jedną nogę, prostując kolano i przyciągając palce stopy do siebie.
 Powoli odprowadź nogę jak najdalej w bok, potem wróć do środka i opuść.
-Powtórz drugą nogą.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Chair_Leg_Extended_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Chair_Leg_Extended_Stretch/1.jpg']::TEXT[]), -- Chair_Leg_Extended_Stretch
+Powtórz drugą nogą.', ARRAY[]::TEXT[]), -- Chair_Leg_Extended_Stretch
 ('11000000-0000-0000-0000-0954172139d8', 'Skłon w bok na krześle', 'Usiądź prosto na krześle.
 Pochyl się w bok z ręką nad głową; drugą ręką możesz trzymać się krzesła.
-Wytrzymaj 10 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Chair_Lower_Back_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Chair_Lower_Back_Stretch/1.jpg']::TEXT[]), -- Chair_Lower_Back_Stretch
+Wytrzymaj 10 s i zmień stronę.', ARRAY[]::TEXT[]), -- Chair_Lower_Back_Stretch
 ('11000000-0000-0000-0000-2423e72af8d6', 'Rozciąganie górnej części ciała na krześle', 'Usiądź na brzegu krzesła i złap za oparcie za sobą.
-Wyprostuj ręce, trzymaj plecy prosto i wypchnij tułów do przodu, aż poczujesz rozciąganie. Wytrzymaj 20–30 s.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Chair_Upper_Body_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Chair_Upper_Body_Stretch/1.jpg']::TEXT[]), -- Chair_Upper_Body_Stretch
+Wyprostuj ręce, trzymaj plecy prosto i wypchnij tułów do przodu, aż poczujesz rozciąganie. Wytrzymaj 20–30 s.', ARRAY[]::TEXT[]), -- Chair_Upper_Body_Stretch
 ('11000000-0000-0000-0000-ca32387561dd', 'Rozciąganie klatki i przodu barków z kijem', 'Stań ze złączonymi nogami, trzymając drążek lub kij od szczotki.
 Złap kij nachwytem, nieco szerzej niż na szerokość barków, przed sobą.
-Ostrożnie przenieś kij w górę i za głowę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Chest_And_Front_Of_Shoulder_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Chest_And_Front_Of_Shoulder_Stretch/1.jpg']::TEXT[]), -- Chest_And_Front_Of_Shoulder_Stretch
+Ostrożnie przenieś kij w górę i za głowę.', ARRAY[]::TEXT[]), -- Chest_And_Front_Of_Shoulder_Stretch
 ('11000000-0000-0000-0000-70054527e80b', 'Rozciąganie klatki na piłce', 'Uklęknij w podporze obok piłki gimnastycznej.
 Połóż łokieć na piłce, ręka odwiedziona w bok. To pozycja wyjściowa.
-Opuść tułów w stronę podłogi, łokieć zostaje na piłce. Wytrzymaj 20–30 s i zmień rękę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Chest_Stretch_on_Stability_Ball/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Chest_Stretch_on_Stability_Ball/1.jpg']::TEXT[]), -- Chest_Stretch_on_Stability_Ball
+Opuść tułów w stronę podłogi, łokieć zostaje na piłce. Wytrzymaj 20–30 s i zmień rękę.', ARRAY[]::TEXT[]), -- Chest_Stretch_on_Stability_Ball
 ('11000000-0000-0000-0000-d05172dbd2d2', 'Broda do klatki piersiowej', 'Usiądź na podłodze.
-Spleć dłonie z tyłu głowy, kciuki w dół, łokcie do przodu. Powoli przyciągnij głowę do klatki piersiowej i wytrzymaj 20–30 s.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Chin_To_Chest_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Chin_To_Chest_Stretch/1.jpg']::TEXT[]), -- Chin_To_Chest_Stretch
+Spleć dłonie z tyłu głowy, kciuki w dół, łokcie do przodu. Powoli przyciągnij głowę do klatki piersiowej i wytrzymaj 20–30 s.', ARRAY[]::TEXT[]), -- Chin_To_Chest_Stretch
 ('11000000-0000-0000-0000-ed475c9127ad', 'Zakrok ze skrętem tułowia', 'Stań w lekkim rozkroku, stopy na szerokość barków. To pozycja wyjściowa.
 Zrób zakrok jedną nogą, uginając biodra i przednie kolano, i jednocześnie skręć tułów nad przednią nogę.
-Po krótkiej pauzie wróć do pozycji wyjściowej i powtórz na drugą stronę, naprzemiennie.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Crossover_Reverse_Lunge/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Crossover_Reverse_Lunge/1.jpg']::TEXT[]), -- Crossover_Reverse_Lunge
+Po krótkiej pauzie wróć do pozycji wyjściowej i powtórz na drugą stronę, naprzemiennie.', ARRAY[]::TEXT[]), -- Crossover_Reverse_Lunge
 ('11000000-0000-0000-0000-3d565e2b6dd2', 'Skręt tancerza', 'Usiądź na podłodze.
 Przełóż ugiętą prawą nogę nad lewą; lewa noga wyprostowana na podłodze.
 Lewą rękę oprzyj o prawą nogę, prawą dłoń połóż na podłodze.
-Skręć tułów w prawo i wytrzymaj 10–20 s. Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Dancers_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Dancers_Stretch/1.jpg']::TEXT[]), -- Dancers_Stretch
+Skręć tułów w prawo i wytrzymaj 10–20 s. Zmień stronę.', ARRAY[]::TEXT[]), -- Dancers_Stretch
 ('11000000-0000-0000-0000-fa90f0091482', 'Dynamiczne wymachy ramion w górę', 'Stań w lekkim rozkroku, stopy na szerokość barków. To pozycja wyjściowa.
-Wyprostowanymi rękami zrób 5–10 wymachów w przód i w górę, za każdym razem zwiększając zakres, aż ręce znajdą się nad głową.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Dynamic_Back_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Dynamic_Back_Stretch/1.jpg']::TEXT[]), -- Dynamic_Back_Stretch
+Wyprostowanymi rękami zrób 5–10 wymachów w przód i w górę, za każdym razem zwiększając zakres, aż ręce znajdą się nad głową.', ARRAY[]::TEXT[]), -- Dynamic_Back_Stretch
 ('11000000-0000-0000-0000-0e07bf333756', 'Dynamiczne rozciąganie klatki', 'Stań ze złączonymi dłońmi, ręce wyprostowane przed sobą. To pozycja wyjściowa.
-Nie zginając rąk, szybko odprowadź je jak najdalej do tyłu i z powrotem — jak przesadne klaśnięcie. Zrób 5–10 powtórzeń, przyspieszając.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Dynamic_Chest_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Dynamic_Chest_Stretch/1.jpg']::TEXT[]), -- Dynamic_Chest_Stretch
+Nie zginając rąk, szybko odprowadź je jak najdalej do tyłu i z powrotem — jak przesadne klaśnięcie. Zrób 5–10 powtórzeń, przyspieszając.', ARRAY[]::TEXT[]), -- Dynamic_Chest_Stretch
 ('11000000-0000-0000-0000-d181e6068293', 'Krążenia łokci', 'Usiądź albo stań w lekkim rozkroku.
 Połóż dłonie na barkach, łokcie na wysokości barków, skierowane w bok.
-Powoli rysuj łokciami koła: wydech na początku koła, wdech na końcu.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Elbow_Circles/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Elbow_Circles/1.jpg']::TEXT[]), -- Elbow_Circles
+Powoli rysuj łokciami koła: wydech na początku koła, wdech na końcu.', ARRAY[]::TEXT[]), -- Elbow_Circles
 ('11000000-0000-0000-0000-f625b6434845', 'Łokcie do tyłu', 'Stań prosto.
 Połóż dłonie na dolnej części pleców, palce w dół, łokcie na boki.
-Delikatnie ściągaj łokcie do tyłu, jakbyś chciał je złączyć.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Elbows_Back/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Elbows_Back/1.jpg']::TEXT[]), -- Elbows_Back
+Delikatnie ściągaj łokcie do tyłu, jakbyś chciał je złączyć.', ARRAY[]::TEXT[]), -- Elbows_Back
 ('11000000-0000-0000-0000-0c3b78bcb30e', 'Rolowanie stopy', 'Usiądź bez butów i połóż stopę łukiem na rollerze (lub kawałku rurki, piłeczce). To pozycja wyjściowa — rozluźniasz powięź podeszwy.
-Mocno dociśnij i roluj łuk stopy. Wytrzymaj 10–30 s i zmień stopę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Foot-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Foot-SMR/1.jpg']::TEXT[]), -- Foot-SMR
+Mocno dociśnij i roluj łuk stopy. Wytrzymaj 10–30 s i zmień stopę.', ARRAY[]::TEXT[]), -- Foot-SMR
 ('11000000-0000-0000-0000-d36ec4a28952', 'Żabie skoki', 'Stań z dłońmi za głową i zejdź do przysiadu, tułów i głowa wyprostowane. To pozycja wyjściowa.
-Skocz daleko do przodu, ale nie wysoko. Wyląduj miękko, amortyzując nogami, i od razu skocz znowu. Zrób 5–10 skoków.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Frog_Hops/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Frog_Hops/1.jpg']::TEXT[]), -- Frog_Hops
+Skocz daleko do przodu, ale nie wysoko. Wyląduj miękko, amortyzując nogami, i od razu skocz znowu. Zrób 5–10 skoków.', ARRAY[]::TEXT[]), -- Frog_Hops
 ('11000000-0000-0000-0000-536d6ae6c812', 'Wymachy nogi w przód', 'Stań bokiem do krzesła lub innego oparcia i przytrzymaj się jedną ręką.
-Zrób wymach wyprostowaną nogą w przód, a potem w dół i jak najdalej w tył. Powtórz 5–10 razy i zmień nogę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Front_Leg_Raises/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Front_Leg_Raises/1.jpg']::TEXT[]), -- Front_Leg_Raises
+Zrób wymach wyprostowaną nogą w przód, a potem w dół i jak najdalej w tył. Powtórz 5–10 razy i zmień nogę.', ARRAY[]::TEXT[]), -- Front_Leg_Raises
 ('11000000-0000-0000-0000-6c86ccb26141', 'Rozciąganie pachwin i pleców', 'Usiądź na podłodze z ugiętymi kolanami i złączonymi stopami.
 Spleć dłonie za głową. To pozycja wyjściowa.
-Zwiń się w dół, prowadząc łokcie do wewnętrznej strony ud. Po krótkiej pauzie wróć z uniesioną głową i prostymi plecami. Zrób 10–20 powtórzeń.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Groin_and_Back_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Groin_and_Back_Stretch/1.jpg']::TEXT[]), -- Groin_and_Back_Stretch
+Zwiń się w dół, prowadząc łokcie do wewnętrznej strony ud. Po krótkiej pauzie wróć z uniesioną głową i prostymi plecami. Zrób 10–20 powtórzeń.', ARRAY[]::TEXT[]), -- Groin_and_Back_Stretch
 ('11000000-0000-0000-0000-c25f6dc85be1', 'Przeskoki stóp do dłoni', 'Ustaw się w podporze jak do pompki. To pozycja wyjściowa.
 Przeskocz obunóż do przodu, lądując stopami obok dłoni; głowa uniesiona.
-Wróć do podporu i od razu powtórz. Zrób 10–20 powtórzeń.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Groiners/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Groiners/1.jpg']::TEXT[]), -- Groiners
+Wróć do podporu i od razu powtórz. Zrób 10–20 powtórzeń.', ARRAY[]::TEXT[]), -- Groiners
 ('11000000-0000-0000-0000-523924cfdb55', 'Rolowanie tyłu uda', 'Usiądź z nogami wyprostowanymi na wałku pod tylną stroną ud. Dłonie oprzyj obok lub za sobą. To pozycja wyjściowa.
 Unieś biodra na dłoniach i przenieś ciężar na jedną nogę; rozluźnij jej tył uda.
-Roluj od pośladka do dołu kolanowego, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz drugą nogą.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Hamstring-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Hamstring-SMR/1.jpg']::TEXT[]), -- Hamstring-SMR
+Roluj od pośladka do dołu kolanowego, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz drugą nogą.', ARRAY[]::TEXT[]), -- Hamstring-SMR
 ('11000000-0000-0000-0000-57b3b3ade96a', 'Krążenia bioder w klęku podpartym', 'Uklęknij w podporze na dłoniach i kolanach. Z dobrą postawą unieś jedno ugięte kolano. To pozycja wyjściowa.
 Nie prostując nogi, rysuj kolanem jak największe koło.
-Zrób powoli kilka powtórzeń i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Hip_Circles_prone/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Hip_Circles_prone/1.jpg']::TEXT[]), -- Hip_Circles_prone
+Zrób powoli kilka powtórzeń i zmień stronę.', ARRAY[]::TEXT[]), -- Hip_Circles_prone
 ('11000000-0000-0000-0000-79c30e3bdcb3', 'Przysiad z piłką w objęciach', 'Ustaw piłkę gimnastyczną między szeroko rozstawionymi nogami.
 Opuść biodra w stronę podłogi i obejmij piłkę rękami, żeby się na niej podeprzeć.
-Stopy całe na podłodze, kolana nad kostkami. Trzymaj piłkę pewnie, żeby nie odjechała.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Hug_A_Ball/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Hug_A_Ball/1.jpg']::TEXT[]), -- Hug_A_Ball
+Stopy całe na podłodze, kolana nad kostkami. Trzymaj piłkę pewnie, żeby nie odjechała.', ARRAY[]::TEXT[]), -- Hug_A_Ball
 ('11000000-0000-0000-0000-438284c13e70', 'Rolowanie pasma biodrowo-piszczelowego', 'Połóż się na boku, dolna noga na wałku między biodrem a kolanem; górną nogę możesz postawić przed sobą.
 Przenieś na dolną nogę tyle ciężaru, ile wytrzymasz, i rozluźnij jej mięśnie.
-Roluj od biodra do kolana, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz drugą nogą.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Iliotibial_Tract-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Iliotibial_Tract-SMR/1.jpg']::TEXT[]), -- Iliotibial_Tract-SMR
+Roluj od biodra do kolana, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz drugą nogą.', ARRAY[]::TEXT[]), -- Iliotibial_Tract-SMR
 ('11000000-0000-0000-0000-0237b92598da', 'Gąsienica', 'Stań ze złączonymi stopami. Z prostymi nogami pochyl się i połóż dłonie na podłodze przed sobą. To pozycja wyjściowa.
 Powoli przechodź dłońmi do przodu, naprzemiennie, zginając się tylko w biodrach.
 Idź tak, aż znajdziesz się w podporze jak do pompki.
-Teraz dłonie zostają, a ty drobnymi krokami podchodzisz stopami do dłoni, nogi cały czas proste.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Inchworm/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Inchworm/1.jpg']::TEXT[]), -- Inchworm
+Teraz dłonie zostają, a ty drobnymi krokami podchodzisz stopami do dłoni, nogi cały czas proste.', ARRAY[]::TEXT[]), -- Inchworm
 ('11000000-0000-0000-0000-b49af6d655ff', 'Rozciąganie pachwiny z paskiem', 'Połóż się na plecach z wyprostowanymi nogami. Załóż pasek, linkę lub gumę na jedną stopę i odprowadź tę nogę jak najdalej w bok. To pozycja wyjściowa.
-Delikatnie ciągnij pasek, aż poczujesz napięcie w pachwinie i tyłu uda. Wytrzymaj 10–20 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Intermediate_Groin_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Intermediate_Groin_Stretch/1.jpg']::TEXT[]), -- Intermediate_Groin_Stretch
+Delikatnie ciągnij pasek, aż poczujesz napięcie w pachwinie i tyłu uda. Wytrzymaj 10–20 s i zmień stronę.', ARRAY[]::TEXT[]), -- Intermediate_Groin_Stretch
 ('11000000-0000-0000-0000-acaaae0bfa6a', 'Rozciąganie zginacza biodra i czworogłowego z paskiem', 'Połóż się przodem do podłogi, pasek, linka lub guma założona na jedną stopę.
-Zegnij kolano i ciągnij pasek obiema rękami, aż kolano i biodro uniosą się nad podłogę — czujesz rozciąganie zginacza biodra i przodu uda. Wytrzymaj 10–20 s i zmień nogę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Intermediate_Hip_Flexor_and_Quad_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Intermediate_Hip_Flexor_and_Quad_Stretch/1.jpg']::TEXT[]), -- Intermediate_Hip_Flexor_and_Quad_Stretch
+Zegnij kolano i ciągnij pasek obiema rękami, aż kolano i biodro uniosą się nad podłogę — czujesz rozciąganie zginacza biodra i przodu uda. Wytrzymaj 10–20 s i zmień nogę.', ARRAY[]::TEXT[]), -- Intermediate_Hip_Flexor_and_Quad_Stretch
 ('11000000-0000-0000-0000-d5931f2aa62a', 'Skorpion w leżeniu przodem', 'Połóż się przodem do podłogi, ręce rozłożone w bok, dłonie przyciśnięte do podłogi. To pozycja wyjściowa.
 Zegnij jedno kolano i przełóż nogę za plecami na drugą stronę, próbując dotknąć podłogi przy przeciwnej dłoni.
-Szybko wróć i powtórz drugą nogą. Zrób naprzemiennie 10–20 powtórzeń.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Iron_Crosses_stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Iron_Crosses_stretch/1.jpg']::TEXT[]), -- Iron_Crosses_stretch
+Szybko wróć i powtórz drugą nogą. Zrób naprzemiennie 10–20 powtórzeń.', ARRAY[]::TEXT[]), -- Iron_Crosses_stretch
 ('11000000-0000-0000-0000-17abfb8f6382', 'Rozciąganie pasma biodrowo-piszczelowego i pośladka z paskiem', 'Leżąc na plecach, załóż pasek, linkę lub gumę na jedną stopę i przełóż wyprostowaną nogę w poprzek ciała na drugą stronę. To pozycja wyjściowa.
-Nie kładąc stopy na podłodze, ciągnij pasek, przyciągając palce stopy do siebie. Wytrzymaj 10–20 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/IT_Band_and_Glute_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/IT_Band_and_Glute_Stretch/1.jpg']::TEXT[]), -- IT_Band_and_Glute_Stretch
+Nie kładąc stopy na podłodze, ciągnij pasek, przyciągając palce stopy do siebie. Wytrzymaj 10–20 s i zmień stronę.', ARRAY[]::TEXT[]), -- IT_Band_and_Glute_Stretch
 ('11000000-0000-0000-0000-ffad0d060279', 'Skręt z kolanem w poprzek ciała', 'Połóż się na plecach z wyprostowaną prawą nogą. Ugiętą lewą nogę przełóż w poprzek ciała i dociśnij kolano prawą dłonią w stronę podłogi (nie musi jej dotykać).
-Lewą rękę połóż swobodnie obok, głowę obróć w lewo. Kość ogonowa opada w stronę podłogi, a klatka sięga w przeciwną stronę — rozciągasz lędźwie. Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Knee_Across_The_Body/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Knee_Across_The_Body/1.jpg']::TEXT[]), -- Knee_Across_The_Body
+Lewą rękę połóż swobodnie obok, głowę obróć w lewo. Kość ogonowa opada w stronę podłogi, a klatka sięga w przeciwną stronę — rozciągasz lędźwie. Zmień stronę.', ARRAY[]::TEXT[]), -- Knee_Across_The_Body
 ('11000000-0000-0000-0000-9d6cfc767a20', 'Krążenia kolan', 'Stań ze złączonymi nogami, dłonie na biodrach.
 Krąż kolanami, oddychając swobodnie.
-Zrób zaplanowaną liczbę powtórzeń.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Knee_Circles/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Knee_Circles/1.jpg']::TEXT[]), -- Knee_Circles
+Zrób zaplanowaną liczbę powtórzeń.', ARRAY[]::TEXT[]), -- Knee_Circles
 ('11000000-0000-0000-0000-6572463e2c5e', 'Rozciąganie przedramion w klęku', 'Uklęknij na macie, dłonie płasko na podłodze, palce skierowane do kolan.
-Powoli odchylaj się do tyłu, nie odrywając dłoni, aż poczujesz rozciąganie nadgarstków i przedramion. Wytrzymaj 20–30 s.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Kneeling_Forearm_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Kneeling_Forearm_Stretch/1.jpg']::TEXT[]), -- Kneeling_Forearm_Stretch
+Powoli odchylaj się do tyłu, nie odrywając dłoni, aż poczujesz rozciąganie nadgarstków i przedramion. Wytrzymaj 20–30 s.', ARRAY[]::TEXT[]), -- Kneeling_Forearm_Stretch
 ('11000000-0000-0000-0000-00f2dc650e4c', 'Rolowanie najszerszego grzbietu', 'Połóż się z wałkiem pod bokiem pleców, tuż za pachą. To pozycja wyjściowa.
-Rękę po rolowanej stronie wyciągnij za głowę, przenieś ciężar na najszerszy grzbietu, górna część ciała nad podłogą. Wytrzymaj 10–30 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Latissimus_Dorsi-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Latissimus_Dorsi-SMR/1.jpg']::TEXT[]), -- Latissimus_Dorsi-SMR
+Rękę po rolowanej stronie wyciągnij za głowę, przenieś ciężar na najszerszy grzbietu, górna część ciała nad podłogą. Wytrzymaj 10–30 s i zmień stronę.', ARRAY[]::TEXT[]), -- Latissimus_Dorsi-SMR
 ('11000000-0000-0000-0000-b413a09dd8e1', 'Rozciąganie tyłu uda z nogą w górze', 'Połóż się na plecach, zegnij jedno kolano i postaw stopę na podłodze, żeby ustabilizować kręgosłup.
 Drugą nogę unieś w górę — jeśli jesteś spięty, nie wyprostujesz jej do końca i to nic. Podeszwa stopy skierowana do sufitu (na ile się da).
-Powoli prostuj nogę jak najbardziej i przyciągaj ją w stronę nosa. Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Leg-Up_Hamstring_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Leg-Up_Hamstring_Stretch/1.jpg']::TEXT[]), -- Leg-Up_Hamstring_Stretch
+Powoli prostuj nogę jak najbardziej i przyciągaj ją w stronę nosa. Zmień stronę.', ARRAY[]::TEXT[]), -- Leg-Up_Hamstring_Stretch
 ('11000000-0000-0000-0000-a3c94e69325b', 'Wielbłąd', 'Uklęknij na podłodze i złap pięty obiema dłońmi.
-Wypchnij biodra w górę i do przodu, odchyl głowę i spójrz w sufit, wyginając plecy w łuk.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Looking_At_Ceiling/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Looking_At_Ceiling/1.jpg']::TEXT[]), -- Looking_At_Ceiling
+Wypchnij biodra w górę i do przodu, odchyl głowę i spójrz w sufit, wyginając plecy w łuk.', ARRAY[]::TEXT[]), -- Looking_At_Ceiling
 ('11000000-0000-0000-0000-dd4375a1481f', 'Unoszenie klatki w leżeniu przodem', 'Połóż się na brzuchu, ręce rozłożone w bok. To pozycja wyjściowa.
-Siłą mięśni lędźwi unieś klatkę piersiową nad podłogę, bez pomagania sobie rękami; głowa uniesiona. Zrób 10–20 powtórzeń.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Lower_Back_Curl/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Lower_Back_Curl/1.jpg']::TEXT[]), -- Lower_Back_Curl
+Siłą mięśni lędźwi unieś klatkę piersiową nad podłogę, bez pomagania sobie rękami; głowa uniesiona. Zrób 10–20 powtórzeń.', ARRAY[]::TEXT[]), -- Lower_Back_Curl
 ('11000000-0000-0000-0000-60c1307d92e5', 'Rolowanie lędźwi', 'Usiądź z wałkiem pod dolną częścią pleców. Skrzyżuj ręce przed sobą i wysuń barki do przodu. To pozycja wyjściowa.
-Unieś biodra i odchyl się, ciężar na lędźwiach. Przesuń ciężar lekko w bok — na mięśnie obok kręgosłupa, nie na sam kręgosłup. Roluj, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz po drugiej stronie.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Lower_Back-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Lower_Back-SMR/1.jpg']::TEXT[]), -- Lower_Back-SMR
+Unieś biodra i odchyl się, ciężar na lędźwiach. Przesuń ciężar lekko w bok — na mięśnie obok kręgosłupa, nie na sam kręgosłup. Roluj, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz po drugiej stronie.', ARRAY[]::TEXT[]), -- Lower_Back-SMR
 ('11000000-0000-0000-0000-2ba640da6fbe', 'Skręt tułowia w staniu', 'Stań w rozkroku na szerokość barków, dłonie na biodrach.
-Skręć tułów w pasie, aż poczujesz rozciąganie. Wytrzymaj 10–15 s i skręć w drugą stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Middle_Back_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Middle_Back_Stretch/1.jpg']::TEXT[]), -- Middle_Back_Stretch
+Skręć tułów w pasie, aż poczujesz rozciąganie. Wytrzymaj 10–15 s i skręć w drugą stronę.', ARRAY[]::TEXT[]), -- Middle_Back_Stretch
 ('11000000-0000-0000-0000-1fea2c395a41', 'Rolowanie karku', 'Przyłóż roller do masażu lub wałek do ciasta z tyłu szyi — nie na kręgosłup, tylko lekko z boku, na mięśnie obok niego. To pozycja wyjściowa.
-Od góry karku powoli roluj w dół, zatrzymując się w napiętych miejscach na 10–30 s.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Neck-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Neck-SMR/1.jpg']::TEXT[]), -- Neck-SMR
+Od góry karku powoli roluj w dół, zatrzymując się w napiętych miejscach na 10–30 s.', ARRAY[]::TEXT[]), -- Neck-SMR
 ('11000000-0000-0000-0000-157281cffc85', 'Rozciąganie czworogłowego uda w leżeniu na boku', 'Połóż się na prawym boku, prawe kolano zgięte pod kątem 90° przed sobą — stabilizuje tułów.
-Zegnij lewe kolano i złap lewą stopę lewą dłonią. Wypchnij lewe biodro do przodu, a stopą naciskaj na dłoń — rozciągasz też zginacz biodra. Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/On_Your_Side_Quad_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/On_Your_Side_Quad_Stretch/1.jpg']::TEXT[]), -- On_Your_Side_Quad_Stretch
+Zegnij lewe kolano i złap lewą stopę lewą dłonią. Wypchnij lewe biodro do przodu, a stopą naciskaj na dłoń — rozciągasz też zginacz biodra. Zmień stronę.', ARRAY[]::TEXT[]), -- On_Your_Side_Quad_Stretch
 ('11000000-0000-0000-0000-ec0142b39820', 'Rozciąganie czworogłowego uda na ławce', 'Połóż się na płaskiej ławce lub stopniu, jedna noga i ręka zwisają z boku.
 Zegnij kolano i złap grzbiet stopy, nie wyginając lędźwi.
 Wciągnij pępek, trzymaj neutralny kręgosłup i naciskaj stopą na dłoń. Żeby dołożyć rozciąganie biodra, unieś biodro trzymanej nogi w stronę sufitu.
-Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/On-Your-Back_Quad_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/On-Your-Back_Quad_Stretch/1.jpg']::TEXT[]), -- On-Your-Back_Quad_Stretch
+Zmień stronę.', ARRAY[]::TEXT[]), -- On-Your-Back_Quad_Stretch
 ('11000000-0000-0000-0000-5453c86812de', 'Rozciąganie najszerszego grzbietu przy ścianie', 'Stań i oprzyj ugiętą rękę o ścianę lub framugę.
-Powoli pochylaj się w stronę ręki, aż poczujesz rozciąganie najszerszego grzbietu.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/One_Arm_Against_Wall/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/One_Arm_Against_Wall/1.jpg']::TEXT[]), -- One_Arm_Against_Wall
+Powoli pochylaj się w stronę ręki, aż poczujesz rozciąganie najszerszego grzbietu.', ARRAY[]::TEXT[]), -- One_Arm_Against_Wall
 ('11000000-0000-0000-0000-cdf607367f0f', 'Pół szarańczy', 'Połóż się przodem do podłogi.
 Lewą dłoń wsuń pod lewe biodro, żeby osłonić kość biodrową i łonową.
 Zegnij prawe kolano i złap stopę prawą dłonią.
-Unieś stopę i jednocześnie barki nad podłogę — rozciągasz też prawy zginacz biodra, klatkę i barki. Zmień stronę. Jeśli plecy pozwalają, spróbuj obiema rękami i nogami naraz.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/One_Half_Locust/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/One_Half_Locust/1.jpg']::TEXT[]), -- One_Half_Locust
+Unieś stopę i jednocześnie barki nad podłogę — rozciągasz też prawy zginacz biodra, klatkę i barki. Zmień stronę. Jeśli plecy pozwalają, spróbuj obiema rękami i nogami naraz.', ARRAY[]::TEXT[]), -- One_Half_Locust
 ('11000000-0000-0000-0000-e3c0262631b9', 'Zwis na jednej ręce z podparciem', 'Złap drążek jedną ręką nachwytem, stopy zostają na podłodze lub stopniu.
-Przenieś na rękę większość ciężaru ciała, nie odrywając stóp. Wytrzymaj 10–20 s i zmień rękę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/One_Handed_Hang/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/One_Handed_Hang/1.jpg']::TEXT[]), -- One_Handed_Hang
+Przenieś na rękę większość ciężaru ciała, nie odrywając stóp. Wytrzymaj 10–20 s i zmień rękę.', ARRAY[]::TEXT[]), -- One_Handed_Hang
 ('11000000-0000-0000-0000-58e422cc1dad', 'Kolano do klatki piersiowej', 'Połóż się na plecach.
 Jedną nogę wyprostuj, drugie kolano przyciągnij do klatki, trzymając pod kolanem, żeby nie obciążać rzepki.
 Delikatnie przyciągaj kolano w stronę nosa.
-Zmień stronę. Rozciągasz pośladek i lędźwie ugiętej nogi oraz zginacz biodra prostej.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/One_Knee_To_Chest/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/One_Knee_To_Chest/1.jpg']::TEXT[]), -- One_Knee_To_Chest
+Zmień stronę. Rozciągasz pośladek i lędźwie ugiętej nogi oraz zginacz biodra prostej.', ARRAY[]::TEXT[]), -- One_Knee_To_Chest
 ('11000000-0000-0000-0000-9439111d7f37', 'Wyciągnięcie z dłońmi nad głową', 'Stań prosto, spleć palce i odwróć dłonie do sufitu. Barki w dół, ręce prostuj w górę.
-Ściągnij kość ogonową w dół i ustabilizuj tułów, żeby rozciągnąć cały tułów z przodu i z tyłu.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Overhead_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Overhead_Stretch/1.jpg']::TEXT[]), -- Overhead_Stretch
+Ściągnij kość ogonową w dół i ustabilizuj tułów, żeby rozciągnąć cały tułów z przodu i z tyłu.', ARRAY[]::TEXT[]), -- Overhead_Stretch
 ('11000000-0000-0000-0000-a122207c762e', 'Podwinięcie miednicy do mostka', 'Połóż się na plecach, stopy na podłodze, pięty pod kolanami.
 Unieś tylko kość ogonową w stronę sufitu, rozciągając lędźwie (jeszcze nie cały kręgosłup). Wciągnij brzuch.
-Żeby przejść do mostka, unieś cały kręgosłup oprócz szyi.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Pelvic_Tilt_Into_Bridge/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Pelvic_Tilt_Into_Bridge/1.jpg']::TEXT[]), -- Pelvic_Tilt_Into_Bridge
+Żeby przejść do mostka, unieś cały kręgosłup oprócz szyi.', ARRAY[]::TEXT[]), -- Pelvic_Tilt_Into_Bridge
 ('11000000-0000-0000-0000-5e1ef5bb8932', 'Rozciąganie mięśni strzałkowych z paskiem', 'Usiądź i załóż pasek, linkę lub gumę na jedną stopę. To pozycja wyjściowa.
-Z wyprostowaną nogą i piętą nad podłogą ciągnij pasek tak, żeby wewnętrzna krawędź stopy szła do ciebie. Wytrzymaj 10–20 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Peroneals_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Peroneals_Stretch/1.jpg']::TEXT[]), -- Peroneals_Stretch
+Z wyprostowaną nogą i piętą nad podłogą ciągnij pasek tak, żeby wewnętrzna krawędź stopy szła do ciebie. Wytrzymaj 10–20 s i zmień stronę.', ARRAY[]::TEXT[]), -- Peroneals_Stretch
 ('11000000-0000-0000-0000-07cdfc1bb45b', 'Rolowanie mięśni strzałkowych', 'Połóż się na boku, oparty na przedramieniu i na wałku pod zewnętrzną stroną goleni. Górną nogę połóż na dolnej albo postaw przed sobą. To pozycja wyjściowa.
-Unieś biodra i roluj boczną stronę goleni od kolana do kostki, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz drugą nogą.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Peroneals-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Peroneals-SMR/1.jpg']::TEXT[]), -- Peroneals-SMR
+Unieś biodra i roluj boczną stronę goleni od kolana do kostki, zatrzymując się w napiętych miejscach na 10–30 s. Powtórz drugą nogą.', ARRAY[]::TEXT[]), -- Peroneals-SMR
 ('11000000-0000-0000-0000-508069c1975e', 'Rolowanie mięśnia gruszkowatego', 'Usiądź pośladkami na wałku, kolana ugięte, kostka jednej nogi założona na kolano drugiej. To pozycja wyjściowa.
-Przenieś ciężar na stronę założonej nogi i roluj pośladek, aż poczujesz napięcie w górnej części. Możesz przyciągać ugięte kolano ręką do klatki. Wytrzymaj 10–30 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Piriformis-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Piriformis-SMR/1.jpg']::TEXT[]), -- Piriformis-SMR
+Przenieś ciężar na stronę założonej nogi i roluj pośladek, aż poczujesz napięcie w górnej części. Możesz przyciągać ugięte kolano ręką do klatki. Wytrzymaj 10–30 s i zmień stronę.', ARRAY[]::TEXT[]), -- Piriformis-SMR
 ('11000000-0000-0000-0000-a70194ebf034', 'Rozciąganie mięśnia piszczelowego tylnego z paskiem', 'Usiądź i załóż pasek, linkę lub gumę na jedną stopę. To pozycja wyjściowa.
-Z wyprostowaną nogą i piętą nad podłogą ciągnij pasek tak, żeby zewnętrzna krawędź stopy szła do ciebie. Wytrzymaj 10–20 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Posterior_Tibialis_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Posterior_Tibialis_Stretch/1.jpg']::TEXT[]), -- Posterior_Tibialis_Stretch
+Z wyprostowaną nogą i piętą nad podłogą ciągnij pasek tak, żeby zewnętrzna krawędź stopy szła do ciebie. Wytrzymaj 10–20 s i zmień stronę.', ARRAY[]::TEXT[]), -- Posterior_Tibialis_Stretch
 ('11000000-0000-0000-0000-b5c3abbc6906', 'Piramida na piłce', 'Przetocz się tułowiem do przodu na piłkę gimnastyczną, aż biodra znajdą się na jej szczycie — to najwyższy punkt ciała.
-Oprzyj dłonie i stopy na podłodze. Ręce i nogi mogą być lekko ugięte albo proste, zależnie od rozmiaru piłki i twojej gibkości. Przy okazji wzmacniasz stabilizację tułowia i barków.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Pyramid/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Pyramid/1.jpg']::TEXT[]), -- Pyramid
+Oprzyj dłonie i stopy na podłodze. Ręce i nogi mogą być lekko ugięte albo proste, zależnie od rozmiaru piłki i twojej gibkości. Przy okazji wzmacniasz stabilizację tułowia i barków.', ARRAY[]::TEXT[]), -- Pyramid
 ('11000000-0000-0000-0000-9556ce1f812c', 'Rolowanie czworogłowego uda', 'Połóż się przodem, oparty na dłoniach lub przedramionach, wałek pod przodem jednego uda, stopa nad podłogą. Rozluźnij nogę. To pozycja wyjściowa.
-Przenieś na rolowaną nogę tyle ciężaru, ile wytrzymasz, i roluj od kolana do biodra, zatrzymując się w napiętych miejscach na 10–30 s. Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Quadriceps-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Quadriceps-SMR/1.jpg']::TEXT[]), -- Quadriceps-SMR
+Przenieś na rolowaną nogę tyle ciężaru, ile wytrzymasz, i roluj od kolana do biodra, zatrzymując się w napiętych miejscach na 10–30 s. Zmień stronę.', ARRAY[]::TEXT[]), -- Quadriceps-SMR
 ('11000000-0000-0000-0000-0bbd675782ca', 'Wznosy nogi w tył w klęku podpartym', 'Uklęknij w podporze na macie, wzrok w przód, kolana zgięte pod kątem 90°. To pozycja wyjściowa.
-Wyprostuj jedną nogę w górę i w tył, prostując kolano i biodro. Zrób 5–10 powtórzeń i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Rear_Leg_Raises/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Rear_Leg_Raises/1.jpg']::TEXT[]), -- Rear_Leg_Raises
+Wyprostuj jedną nogę w górę i w tył, prostując kolano i biodro. Zrób 5–10 powtórzeń i zmień stronę.', ARRAY[]::TEXT[]), -- Rear_Leg_Raises
 ('11000000-0000-0000-0000-1b2227e6b1a5', 'Rolowanie górnej części pleców', 'Połóż się na plecach z wałkiem pod górną częścią pleców. Skrzyżuj ręce przed sobą, wysuwając barki do przodu. To pozycja wyjściowa.
-Unieś biodra, ciężar na wałku. Przenoś ciężar raz na jedną, raz na drugą stronę, rolując środek i górę pleców. Zatrzymuj się w napiętych miejscach na 10–30 s.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Rhomboids-SMR/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Rhomboids-SMR/1.jpg']::TEXT[]), -- Rhomboids-SMR
+Unieś biodra, ciężar na wałku. Przenoś ciężar raz na jedną, raz na drugą stronę, rolując środek i górę pleców. Zatrzymuj się w napiętych miejscach na 10–30 s.', ARRAY[]::TEXT[]), -- Rhomboids-SMR
 ('11000000-0000-0000-0000-221bbfc109be', 'Przeprost barków z kijem', 'Stań prosto ze złączonymi nogami, trzymając drążek lub kij od szczotki.
 Trzymaj kij za biodrami nachwytem, szerzej niż na szerokość barków, kciuki na zewnątrz.
-Powoli unoś ręce za plecami w górę. Nie forsuj, kiedy robi się ciężko.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Round_The_World_Shoulder_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Round_The_World_Shoulder_Stretch/1.jpg']::TEXT[]), -- Round_The_World_Shoulder_Stretch
+Powoli unoś ręce za plecami w górę. Nie forsuj, kiedy robi się ciężko.', ARRAY[]::TEXT[]), -- Round_The_World_Shoulder_Stretch
 ('11000000-0000-0000-0000-f219a810e5bc', 'Rozciąganie biegacza', 'Najłatwiej wejść w pozycję ze stania: cofnij jedną nogę i powoli opuść tułów w stronę podłogi.
 Przednia pięta zostaje na podłodze (jeśli się unosi, cofnij tylną nogę dalej).
-Połóż dłonie po obu stronach przedniej stopy. Żeby pogłębić, unieś pośladki w stronę sufitu i powoli je opuść. Rozciągasz zginacz biodra tylnej nogi oraz tył uda i pośladek przedniej.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Runners_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Runners_Stretch/1.jpg']::TEXT[]), -- Runners_Stretch
+Połóż dłonie po obu stronach przedniej stopy. Żeby pogłębić, unieś pośladki w stronę sufitu i powoli je opuść. Rozciągasz zginacz biodra tylnej nogi oraz tył uda i pośladek przedniej.', ARRAY[]::TEXT[]), -- Runners_Stretch
 ('11000000-0000-0000-0000-0399c7e574c1', 'Nożyce pionowe', 'Połóż się na plecach na macie, ręce wyprostowane wzdłuż boków, dłonie w dół — ręce przez cały czas się nie ruszają.
 Z lekko ugiętymi kolanami unieś nogi tak, żeby pięty były ok. 15 cm nad podłogą. To pozycja wyjściowa.
 Unieś lewą nogę do ok. 45°, a prawą opuść, aż pięta będzie kilka centymetrów nad podłogą.
 Zamień nogi. Pamiętaj o oddychaniu.
-Zrób zaplanowaną liczbę powtórzeń.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Scissor_Kick/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Scissor_Kick/1.jpg']::TEXT[]), -- Scissor_Kick
+Zrób zaplanowaną liczbę powtórzeń.', ARRAY[]::TEXT[]), -- Scissor_Kick
 ('11000000-0000-0000-0000-6f688612dd77', 'Rozciąganie łydki w siadzie', 'Usiądź prosto na macie.
 Zegnij jedno kolano i postaw stopę na podłodze, żeby ustabilizować tułów.
 Drugą nogę wyprostuj i przyciągnij palce stopy do siebie.
-Gumą, ręcznikiem lub dłonią (jeśli sięgasz) przyciągaj palce do siebie. Wytrzymaj 10–20 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Seated_Calf_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Seated_Calf_Stretch/1.jpg']::TEXT[]), -- Seated_Calf_Stretch
+Gumą, ręcznikiem lub dłonią (jeśli sięgasz) przyciągaj palce do siebie. Wytrzymaj 10–20 s i zmień stronę.', ARRAY[]::TEXT[]), -- Seated_Calf_Stretch
 ('11000000-0000-0000-0000-1b4319cb8911', 'Skłon do jednej nogi w siadzie', 'Usiądź na macie, prawa noga wyprostowana przed sobą, lewa ugięta, stopa przy wewnętrznej stronie prawego uda.
-Pochyl się z bioder i sięgaj do kostki, aż poczujesz rozciąganie tyłu uda. Wytrzymaj 15 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Seated_Floor_Hamstring_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Seated_Floor_Hamstring_Stretch/1.jpg']::TEXT[]), -- Seated_Floor_Hamstring_Stretch
+Pochyl się z bioder i sięgaj do kostki, aż poczujesz rozciąganie tyłu uda. Wytrzymaj 15 s i zmień stronę.', ARRAY[]::TEXT[]), -- Seated_Floor_Hamstring_Stretch
 ('11000000-0000-0000-0000-5e04720b26bf', 'Rozciąganie tyłu uda i łydki w siadzie z paskiem', 'Załóż pasek, linkę lub gumę na jedną stopę i usiądź z wyprostowanymi nogami. To pozycja wyjściowa.
-Lekko pochyl się do przodu i ciągnij pasek, przyciągając palce stopy do siebie. Wytrzymaj 10–20 s i zmień nogę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Seated_Hamstring_and_Calf_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Seated_Hamstring_and_Calf_Stretch/1.jpg']::TEXT[]), -- Seated_Hamstring_and_Calf_Stretch
+Lekko pochyl się do przodu i ciągnij pasek, przyciągając palce stopy do siebie. Wytrzymaj 10–20 s i zmień nogę.', ARRAY[]::TEXT[]), -- Seated_Hamstring_and_Calf_Stretch
 ('11000000-0000-0000-0000-9ca1af1bc819', 'Skłon w bok w siadzie motyla', 'Usiądź prosto na macie.
 Złącz podeszwy stóp ok. 15–20 cm przed biodrami.
 Jedną dłoń połóż na podłodze obok siebie, drugą za głową.
-Unoś łokieć do sufitu, przechylając tułów w drugą stronę. Wytrzymaj 10–20 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Seated_Overhead_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Seated_Overhead_Stretch/1.jpg']::TEXT[]), -- Seated_Overhead_Stretch
+Unoś łokieć do sufitu, przechylając tułów w drugą stronę. Wytrzymaj 10–20 s i zmień stronę.', ARRAY[]::TEXT[]), -- Seated_Overhead_Stretch
 ('11000000-0000-0000-0000-79a562279df2', 'Krążenia barków', 'Z rozluźnionymi barkami i rękami luźno wzdłuż tułowia (albo na kolanach, jeśli siedzisz) krąż barkami: do przodu, w górę, do tyłu i w dół.
-Zmień kierunek. Możesz krążyć barkami naprzemiennie albo oboma naraz.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Shoulder_Circles/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Shoulder_Circles/1.jpg']::TEXT[]), -- Shoulder_Circles
-('11000000-0000-0000-0000-d7cd20fd665c', 'Unoszenie barków', 'Z rękami luźno wzdłuż tułowia unieś barki do uszu i opuść je.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Shoulder_Raise/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Shoulder_Raise/1.jpg']::TEXT[]), -- Shoulder_Raise
-('11000000-0000-0000-0000-51e72f42101a', 'Rozciąganie barku', 'Przełóż wyprostowaną lewą rękę w poprzek ciała i przytrzymaj ją.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Shoulder_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Shoulder_Stretch/1.jpg']::TEXT[]), -- Shoulder_Stretch
+Zmień kierunek. Możesz krążyć barkami naprzemiennie albo oboma naraz.', ARRAY[]::TEXT[]), -- Shoulder_Circles
+('11000000-0000-0000-0000-d7cd20fd665c', 'Unoszenie barków', 'Z rękami luźno wzdłuż tułowia unieś barki do uszu i opuść je.', ARRAY[]::TEXT[]), -- Shoulder_Raise
+('11000000-0000-0000-0000-51e72f42101a', 'Rozciąganie barku', 'Przełóż wyprostowaną lewą rękę w poprzek ciała i przytrzymaj ją.', ARRAY[]::TEXT[]), -- Shoulder_Stretch
 ('11000000-0000-0000-0000-c50141138b40', 'Wymachy nogi w bok', 'Stań na jednej nodze przy krześle, możesz się go przytrzymać. To pozycja wyjściowa.
 Wyprostowaną nogą zrób wymach jak najdalej w bok, a potem w dół i przed nogę podporową.
-Powtórz 5–10 razy, zwiększając zakres ruchu.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Side_Leg_Raises/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Side_Leg_Raises/1.jpg']::TEXT[]), -- Side_Leg_Raises
+Powtórz 5–10 razy, zwiększając zakres ruchu.', ARRAY[]::TEXT[]), -- Side_Leg_Raises
 ('11000000-0000-0000-0000-03c3bd7b8883', 'Rozciąganie pachwiny w leżeniu na boku', 'Połóż się na prawym boku i zegnij prawe kolano przed sobą, żeby ustabilizować tułów.
 Oprzyj głowę na prawej dłoni lub barku. Unieś lewą nogę i złap ją pod kolanem (łatwiej) albo za stopę (trudniej).
-Przyciągaj lewe kolano do lewego barku. Żeby pogłębić, wyprostuj lewą nogę. Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Side_Lying_Groin_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Side_Lying_Groin_Stretch/1.jpg']::TEXT[]), -- Side_Lying_Groin_Stretch
+Przyciągaj lewe kolano do lewego barku. Żeby pogłębić, wyprostuj lewą nogę. Zmień stronę.', ARRAY[]::TEXT[]), -- Side_Lying_Groin_Stretch
 ('11000000-0000-0000-0000-9e88ce270804', 'Rozciąganie boku szyi', 'Rozluźnij barki i delikatnie przechyl głowę w stronę barku.
-Pomóż sobie, lekko dociągając głowę dłonią.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Side_Neck_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Side_Neck_Stretch/1.jpg']::TEXT[]), -- Side_Neck_Stretch
+Pomóż sobie, lekko dociągając głowę dłonią.', ARRAY[]::TEXT[]), -- Side_Neck_Stretch
 ('11000000-0000-0000-0000-928ab661df0d', 'Rozciąganie z ciągnięciem nadgarstka', 'Najlepiej na stojąco. Przełóż lewą rękę przed sobą przez środek ciała i złap lewy nadgarstek prawą dłonią na wysokości bioder. Zacznij z ugiętą lewą ręką.
-Powoli prostuj ją, ciągnij i unoś do wysokości barku. Rozciąganie ma iść z pleców, nie z barku — nie ciągnij za mocno. Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Side_Wrist_Pull/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Side_Wrist_Pull/1.jpg']::TEXT[]), -- Side_Wrist_Pull
+Powoli prostuj ją, ciągnij i unoś do wysokości barku. Rozciąganie ma iść z pleców, nie z barku — nie ciągnij za mocno. Zmień stronę.', ARRAY[]::TEXT[]), -- Side_Wrist_Pull
 ('11000000-0000-0000-0000-3d86604a50b4', 'Rozciąganie boku w leżeniu na boku', 'Połóż się na lewym boku, lewe kolano ugięte przed sobą — stabilizuje tułów (pomóż sobie mięśniami brzucha).
-Wyprostuj prawą nogę i oprzyj stopę na podłodze za lewą. Prawą rękę wyprostuj za głowę i delikatnie ciągnij za prawy nadgarstek, rozciągając cały prawy bok. Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Side-Lying_Floor_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Side-Lying_Floor_Stretch/1.jpg']::TEXT[]), -- Side-Lying_Floor_Stretch
+Wyprostuj prawą nogę i oprzyj stopę na podłodze za lewą. Prawą rękę wyprostuj za głowę i delikatnie ciągnij za prawy nadgarstek, rozciągając cały prawy bok. Zmień stronę.', ARRAY[]::TEXT[]), -- Side-Lying_Floor_Stretch
 ('11000000-0000-0000-0000-6aba631e65cd', 'Półprzysiady', 'Stań w rozkroku na szerokość barków. To pozycja wyjściowa.
 Zegnij kolana i biodra, siadając biodrami do tyłu.
-Zejdź tylko część drogi, powyżej równoległej, i szybko wróć do pozycji wyjściowej. Zrób 5–10 powtórzeń.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Sit_Squats/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Sit_Squats/1.jpg']::TEXT[]), -- Sit_Squats
+Zejdź tylko część drogi, powyżej równoległej, i szybko wróć do pozycji wyjściowej. Zrób 5–10 powtórzeń.', ARRAY[]::TEXT[]), -- Sit_Squats
 ('11000000-0000-0000-0000-15fa13a98ebb', 'Skręt kręgosłupa na krześle', 'Usiądź na krześle z prostymi plecami, stopy na podłodze.
 Spleć dłonie za głową, łokcie na boki, broda w dół.
 Skręć tułów w jedną stronę jak najdalej, ok. 3 razy. Potem pochyl się i skręć tak, żeby sięgnąć łokciem do podłogi po wewnętrznej stronie kolana.
-Wróć do siadu prostego i powtórz w drugą stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Spinal_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Spinal_Stretch/1.jpg']::TEXT[]), -- Spinal_Stretch
+Wróć do siadu prostego i powtórz w drugą stronę.', ARRAY[]::TEXT[]), -- Spinal_Stretch
 ('11000000-0000-0000-0000-28a867174d50', 'Wykroki z przeskokiem', 'Ze stania przeskocz do wykroku — jedna noga z przodu, druga z tyłu — uginając kolana i lekko opuszczając biodra.
-Na dole od razu się odbij, w skoku zamień nogi. Zrób 5–10 powtórzeń na nogę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Split_Squats/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Split_Squats/1.jpg']::TEXT[]), -- Split_Squats
+Na dole od razu się odbij, w skoku zamień nogi. Zrób 5–10 powtórzeń na nogę.', ARRAY[]::TEXT[]), -- Split_Squats
 ('11000000-0000-0000-0000-7c75c6e8dad7', 'Rozciąganie bicepsów w staniu', 'Spleć dłonie za plecami, wyprostuj ręce i obróć je tak, żeby dłonie były skierowane w dół.
-Unoś ręce, aż poczujesz rozciąganie bicepsów, i wytrzymaj.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Biceps_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Biceps_Stretch/1.jpg']::TEXT[]), -- Standing_Biceps_Stretch
+Unoś ręce, aż poczujesz rozciąganie bicepsów, i wytrzymaj.', ARRAY[]::TEXT[]), -- Standing_Biceps_Stretch
 ('11000000-0000-0000-0000-ce3d1a59ba33', 'Rozciąganie czworogłowego uda z nogą na ławce', 'Stań tyłem do ławki lub stopnia, ok. 60–90 cm od niej.
 Unieś jedną nogę do tyłu i oprzyj stopę na ławce — grzbietem albo palcami, jak ci wygodniej.
-Kolano nogi podporowej lekko ugięte, nie wysuwaj go przed palce. Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Elevated_Quad_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Elevated_Quad_Stretch/1.jpg']::TEXT[]), -- Standing_Elevated_Quad_Stretch
+Kolano nogi podporowej lekko ugięte, nie wysuwaj go przed palce. Zmień stronę.', ARRAY[]::TEXT[]), -- Standing_Elevated_Quad_Stretch
 ('11000000-0000-0000-0000-9120cffe4a28', 'Rozciąganie łydki z piętą na stopniu', 'Postaw prawą piętę na stopniu z wyprostowanym kolanem i pochyl się, łapiąc prawą dłonią palce prawej stopy. Lewe kolano lekko ugięte, plecy proste.
 Ciężar ciała na lewej nodze, lewa dłoń na lewym udzie.
-Przyciągaj palce prawej stopy w stronę kolana, aż poczujesz rozciąganie łydki.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Gastrocnemius_Calf_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Gastrocnemius_Calf_Stretch/1.jpg']::TEXT[]), -- Standing_Gastrocnemius_Calf_Stretch
+Przyciągaj palce prawej stopy w stronę kolana, aż poczujesz rozciąganie łydki.', ARRAY[]::TEXT[]), -- Standing_Gastrocnemius_Calf_Stretch
 ('11000000-0000-0000-0000-12f111e78677', 'Rozciąganie tyłu uda i łydki w staniu z paskiem', 'Załóż pasek, gumę lub linkę na jedną stopę i wysuń ją do przodu.
 Ugnij tylną nogę, przednia zostaje prosta. Unieś palce przedniej stopy i pochyl się do przodu.
-Ciągnij pasek za grzbiet stopy, żeby pogłębić rozciąganie łydki. Wytrzymaj 10–20 s i zmień nogę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Hamstring_and_Calf_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Hamstring_and_Calf_Stretch/1.jpg']::TEXT[]), -- Standing_Hamstring_and_Calf_Stretch
+Ciągnij pasek za grzbiet stopy, żeby pogłębić rozciąganie łydki. Wytrzymaj 10–20 s i zmień nogę.', ARRAY[]::TEXT[]), -- Standing_Hamstring_and_Calf_Stretch
 ('11000000-0000-0000-0000-d949138a8320', 'Krążenia bioder w staniu', 'Stań na jednej nodze, trzymając się pionowego oparcia.
 Unieś wolne kolano do 90°. To pozycja wyjściowa.
 Otwórz biodro jak najszerzej, rysując kolanem duże koło.
-Zrób powoli kilka powtórzeń i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Hip_Circles/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Hip_Circles/1.jpg']::TEXT[]), -- Standing_Hip_Circles
+Zrób powoli kilka powtórzeń i zmień stronę.', ARRAY[]::TEXT[]), -- Standing_Hip_Circles
 ('11000000-0000-0000-0000-5dbe345168cb', 'Rozciąganie zginaczy biodra w staniu', 'Stań prosto, kręgosłup pionowo, lewa stopa lekko przed prawą.
-Zegnij oba kolana i unieś tylną piętę, wypychając prawe biodro do przodu. To lekkie rozciąganie — trudno rozluźnić zginacz biodra, stojąc na nim. Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Hip_Flexors/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Hip_Flexors/1.jpg']::TEXT[]), -- Standing_Hip_Flexors
+Zegnij oba kolana i unieś tylną piętę, wypychając prawe biodro do przodu. To lekkie rozciąganie — trudno rozluźnić zginacz biodra, stojąc na nim. Zmień stronę.', ARRAY[]::TEXT[]), -- Standing_Hip_Flexors
 ('11000000-0000-0000-0000-544e2b87fca5', 'Skłon w bok w staniu', 'Stań w rozkroku nieco szerszym niż biodra, kolana lekko ugięte.
 Prawą dłoń połóż na prawym biodrze, żeby podeprzeć kręgosłup.
 Unieś lewą rękę pionowo i połóż lewą dłoń za głową. Trzymając ją tam, przechyl tułów w prawo.
-Ciężar równo na obu nogach (nie wypychaj lewego biodra). Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Lateral_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Lateral_Stretch/1.jpg']::TEXT[]), -- Standing_Lateral_Stretch
+Ciężar równo na obu nogach (nie wypychaj lewego biodra). Zmień stronę.', ARRAY[]::TEXT[]), -- Standing_Lateral_Stretch
 ('11000000-0000-0000-0000-29b7933c31d3', 'Podwinięcie miednicy w staniu', 'Stań w rozkroku na szerokość bioder.
 Lekko ugnij kolana, żeby były miękkie i sprężyste.
-Kilka razy przechyl miednicę do przodu i do tyłu, potem przytrzymaj kość ogonową podwiniętą do przodu.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Pelvic_Tilt/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Pelvic_Tilt/1.jpg']::TEXT[]), -- Standing_Pelvic_Tilt
+Kilka razy przechyl miednicę do przodu i do tyłu, potem przytrzymaj kość ogonową podwiniętą do przodu.', ARRAY[]::TEXT[]), -- Standing_Pelvic_Tilt
 ('11000000-0000-0000-0000-6eec4d26bccd', 'Rozciąganie płaszczkowatego i ścięgna Achillesa w staniu', 'Stań w rozkroku na szerokość bioder, jedna stopa lekko przed drugą.
-Ugnij oba kolana, tylna pięta zostaje na podłodze. Zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Soleus_And_Achilles_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Soleus_And_Achilles_Stretch/1.jpg']::TEXT[]), -- Standing_Soleus_And_Achilles_Stretch
+Ugnij oba kolana, tylna pięta zostaje na podłodze. Zmień stronę.', ARRAY[]::TEXT[]), -- Standing_Soleus_And_Achilles_Stretch
 ('11000000-0000-0000-0000-1511a9ae64c9', 'Próżnia brzuszna', 'Stań prosto w rozkroku na szerokość barków, dłonie na biodrach. To pozycja wyjściowa.
 Powoli nabierz jak najwięcej powietrza, a potem zrób pełny wydech, wciągając brzuch jak najmocniej — jakby pępek miał dotknąć kręgosłupa. Przytrzymaj.
 Jedno napięcie trwa ok. 20 s; w trakcie oddychaj spokojnie. Potem zrób wdech i rozluźnij brzuch.
 Z czasem wydłużaj napięcie do 40–60 s.
-Zrób zaplanowaną liczbę serii.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Stomach_Vacuum/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Stomach_Vacuum/1.jpg']::TEXT[]), -- Stomach_Vacuum
+Zrób zaplanowaną liczbę serii.', ARRAY[]::TEXT[]), -- Stomach_Vacuum
 ('11000000-0000-0000-0000-27d5233ddd89', 'Superman', 'Połóż się przodem na macie, ręce wyprostowane przed sobą. To pozycja wyjściowa.
 Jednocześnie unieś ręce, nogi i klatkę nad podłogę i wytrzymaj 2 s, napinając lędźwie. Wydech przy unoszeniu.
 Powoli opuść ręce, nogi i klatkę, robiąc wdech.
-Zrób zaplanowaną liczbę powtórzeń.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Superman/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Superman/1.jpg']::TEXT[]), -- Superman
+Zrób zaplanowaną liczbę powtórzeń.', ARRAY[]::TEXT[]), -- Superman
 ('11000000-0000-0000-0000-8bcbd77ffa3f', 'Skłon w siadzie rozkrocznym', 'Usiądź prosto z nogami rozłożonymi w szerokie V.
-Z dłońmi na podłodze pochyl się jak najdalej do przodu. Wytrzymaj 10–20 s.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/The_Straddle/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/The_Straddle/1.jpg']::TEXT[]), -- The_Straddle
+Z dłońmi na podłodze pochyl się jak najdalej do przodu. Wytrzymaj 10–20 s.', ARRAY[]::TEXT[]), -- The_Straddle
 ('11000000-0000-0000-0000-fc6dd6c26711', 'Sięganie do stóp w leżeniu', 'Połóż się na plecach na macie, ręce wzdłuż boków, dłonie w dół.
 Ze złączonymi nogami powoli unieś je prawie pionowo, kolana lekko ugięte, podeszwy równolegle do podłogi.
 Unieś wyprostowane ręce pod kątem ok. 45° do podłogi. To pozycja wyjściowa.
 Z lędźwiami przyciśniętymi do podłogi powoli unieś tułów i sięgnij dłońmi do palców stóp, robiąc wydech.
 Powoli wróć do pozycji wyjściowej z wdechem, ręce wciąż wyprostowane w stronę stóp.
-Zrób zaplanowaną liczbę powtórzeń.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Toe_Touchers/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Toe_Touchers/1.jpg']::TEXT[]), -- Toe_Touchers
+Zrób zaplanowaną liczbę powtórzeń.', ARRAY[]::TEXT[]), -- Toe_Touchers
 ('11000000-0000-0000-0000-6b55352c34f6', 'Skręty tułowia z piłką', 'Stań prosto, trzymając piłkę gimnastyczną w wyprostowanych rękach przed sobą. To pozycja wyjściowa.
-Skręć tułów w jedną stronę, wzrokiem podążając za piłką, potem w drugą. Zrób 10–20 powtórzeń.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Torso_Rotation/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Torso_Rotation/1.jpg']::TEXT[]), -- Torso_Rotation
-('11000000-0000-0000-0000-2fa71ccdbec4', 'Rozciąganie tricepsa w poprzek ciała', 'Przełóż prawą rękę w poprzek ciała nad lewy bark i przytrzymaj łokieć lewą dłonią, aż poczujesz rozciąganie tricepsa. Zmień rękę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Tricep_Side_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Tricep_Side_Stretch/1.jpg']::TEXT[]), -- Tricep_Side_Stretch
-('11000000-0000-0000-0000-e08455189883', 'Rozciąganie tricepsa za głową', 'Sięgnij dłonią za głowę, złap łokieć drugą ręką i delikatnie ciągnij. Wytrzymaj 10–20 s i zmień stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Triceps_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Triceps_Stretch/1.jpg']::TEXT[]), -- Triceps_Stretch
-('11000000-0000-0000-0000-8b0ac2dc9868', 'Rozciąganie górnej części pleców', 'Spleć palce, kciuki w dół, i wyciągnij dłonie przed siebie, zaokrąglając barki.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Upper_Back_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Upper_Back_Stretch/1.jpg']::TEXT[]), -- Upper_Back_Stretch
+Skręć tułów w jedną stronę, wzrokiem podążając za piłką, potem w drugą. Zrób 10–20 powtórzeń.', ARRAY[]::TEXT[]), -- Torso_Rotation
+('11000000-0000-0000-0000-2fa71ccdbec4', 'Rozciąganie tricepsa w poprzek ciała', 'Przełóż prawą rękę w poprzek ciała nad lewy bark i przytrzymaj łokieć lewą dłonią, aż poczujesz rozciąganie tricepsa. Zmień rękę.', ARRAY[]::TEXT[]), -- Tricep_Side_Stretch
+('11000000-0000-0000-0000-e08455189883', 'Rozciąganie tricepsa za głową', 'Sięgnij dłonią za głowę, złap łokieć drugą ręką i delikatnie ciągnij. Wytrzymaj 10–20 s i zmień stronę.', ARRAY[]::TEXT[]), -- Triceps_Stretch
+('11000000-0000-0000-0000-8b0ac2dc9868', 'Rozciąganie górnej części pleców', 'Spleć palce, kciuki w dół, i wyciągnij dłonie przed siebie, zaokrąglając barki.', ARRAY[]::TEXT[]), -- Upper_Back_Stretch
 ('11000000-0000-0000-0000-f6602e81b88f', 'Skłon z obejmowaniem ud', 'W siadzie pochyl się i obejmij uda od spodu obiema rękami.
-Kolana razem, nogi wyprostowane — opuszczaj klatkę do kolan. Odpychając plecy od kolan, rozciągniesz też środek pleców.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Upper_Back-Leg_Grab/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Upper_Back-Leg_Grab/1.jpg']::TEXT[]), -- Upper_Back-Leg_Grab
+Kolana razem, nogi wyprostowane — opuszczaj klatkę do kolan. Odpychając plecy od kolan, rozciągniesz też środek pleców.', ARRAY[]::TEXT[]), -- Upper_Back-Leg_Grab
 ('11000000-0000-0000-0000-1db2521fac91', 'Wiatraki w leżeniu', 'Połóż się na plecach, ręce rozłożone w bok, nogi proste. To pozycja wyjściowa.
 Unieś jedną nogę i szybko przełóż ją w poprzek ciała, próbując dotknąć podłogi przy przeciwnej dłoni.
-Wróć i powtórz drugą nogą. Zrób naprzemiennie 10–20 powtórzeń.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Windmills/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Windmills/1.jpg']::TEXT[]), -- Windmills
+Wróć i powtórz drugą nogą. Zrób naprzemiennie 10–20 powtórzeń.', ARRAY[]::TEXT[]), -- Windmills
 ('11000000-0000-0000-0000-79e4e5043ef4', 'Najlepsze rozciąganie świata', 'Ćwiczenie w trzech częściach. Zrób wykrok: przednia stopa cała na podłodze, tylna na palcach. Zejdź nisko, aż tylne kolano prawie dotknie podłogi; tułów wyprostowany. Wytrzymaj 10–20 s.
 Połóż na podłodze rękę po stronie przedniej nogi, łokieć przy stopie. Drugą dłoń oprzyj o podłogę równolegle do przedniej nogi.
-Po 10–20 s połóż dłonie po obu stronach przedniej stopy, unieś jej palce i wyprostuj przednią nogę (w razie potrzeby przestaw tylną). Wytrzymaj 10–20 s i powtórz całość na drugą stronę.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Worlds_Greatest_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Worlds_Greatest_Stretch/1.jpg']::TEXT[]), -- Worlds_Greatest_Stretch
+Po 10–20 s połóż dłonie po obu stronach przedniej stopy, unieś jej palce i wyprostuj przednią nogę (w razie potrzeby przestaw tylną). Wytrzymaj 10–20 s i powtórz całość na drugą stronę.', ARRAY[]::TEXT[]), -- Worlds_Greatest_Stretch
 ('11000000-0000-0000-0000-0d59adbbb2d9', 'Krążenia nadgarstków', 'Stań prosto w rozkroku na szerokość barków. Unieś ręce w bok do wysokości barków — ciało tworzy literę T, dłonie w dół. To pozycja wyjściowa.
 Nie ruszając niczym poza nadgarstkami, krąż nimi do przodu, jakbyś rysował dłońmi koła. Oddychaj swobodnie.
-Zrób zaplanowaną liczbę powtórzeń.', ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Wrist_Circles/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Wrist_Circles/1.jpg']::TEXT[]) -- Wrist_Circles
+Zrób zaplanowaną liczbę powtórzeń.', ARRAY[]::TEXT[]) -- Wrist_Circles
 ON CONFLICT ("id") DO NOTHING;
-
--- Ankle_On_The_Knee
-UPDATE "Exercise" SET "media" = ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Ankle_On_The_Knee/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Ankle_On_The_Knee/1.jpg']::TEXT[]
-WHERE "id" = '10000000-0000-0000-0000-000000000014' AND cardinality("media") = 0;
-
--- Childs_Pose
-UPDATE "Exercise" SET "media" = ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Childs_Pose/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Childs_Pose/1.jpg']::TEXT[]
-WHERE "id" = '10000000-0000-0000-0000-00000000000b' AND cardinality("media") = 0;
-
--- Hamstring_Stretch
-UPDATE "Exercise" SET "media" = ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Hamstring_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Hamstring_Stretch/1.jpg']::TEXT[]
-WHERE "id" = '10000000-0000-0000-0000-000000000015' AND cardinality("media") = 0;
-
--- Hug_Knees_To_Chest
-UPDATE "Exercise" SET "media" = ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Hug_Knees_To_Chest/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Hug_Knees_To_Chest/1.jpg']::TEXT[]
-WHERE "id" = '10000000-0000-0000-0000-000000000013' AND cardinality("media") = 0;
-
--- Kneeling_Hip_Flexor
-UPDATE "Exercise" SET "media" = ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Kneeling_Hip_Flexor/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Kneeling_Hip_Flexor/1.jpg']::TEXT[]
-WHERE "id" = '10000000-0000-0000-0000-000000000009' AND cardinality("media") = 0;
-
--- Quad_Stretch
-UPDATE "Exercise" SET "media" = ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Quad_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Quad_Stretch/1.jpg']::TEXT[]
-WHERE "id" = '10000000-0000-0000-0000-000000000018' AND cardinality("media") = 0;
-
--- Standing_Toe_Touches
-UPDATE "Exercise" SET "media" = ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Toe_Touches/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Standing_Toe_Touches/1.jpg']::TEXT[]
-WHERE "id" = '10000000-0000-0000-0000-000000000008' AND cardinality("media") = 0;
-
--- Upward_Stretch
-UPDATE "Exercise" SET "media" = ARRAY['https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Upward_Stretch/0.jpg', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5/exercises/Upward_Stretch/1.jpg']::TEXT[]
-WHERE "id" = '10000000-0000-0000-0000-000000000007' AND cardinality("media") = 0;

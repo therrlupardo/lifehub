@@ -17,6 +17,7 @@ import { TrainingStreakService } from './training-streak.service';
 import {
   CreateSessionDto,
   ExerciseRequestDto,
+  parseBodyPartQuery,
   parseTrainingTypeQuery,
   RoutineRequestDto,
   UpdateSessionDto,
@@ -47,20 +48,30 @@ export class TrainingController {
   }
 
   /** The global exercise library, optionally filtered by name (`?search=`,
-   * case- and diacritics-insensitive). */
+   * case- and diacritics-insensitive), body part (`?bodyPart=`) and routine
+   * type (`?type=`). */
   @Get('exercises')
-  async listExercises(@Query('search') search?: string) {
-    return this.training.listExercises(search?.trim() || undefined);
+  async listExercises(
+    @Query('search') search?: string,
+    @Query('bodyPart') bodyPart?: string,
+    @Query('type') type?: string,
+  ) {
+    return this.training.listExercises({
+      search: search?.trim() || undefined,
+      bodyPart: parseBodyPartQuery(bodyPart),
+      type: parseTrainingTypeQuery(type),
+    });
   }
 
-  /** Adds a custom exercise (name, optional description and help link). */
+  /** Adds a custom exercise (name, training types, optional description,
+   * body parts and help link). */
   @Post('exercises')
   async createExercise(@Body() dto: ExerciseRequestDto) {
     validateCreateExercise(dto);
     return this.training.createExercise(dto);
   }
 
-  /** Patches an exercise's name, description and/or help link. */
+  /** Patches an exercise's name, description, help link and/or tags. */
   @Patch('exercises/:id')
   async updateExercise(
     @Param('id') id: string,

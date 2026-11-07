@@ -23,7 +23,8 @@ const ROUTINE: RoutineDto = {
         id: 'ex1',
         name: 'Kot-krowa',
         description: '',
-        media: [],
+        bodyParts: [],
+        trainingTypes: ['stretching'],
         helpUrl: null,
       },
     },
@@ -47,13 +48,25 @@ describe('TrainingService', () => {
   it('lists exercises', () => {
     let result: unknown;
     service.listExercises().subscribe((r) => (result = r));
-    httpMock
-      .expectOne('/api/training/exercises')
-      .flush([
-        { id: 'ex1', name: 'Plank', description: '', media: [], helpUrl: null },
-      ]);
+    httpMock.expectOne('/api/training/exercises').flush([
+      {
+        id: 'ex1',
+        name: 'Plank',
+        description: '',
+        bodyParts: [],
+        trainingTypes: ['stretching'],
+        helpUrl: null,
+      },
+    ]);
     expect(result).toEqual([
-      { id: 'ex1', name: 'Plank', description: '', media: [], helpUrl: null },
+      {
+        id: 'ex1',
+        name: 'Plank',
+        description: '',
+        bodyParts: [],
+        trainingTypes: ['stretching'],
+        helpUrl: null,
+      },
     ]);
   });
 
@@ -140,13 +153,24 @@ describe('TrainingService', () => {
     expect(result).toEqual(view);
   });
 
-  it('searches exercises by name through ?search=', () => {
-    service.listExercises(' kot ').subscribe();
+  it('filters exercises by name, body part and routine type', () => {
+    service
+      .listExercises({ search: ' kot ', bodyPart: 'back', type: 'stretching' })
+      .subscribe();
     const req = httpMock.expectOne(
       (request) =>
         request.url === '/api/training/exercises' &&
-        request.params.get('search') === 'kot',
+        request.params.get('search') === 'kot' &&
+        request.params.get('bodyPart') === 'back' &&
+        request.params.get('type') === 'stretching',
     );
+    req.flush([]);
+  });
+
+  it('leaves empty exercise filters out of the query', () => {
+    service.listExercises({ search: '  ', bodyPart: null }).subscribe();
+    const req = httpMock.expectOne('/api/training/exercises');
+    expect(req.request.params.keys()).toEqual([]);
     req.flush([]);
   });
 
@@ -183,7 +207,9 @@ describe('TrainingService', () => {
   });
 
   it('creates and patches exercises', () => {
-    service.createExercise({ name: 'Wall angel' }).subscribe();
+    service
+      .createExercise({ name: 'Wall angel', trainingTypes: ['strength'] })
+      .subscribe();
     const create = httpMock.expectOne('/api/training/exercises');
     expect(create.request.method).toBe('POST');
     create.flush({});

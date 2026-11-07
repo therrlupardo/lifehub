@@ -7,5 +7,5 @@ import type { TrainingType } from '@lifehub/domain';
 export const TRAINING_TYPE_LABEL: Record<TrainingType, string> = {
   stretching: 'Rozciąganie',
   strength: 'Siła',
-  hangboard: 'Hangboard',
+  hangboard: 'Chwytotablica',
 };

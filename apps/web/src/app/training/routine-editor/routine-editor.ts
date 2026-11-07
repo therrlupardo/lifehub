@@ -12,6 +12,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
+  isExerciseForTrainingType,
   ROUTINE_LIMITS,
   TRAINING_TYPES,
   type Exercise,
@@ -189,6 +190,21 @@ export class RoutineEditor {
       : null;
   });
 
+  /** Keys of item rows whose exercise is not offered to the routine's type —
+   * e.g. after switching the type. Warned about, never removed silently. */
+  protected readonly mismatchedItemKeys = computed(() => {
+    const type = this.type();
+    return new Set(
+      this.items()
+        .filter((item) => !isExerciseForTrainingType(item.exercise, type))
+        .map((item) => item.key),
+    );
+  });
+
+  protected readonly typeLabel = computed(
+    () => TRAINING_TYPE_LABEL[this.type()],
+  );
+
   /** Keys of item rows with an out-of-range parameter. */
   protected readonly invalidItemKeys = computed(
     () =>
@@ -270,9 +286,6 @@ export class RoutineEditor {
     return this.submitted() && this.invalidItemKeys().has(item.key);
   }
 
-  protected thumbnailOf(item: EditorItem): string | null {
-    return item.exercise.media[0] ?? null;
-  }
   // endregion
 
   // region save & delete

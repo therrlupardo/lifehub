@@ -101,13 +101,13 @@
     gap: 0.6rem;
   }
 
-  &__thumbnail {
-    flex: none;
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: 8px;
-    object-fit: cover;
-    background: var(--p-content-hover-background);
+  &__mismatch {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    font-size: 0.875rem;
+    color: var(--lh-warning);
   }
 
   &__item-name {

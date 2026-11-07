@@ -14,11 +14,22 @@ const LIBRARY: Exercise[] = [
     id: 'ex1',
     name: 'Kot-krowa',
     description: 'Krok 1',
-    media: ['https://example.test/kot/0.jpg'],
+    bodyParts: ['back'],
+    trainingTypes: ['stretching'],
     helpUrl: null,
   },
-  { id: 'ex2', name: 'Deska', description: '', media: [], helpUrl: null },
+  {
+    id: 'ex2',
+    name: 'Rozciąganie łydki',
+    description: '',
+    bodyParts: ['calves'],
+    trainingTypes: ['stretching'],
+    helpUrl: null,
+  },
 ];
+
+/** The library request of a stretching routine with no other filter. */
+const LIBRARY_URL = '/api/training/exercises?type=stretching';
 
 describe('ExercisePicker', () => {
   let httpMock: HttpTestingController;
@@ -40,6 +51,7 @@ describe('ExercisePicker', () => {
     fixture.componentInstance.picked.subscribe((exercise) =>
       picked.push(exercise),
     );
+    fixture.componentRef.setInput('type', 'stretching');
     fixture.componentRef.setInput('open', true);
   });
 
@@ -53,24 +65,50 @@ describe('ExercisePicker', () => {
   }
 
   async function loadLibrary(): Promise<void> {
-    (await awaitRequest(httpMock, '/api/training/exercises')).flush(LIBRARY);
+    (await awaitRequest(httpMock, LIBRARY_URL)).flush(LIBRARY);
     await fixture.whenStable();
   }
 
-  it('lists the library with thumbnails and picks an exercise', async () => {
+  it("lists the routine type's exercises without photos and picks one", async () => {
     await loadLibrary();
 
     const option = el('exercise-option-ex1');
-    expect(option?.querySelector('img')?.getAttribute('src')).toBe(
-      'https://example.test/kot/0.jpg',
-    );
-    expect(el('exercise-option-ex2')?.querySelector('img')).toBeNull();
+    expect(option?.querySelector('img')).toBeNull();
     option?.click();
 
     expect(picked.map((exercise) => exercise.id)).toEqual(['ex1']);
   });
 
-  it('searches the library through the API', async () => {
+  it('filters by one body part, "Wszystkie" clears it', async () => {
+    await loadLibrary();
+    expect(el('exercise-body-part-all')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+
+    el('exercise-body-part-calves')?.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    (
+      await awaitRequest(
+        httpMock,
+        '/api/training/exercises?bodyPart=calves&type=stretching',
+      )
+    ).flush([LIBRARY[1]]);
+    await fixture.whenStable();
+
+    expect(el('exercise-body-part-calves')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(el('exercise-option-ex1')).toBeNull();
+    expect(el('exercise-option-ex2')).toBeTruthy();
+
+    el('exercise-body-part-all')?.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    (await awaitRequest(httpMock, LIBRARY_URL)).flush(LIBRARY);
+    await fixture.whenStable();
+    expect(el('exercise-option-ex1')).toBeTruthy();
+  });
+
+  it('searches the library through the API, together with the type', async () => {
     await loadLibrary();
 
     const input = el<HTMLInputElement>('exercise-search');
@@ -81,9 +119,12 @@ describe('ExercisePicker', () => {
     // fixture unstable, so wait on the clock rather than `whenStable`).
     await new Promise((resolve) => setTimeout(resolve, 300));
 
-    (await awaitRequest(httpMock, '/api/training/exercises?search=kot')).flush([
-      LIBRARY[0],
-    ]);
+    (
+      await awaitRequest(
+        httpMock,
+        '/api/training/exercises?search=kot&type=stretching',
+      )
+    ).flush([LIBRARY[0]]);
     await fixture.whenStable();
 
     expect(el('exercise-option-ex1')).toBeTruthy();
@@ -99,7 +140,7 @@ describe('ExercisePicker', () => {
     expect(el('exercise-help')?.textContent).toContain('Krok 1');
   });
 
-  it('adds a custom exercise and picks it right away', async () => {
+  it('adds a custom exercise pre-set to the routine type and picks it right away', async () => {
     await loadLibrary();
 
     el('exercise-create')?.click();
@@ -114,20 +155,19 @@ describe('ExercisePicker', () => {
       (request) =>
         request.method === 'POST' && request.url === '/api/training/exercises',
     );
+    expect(create.request.body.trainingTypes).toEqual(['stretching']);
     const created: Exercise = {
       id: 'ex9',
       name: 'Wall angel',
       description: '',
-      media: [],
+      bodyParts: [],
+      trainingTypes: ['stretching'],
       helpUrl: null,
     };
     create.flush(created);
 
     expect(picked.map((exercise) => exercise.id)).toEqual(['ex9']);
     // The library reloads so the new exercise shows up next time.
-    (await awaitRequest(httpMock, '/api/training/exercises')).flush([
-      ...LIBRARY,
-      created,
-    ]);
+    (await awaitRequest(httpMock, LIBRARY_URL)).flush([...LIBRARY, created]);
   });
 });

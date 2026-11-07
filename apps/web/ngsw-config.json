@@ -23,16 +23,6 @@
       "resources": {
         "files": ["/icons/**", "/*.(svg|woff2)"]
       }
-    },
-    {
-      "name": "exercise-media",
-      "installMode": "lazy",
-      "updateMode": "lazy",
-      "resources": {
-        "urls": [
-          "https://raw.githubusercontent.com/yuhonas/free-exercise-db/**"
-        ]
-      }
     }
   ]
 }

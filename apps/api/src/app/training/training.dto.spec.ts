@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
   CreateSessionDto,
+  parseBodyPartQuery,
   parseTrainingTypeQuery,
   RoutineRequestDto,
   UpdateSessionDto,
@@ -154,13 +155,19 @@ describe('validateRoutineRequest', () => {
 });
 
 describe('validateCreateExercise / validateUpdateExercise', () => {
-  it('accepts a name with optional description and http(s) link', () => {
-    expect(() => validateCreateExercise({ name: 'Wall angel' })).not.toThrow();
+  const stretching = { trainingTypes: ['stretching' as const] };
+
+  it('accepts a name and type with optional description, body parts and http(s) link', () => {
+    expect(() =>
+      validateCreateExercise({ name: 'Wall angel', ...stretching }),
+    ).not.toThrow();
     expect(() =>
       validateCreateExercise({
         name: 'Wall angel',
         description: 'Plecy przy ścianie.',
         helpUrl: 'https://www.youtube.com/watch?v=abc',
+        bodyParts: ['shoulders', 'back'],
+        trainingTypes: ['stretching', 'strength'],
       }),
     ).not.toThrow();
   });
@@ -170,16 +177,60 @@ describe('validateCreateExercise / validateUpdateExercise', () => {
     expect(() => validateUpdateExercise({ helpUrl: null })).not.toThrow();
   });
 
+  it('accepts a tags-only patch, empty body parts included', () => {
+    expect(() => validateUpdateExercise({ bodyParts: [] })).not.toThrow();
+    expect(() =>
+      validateUpdateExercise({ trainingTypes: ['hangboard'] }),
+    ).not.toThrow();
+  });
+
   it('rejects a missing name and a non-http link', () => {
-    expect(() => validateCreateExercise({ name: ' ' })).toThrow(
+    expect(() => validateCreateExercise({ name: ' ', ...stretching })).toThrow(
       BadRequestException,
     );
     expect(() =>
-      validateCreateExercise({ name: 'X', helpUrl: 'javascript:alert(1)' }),
+      validateCreateExercise({
+        name: 'X',
+        helpUrl: 'javascript:alert(1)',
+        ...stretching,
+      }),
+    ).toThrow(BadRequestException);
+  });
+
+  it.each([
+    ['no training type', { name: 'X' }],
+    ['an empty training type list', { name: 'X', trainingTypes: [] }],
+    ['an unknown training type', { name: 'X', trainingTypes: ['yoga'] }],
+    [
+      'a repeated training type',
+      { name: 'X', trainingTypes: ['strength', 'strength'] },
+    ],
+    [
+      'an unknown body part',
+      { name: 'X', bodyParts: ['spleen'], ...stretching },
+    ],
+    ['body parts that are not an array', { name: 'X', bodyParts: 'back' }],
+  ])('rejects %s', (_label, dto) => {
+    expect(() =>
+      validateCreateExercise(
+        dto as Parameters<typeof validateCreateExercise>[0],
+      ),
     ).toThrow(BadRequestException);
   });
 
   it('rejects an empty patch', () => {
     expect(() => validateUpdateExercise({})).toThrow(BadRequestException);
+  });
+});
+
+describe('parseBodyPartQuery', () => {
+  it('passes a known key, treats absent / empty as every body part', () => {
+    expect(parseBodyPartQuery('calves')).toBe('calves');
+    expect(parseBodyPartQuery(undefined)).toBeUndefined();
+    expect(parseBodyPartQuery('')).toBeUndefined();
+  });
+
+  it('rejects an unknown key', () => {
+    expect(() => parseBodyPartQuery('Łydki')).toThrow(BadRequestException);
   });
 });

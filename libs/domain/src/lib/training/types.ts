@@ -1,3 +1,5 @@
+import type { BodyPart } from './body-parts';
+
 /**
  * Home-training module — broader than stretching (ticket 003). A training carries
  * a `type`; goal strategies are parameterised by it, so a goal can measure the
@@ -27,10 +29,20 @@ export interface Exercise {
   id: string;
   name: string;
   description: string;
-  /** Image / graphic URLs. */
-  media: string[];
+  /** Body parts it works or stretches (filter of the exercise picker). */
+  bodyParts: BodyPart[];
+  /** Routine types it belongs to — the picker offers it only to those. */
+  trainingTypes: TrainingType[];
   /** Optional external page explaining how to do the exercise. */
   helpUrl: string | null;
+}
+
+/** Whether an exercise belongs in a routine of `type`. */
+export function isExerciseForTrainingType(
+  exercise: Pick<Exercise, 'trainingTypes'>,
+  type: TrainingType,
+): boolean {
+  return exercise.trainingTypes.includes(type);
 }
 
 /**

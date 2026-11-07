@@ -22,14 +22,16 @@ const KOT: Exercise = {
   id: 'ex1',
   name: 'Kot-krowa',
   description: '',
-  media: ['https://example.test/kot/0.jpg'],
+  bodyParts: ['back'],
+  trainingTypes: ['stretching'],
   helpUrl: null,
 };
 const DESKA: Exercise = {
   id: 'ex2',
   name: 'Deska',
   description: '',
-  media: [],
+  bodyParts: ['core'],
+  trainingTypes: ['stretching', 'strength'],
   helpUrl: null,
 };
 
@@ -119,12 +121,17 @@ describe('RoutineEditor', () => {
     await harness.fixture.whenStable();
   }
 
-  async function addFromPicker(exercise: Exercise): Promise<void> {
+  async function addFromPicker(
+    exercise: Exercise,
+    routineType = 'stretching',
+  ): Promise<void> {
     click(el('add-exercise'));
-    (await awaitRequest(httpMock, '/api/training/exercises')).flush([
-      KOT,
-      DESKA,
-    ]);
+    (
+      await awaitRequest(
+        httpMock,
+        `/api/training/exercises?type=${routineType}`,
+      )
+    ).flush([KOT, DESKA]);
     await harness.fixture.whenStable();
     click(el(`exercise-option-${exercise.id}`));
     await harness.fixture.whenStable();
@@ -173,6 +180,28 @@ describe('RoutineEditor', () => {
     request.flush({ ...ROUTINE, id: 'r9' });
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/training/routines/r9');
+  });
+
+  it('offers only exercises of the routine type and warns about items of another type', async () => {
+    await openEdit();
+    expect(all('item-type-mismatch')).toHaveLength(0);
+
+    // Switch the routine to "Siła": Kot-krowa is stretching-only.
+    Array.from(
+      el('routine-type')?.querySelectorAll<HTMLElement>('p-togglebutton') ?? [],
+    )
+      .find((toggle) => toggle.textContent?.includes('Siła'))
+      ?.click();
+    TestBed.tick();
+    await harness.fixture.whenStable();
+
+    const warnings = all('item-type-mismatch');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].textContent).toContain('„Siła”');
+    expect(itemNames()).toEqual(['1. Kot-krowa', '2. Deska']);
+
+    await addFromPicker(DESKA, 'strength');
+    expect(itemNames()).toEqual(['1. Kot-krowa', '2. Deska', '3. Deska']);
   });
 
   it('refuses to save without a name or exercises', async () => {

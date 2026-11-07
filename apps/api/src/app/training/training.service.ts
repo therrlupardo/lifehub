@@ -10,7 +10,15 @@ import {
   PrismaService,
   TrainingSession,
 } from '@lifehub/database';
-import { isSessionComplete, matchesSearch, RoutineItem } from '@lifehub/domain';
+import {
+  isBodyPart,
+  isSessionComplete,
+  isTrainingType,
+  matchesSearch,
+  RoutineItem,
+  type BodyPart,
+  type TrainingType,
+} from '@lifehub/domain';
 import type {
   CreateSessionDto,
   ExerciseDto,
@@ -29,6 +37,13 @@ type RoutineForDto = Prisma.RoutineGetPayload<{
 const ROUTINE_INCLUDE = {
   items: { include: { exercise: true }, orderBy: { order: 'asc' as const } },
 };
+
+/** Optional filters of the exercise library listing. */
+interface ExerciseFilter {
+  search?: string;
+  bodyPart?: BodyPart;
+  type?: TrainingType;
+}
 
 /** Routines the user may see and edit: shared templates or their own, never archived. */
 function visibleRoutine(userId: string) {
@@ -53,16 +68,22 @@ export class TrainingService {
   // region exercises
 
   /** Lists the global exercise library, optionally filtered by name
-   * (case- and diacritics-insensitive, the same rule as the web filters). */
-  async listExercises(search?: string): Promise<ExerciseDto[]> {
+   * (case- and diacritics-insensitive, the same rule as the web filters),
+   * body part and the routine type it is offered to. */
+  async listExercises(filter: ExerciseFilter = {}): Promise<ExerciseDto[]> {
+    const { search, bodyPart, type } = filter;
     this.logger.log(
-      `Listing exercises${search ? ` matching "${search}"` : ''}`,
+      `Listing exercises (search: ${search ?? '-'}, bodyPart: ${bodyPart ?? '-'}, type: ${type ?? '-'})`,
     );
     const exercises = await this.prisma.exercise.findMany({
+      where: {
+        ...(bodyPart ? { bodyParts: { has: bodyPart } } : {}),
+        ...(type ? { trainingTypes: { has: type } } : {}),
+      },
       orderBy: { name: 'asc' },
     });
-    // The library is ~100 rows: filtering in memory keeps the diacritics rule
-    // identical to the web's, without depending on Postgres `unaccent`.
+    // The library is ~150 rows: filtering names in memory keeps the
+    // diacritics rule identical to the web's, without Postgres `unaccent`.
     const matching = search
       ? exercises.filter((exercise) => matchesSearch(exercise.name, search))
       : exercises;
@@ -80,6 +101,8 @@ export class TrainingService {
         description: dto.description?.trim() ?? '',
         media: [],
         helpUrl: this.normalizedHelpUrl(dto.helpUrl) ?? null,
+        trainingTypes: dto.trainingTypes,
+        bodyParts: dto.bodyParts ?? [],
       },
     });
     this.logger.log(`Created exercise ${exercise.id}`);
@@ -104,6 +127,10 @@ export class TrainingService {
           ? { description: dto.description.trim() }
           : {}),
         ...(helpUrl !== undefined ? { helpUrl } : {}),
+        ...(dto.trainingTypes !== undefined
+          ? { trainingTypes: dto.trainingTypes }
+          : {}),
+        ...(dto.bodyParts !== undefined ? { bodyParts: dto.bodyParts } : {}),
       },
     });
     this.logger.log(`Updated exercise ${id}`);
@@ -376,12 +403,33 @@ export class TrainingService {
     return trimmed === '' ? null : trimmed;
   }
 
+  /** A text[] tag column narrowed to the keys the app knows. The migrations
+   * and the validated API only write known keys; anything else is skipped
+   * with a warning rather than sent to the web app. */
+  private knownKeys<Key extends string>(
+    exercise: Exercise,
+    column: 'bodyParts' | 'trainingTypes',
+    isKnown: (value: unknown) => value is Key,
+  ): Key[] {
+    const values = exercise[column];
+    const known = values.filter(isKnown);
+    if (known.length !== values.length) {
+      this.logger.warn(
+        `Exercise ${exercise.id} has unknown ${column}: ${values
+          .filter((value) => !isKnown(value))
+          .join(', ')} — skipped`,
+      );
+    }
+    return known;
+  }
+
   private toExerciseDto(exercise: Exercise): ExerciseDto {
     return {
       id: exercise.id,
       name: exercise.name,
       description: exercise.description,
-      media: exercise.media,
+      bodyParts: this.knownKeys(exercise, 'bodyParts', isBodyPart),
+      trainingTypes: this.knownKeys(exercise, 'trainingTypes', isTrainingType),
       helpUrl: exercise.helpUrl,
     };
   }
