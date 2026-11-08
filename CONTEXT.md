@@ -220,3 +220,25 @@ Ostatni krok kreatora miesiąca, który sprawdza, czy zmiana majątku netto rów
 
 > **Dev:** „Zawodnik zrobił zonę 2 na drodze 5, ale nie topa — jak to zapisujemy?"
 > **Domain expert:** „Wynik drogi 5 to **poziom** «zona 2» na **Drabince**. Z niego wyliczasz `zonesReached: 2, top: false, flash: false`. Nie ma osobnego checkboxa — poziom pilnuje, że top bez zon jest niewyrażalny."
+
+## Language — Plan dnia i przypomnienia
+
+Moduł dziennej listy rzeczy do zrobienia z porannym i wieczornym powiadomieniem. Plan dnia nie karmi celów rocznych.
+
+**Plan dnia**:
+Lista Zadań na jeden konkretny dzień kalendarzowy (czas polski).
+_Avoid_: todolista, lista todo (poza rozmową).
+
+**Zadanie**:
+Jedna pozycja Planu dnia, która ma stan (do zrobienia / zrobione). Może być jednorazowe albo cykliczne — Zadanie cykliczne samo pojawia się w planie dnia, na który wypada.
+_Avoid_: todo, task, cel (to cel roczny).
+
+**Przypomnienie**:
+Budzik: powiadomienie wysyłane o ustalonej porze według rytmu, bez stanu „zrobione”. Nie jest Zadaniem i nie wpływa na streak ani cele. Może dotyczyć rutyny treningowej, Planu dnia albo być własnym Przypomnieniem użytkownika (np. „raz w miesiącu wpisz finanse”).
+_Avoid_: alert, notyfikacja.
+
+**Poranny przegląd**:
+Poranne powiadomienie z tym, co jest w Planie dnia na dziś.
+
+**Wieczorne planowanie**:
+Wieczorne powiadomienie i przepływ, w którym użytkownik układa Plan dnia na jutro.
