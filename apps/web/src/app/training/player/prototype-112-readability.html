@@ -1,0 +1,768 @@
+<meta charset="utf-8" />
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1, viewport-fit=cover"
+/>
+<title>Czytelność playera z 2 m</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<!--
+  PROTOTYPE — throwaway (issue #112). Not production code.
+  Pytanie: jak ułożyć ekran ćwiczenia, żeby z 1.5–2 m było czytelne coś więcej
+  niż główny zegar (nazwa, Seria X/Y / Przerwa, Następne, czas całego treningu)?
+  Cztery warianty, przełączane paskiem na dole, strzałkami ← → lub #a #b #c #d.
+  Kolory = tokeny --lh-player-* z apps/web/src/styles/_tokens.scss.
+-->
+<style>
+  /* Layout: full-screen player, one strong phase colour; variants differ in structure, not palette. */
+  :root {
+    --bg: #f6f7fb;
+    --text: #1a1e26;
+    --muted: #5b6473;
+    --work-bg: #d9f5e6;
+    --work-hi: #1f9d5c;
+    --rest-bg: #dde3fb;
+    --rest-hi: #4a5fc7;
+    --reps-bg: #fbe9cf;
+    --reps-hi: #b5790a;
+    --track: rgba(0, 0, 0, 0.1);
+    --bar-bg: #1a1e26;
+    --bar-fg: #ffffff;
+    --font-ui:
+      -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+    --font-clock:
+      ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --bg: #0d1112;
+      --text: #eaf0ec;
+      --muted: #89958e;
+      --work-bg: #0c2e1c;
+      --work-hi: #5be49b;
+      --rest-bg: #141e3c;
+      --rest-hi: #8fa7f5;
+      --reps-bg: #33230c;
+      --reps-hi: #f0be62;
+      --track: rgba(255, 255, 255, 0.14);
+      --bar-bg: #eaf0ec;
+      --bar-fg: #0d1112;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme='dark'] {
+    --bg: #0d1112;
+    --text: #eaf0ec;
+    --muted: #89958e;
+    --work-bg: #0c2e1c;
+    --work-hi: #5be49b;
+    --rest-bg: #141e3c;
+    --rest-hi: #8fa7f5;
+    --reps-bg: #33230c;
+    --reps-hi: #f0be62;
+    --track: rgba(255, 255, 255, 0.14);
+    --bar-bg: #eaf0ec;
+    --bar-fg: #0d1112;
+    color-scheme: dark;
+  }
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    overflow: hidden;
+  }
+
+  .player {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: calc(
+      64px + env(safe-area-inset-bottom, 0px)
+    ); /* room for the prototype bar */
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    background: var(--bg);
+    transition: background 0.35s;
+    --hi: var(--work-hi);
+  }
+  .player.work {
+    background: var(--work-bg);
+    --hi: var(--work-hi);
+  }
+  .player.rest {
+    background: var(--rest-bg);
+    --hi: var(--rest-hi);
+  }
+  .player.reps {
+    background: var(--reps-bg);
+    --hi: var(--reps-hi);
+  }
+
+  .clock {
+    font-family: var(--font-clock);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--hi);
+  }
+  .hi {
+    color: var(--hi);
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .tab {
+    font-variant-numeric: tabular-nums;
+  }
+  .segbar {
+    display: flex;
+    gap: 3px;
+  }
+  .segbar i {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+  }
+  .segbar i.done {
+    background: var(--hi);
+  }
+  .segbar i.cur {
+    background: var(--hi);
+    opacity: 0.45;
+  }
+  .stepbar {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--track);
+    overflow: hidden;
+  }
+  .stepbar i {
+    display: block;
+    height: 100%;
+    background: var(--hi);
+    transition: width 0.9s linear;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 26px;
+    padding-block: 8px;
+  }
+  .cbtn {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--track);
+    border: 1px solid var(--track);
+    color: var(--text);
+    font-size: 22px;
+  }
+  .cbtn.primary {
+    width: 76px;
+    height: 76px;
+    border-color: var(--hi);
+    color: var(--hi);
+    font-size: 28px;
+  }
+
+  /* ---------- A: dzisiejszy układ (punkt odniesienia) ---------- */
+  .va .head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding-top: 16px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .va .head .remain {
+    margin-left: auto;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .va .segbar {
+    padding-top: 10px;
+  }
+  .va main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .va .eyebrow {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--hi);
+  }
+  .va .name {
+    font-size: clamp(24px, 7vw, 34px);
+    font-weight: 750;
+    text-wrap: balance;
+    margin: 10px 0 2px;
+  }
+  .va .clock {
+    font-size: min(30vw, 150px);
+  }
+  .va .stepbar {
+    width: min(320px, 78%);
+    height: 6px;
+    margin-top: 22px;
+  }
+  .va .next,
+  .va .hint {
+    font-size: 14px;
+    margin-top: 14px;
+    color: var(--muted);
+  }
+  .va .next b {
+    color: var(--text);
+  }
+
+  /* ---------- B: ten sam stos, wszystko w skali „z daleka” ---------- */
+  .vb .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 14px;
+  }
+  .vb .head .routine {
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .vb .head .remain {
+    font-size: clamp(26px, 8vw, 36px);
+    font-weight: 800;
+  }
+  .vb .head .remain small {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: right;
+  }
+  .vb .segbar {
+    padding-top: 10px;
+  }
+  .vb .segbar i {
+    height: 6px;
+  }
+  .vb main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+  }
+  .vb .eyebrow {
+    font-size: clamp(28px, 9vw, 42px);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--hi);
+  }
+  .vb .name {
+    font-size: clamp(34px, 10.5vw, 54px);
+    font-weight: 800;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  .vb .clock {
+    font-size: min(32vw, 170px);
+  }
+  .vb .stepbar {
+    width: 86%;
+    height: 10px;
+  }
+  .vb .next {
+    font-size: clamp(22px, 6.5vw, 32px);
+    color: var(--muted);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .vb .next b {
+    display: block;
+    color: var(--text);
+    font-size: clamp(28px, 8.5vw, 42px);
+  }
+  .vb .hint {
+    font-size: 20px;
+    color: var(--muted);
+  }
+
+  /* ---------- C: pasy — każdy element ma własny poziomy pas ---------- */
+  .vc > .segbar,
+  .vd > .segbar {
+    padding-top: 12px;
+  }
+  .vc .band {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block: 12px;
+    border-bottom: 2px solid var(--track);
+  }
+  .vc .band:last-of-type {
+    border-bottom: 0;
+  }
+  .vc .status {
+    font-size: clamp(38px, 12vw, 64px);
+    font-weight: 900;
+    line-height: 1;
+    text-transform: uppercase;
+    color: var(--hi);
+  }
+  .vc .total {
+    text-align: right;
+    font-size: clamp(30px, 9vw, 46px);
+    font-weight: 800;
+    line-height: 1;
+  }
+  .vc .total small,
+  .vc .label {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .vc .clockband {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    border-bottom: 2px solid var(--track);
+  }
+  .vc .clock {
+    font-size: min(40vw, 46vh, 230px);
+  }
+  .vc .stepbar {
+    width: 100%;
+    height: 14px;
+    border-radius: 7px;
+  }
+  .vc .namebox {
+    display: block;
+    padding-block: 12px;
+  }
+  .vc .name {
+    font-size: clamp(32px, 10vw, 52px);
+    font-weight: 800;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  .vc .controls {
+    gap: 18px;
+    padding-block: 4px;
+  }
+  .vc .cbtn {
+    width: 48px;
+    height: 48px;
+    font-size: 18px;
+  }
+  .vc .cbtn.primary {
+    width: 60px;
+    height: 60px;
+    font-size: 22px;
+  }
+
+  /* ---------- D: telefon poziomo — zegar po lewej, informacje po prawej ---------- */
+  .vd .grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 4vw;
+    align-items: center;
+    min-height: 0;
+  }
+  .vd .left {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+  .vd .clock {
+    font-size: min(19vw, 46vh);
+  }
+  .vd .controls .cbtn {
+    width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+  .vd .controls .cbtn.primary {
+    width: 56px;
+    height: 56px;
+    font-size: 20px;
+  }
+  .vd .stepbar {
+    height: 12px;
+  }
+  .vd .right {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5vh;
+    min-width: 0;
+  }
+  .vd .eyebrow {
+    font-size: clamp(28px, 7vh, 52px);
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--hi);
+    line-height: 1;
+  }
+  .vd .name {
+    font-size: clamp(28px, 8vh, 56px);
+    font-weight: 800;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  .vd .next {
+    font-size: clamp(20px, 5vh, 34px);
+    color: var(--muted);
+  }
+  .vd .next b {
+    color: var(--text);
+  }
+  .vd .total {
+    font-size: clamp(24px, 6vh, 40px);
+    font-weight: 800;
+  }
+  .vd .total small {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-right: 8px;
+  }
+  .vd .rotate {
+    display: none;
+  }
+  .vd .controls {
+    padding-block: 4px;
+  }
+  @media (orientation: portrait) {
+    .vd .grid {
+      grid-template-columns: 1fr;
+      text-align: center;
+      gap: 12px;
+      align-content: center;
+    }
+    .vd .clock {
+      font-size: min(34vw, 160px);
+    }
+    .vd .eyebrow {
+      font-size: clamp(28px, 9vw, 42px);
+    }
+    .vd .name {
+      font-size: clamp(30px, 10vw, 48px);
+    }
+    .vd .next {
+      font-size: clamp(20px, 6vw, 28px);
+    }
+    .vd .total {
+      font-size: clamp(24px, 7vw, 34px);
+    }
+    .vd .rotate {
+      display: block;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      padding-top: 10px;
+    }
+  }
+
+  /* ---------- prototype bar (not part of the design) ---------- */
+  .protobar {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 999px;
+    background: var(--bar-bg);
+    color: var(--bar-fg);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+    font-size: 13px;
+    max-width: calc(100vw - 24px);
+  }
+  .protobar button {
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    padding: 8px 11px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .protobar button:focus-visible {
+    outline: 2px solid var(--work-hi);
+    outline-offset: 1px;
+  }
+  .protobar .label {
+    font-weight: 700;
+    padding: 0 4px;
+    white-space: nowrap;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .protobar .sep {
+    width: 1px;
+    height: 20px;
+    background: currentColor;
+    opacity: 0.3;
+  }
+  .protobar .phase[aria-pressed='true'] {
+    background: var(--work-hi);
+    color: #0d1112;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+</style>
+
+<div id="app"></div>
+
+<nav class="protobar" aria-label="Przełącznik prototypu">
+  <button id="prev" type="button" aria-label="Poprzedni wariant">◀</button>
+  <span class="label" id="variantLabel"></span>
+  <button id="next" type="button" aria-label="Następny wariant">▶</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="phase" id="phase-work" type="button" data-phase="work">
+    Seria
+  </button>
+  <button class="phase" id="phase-rest" type="button" data-phase="rest">
+    Przerwa
+  </button>
+  <button class="phase" id="phase-reps" type="button" data-phase="reps">
+    Powt.
+  </button>
+</nav>
+
+<script>
+  // Sample session (example data): a hangboard routine, second set of the first exercise.
+  const routine = { name: 'Chwytotablica — siła' };
+  const phases = {
+    work: {
+      eyebrow: 'Seria 2/5',
+      name: 'Zwis na listwie 20 mm',
+      duration: 10,
+      total: 18 * 60 + 42,
+    },
+    rest: {
+      eyebrow: 'Przerwa',
+      name: 'Oddychaj',
+      duration: 120,
+      total: 18 * 60 + 30,
+      next: 'Zwis na obłym chwycie',
+      nextSet: 'seria 1/4',
+    },
+    reps: {
+      eyebrow: 'Seria 1/3',
+      name: 'Podciągnięcia',
+      reps: 6,
+      total: 12 * 60 + 5,
+    },
+  };
+  const segments = ['done', 'cur', '', '', '', '', '', '', '', '', '', ''];
+  const variants = [
+    { key: 'a', name: 'Dziś' },
+    { key: 'b', name: 'Większy stos' },
+    { key: 'c', name: 'Pasy' },
+    { key: 'd', name: 'Poziomo' },
+  ];
+
+  const state = { variant: 'a', phase: 'work', elapsed: 3 };
+
+  function clockLabel(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const rest = String(seconds % 60).padStart(2, '0');
+    return `${minutes}:${rest}`;
+  }
+
+  function view() {
+    const phase = phases[state.phase];
+    const isReps = state.phase === 'reps';
+    const remaining = isReps ? 0 : Math.max(phase.duration - state.elapsed, 0);
+    return {
+      ...phase,
+      isReps,
+      isRest: state.phase === 'rest',
+      clock: isReps ? `×${phase.reps}` : clockLabel(remaining),
+      percent: isReps ? 0 : (state.elapsed / phase.duration) * 100,
+      totalLabel: clockLabel(
+        Math.max(phase.total - (isReps ? 0 : state.elapsed), 0),
+      ),
+      eyebrowLong: isReps ? `${phase.eyebrow} · na powtórzenia` : phase.eyebrow,
+    };
+  }
+
+  const segbar = () =>
+    `<div class="segbar" aria-hidden="true">${segments.map((s) => `<i class="${s}"></i>`).join('')}</div>`;
+  const controls = (v) => `<div class="controls">
+      <span class="cbtn" aria-hidden="true">⏮</span>
+      <span class="cbtn primary" aria-hidden="true">${v.isReps ? '✓' : '⏸'}</span>
+      <span class="cbtn" aria-hidden="true">⏭</span>
+    </div>`;
+
+  const render = {
+    a(v) {
+      return `<div class="head"><span>${routine.name}</span><span class="remain tab">${v.totalLabel}</span></div>
+        ${segbar()}
+        <main>
+          <div class="eyebrow">${v.eyebrowLong}</div>
+          <div class="name">${v.name}</div>
+          <div class="clock">${v.clock}</div>
+          ${v.isReps ? '<div class="hint">Tapnij, gdy skończysz serię</div>' : `<div class="stepbar"><i style="width:${v.percent}%"></i></div>`}
+          ${v.isRest ? `<div class="next">Następne: <b>${v.next}</b></div>` : ''}
+        </main>
+        ${controls(v)}`;
+    },
+    b(v) {
+      return `<div class="head"><span class="routine">${routine.name}</span>
+          <span class="remain tab"><small>zostało</small>${v.totalLabel}</span></div>
+        ${segbar()}
+        <main>
+          <div class="eyebrow">${v.eyebrow}</div>
+          <div class="name">${v.name}</div>
+          <div class="clock">${v.clock}</div>
+          ${v.isReps ? '<div class="hint">tapnij po serii</div>' : `<div class="stepbar"><i style="width:${v.percent}%"></i></div>`}
+          ${v.isRest ? `<div class="next">Następne<b>${v.next}</b></div>` : ''}
+        </main>
+        ${controls(v)}`;
+    },
+    c(v) {
+      const bottom = v.isRest
+        ? `<div class="namebox"><span class="label">Następne · ${v.nextSet}</span><div class="name">${v.next}</div></div>`
+        : `<div class="namebox"><span class="label">${v.isReps ? 'Na powtórzenia' : 'Ćwiczenie'}</span><div class="name">${v.name}</div></div>`;
+      return `${segbar()}
+        <div class="band">
+          <span class="status">${v.eyebrow}</span>
+          <span class="total tab"><small>Trening</small>${v.totalLabel}</span>
+        </div>
+        <div class="clockband">
+          <div class="clock">${v.clock}</div>
+          ${v.isReps ? '' : `<div class="stepbar"><i style="width:${v.percent}%"></i></div>`}
+        </div>
+        ${bottom}
+        ${controls(v)}`;
+    },
+    d(v) {
+      return `${segbar()}
+        <div class="rotate">Ten wariant jest projektowany dla telefonu poziomo — obróć urządzenie.</div>
+        <div class="grid">
+          <div class="left">
+            <div class="clock">${v.clock}</div>
+            ${v.isReps ? '' : `<div class="stepbar"><i style="width:${v.percent}%"></i></div>`}
+          </div>
+          <div class="right">
+            <div class="eyebrow">${v.eyebrow}</div>
+            <div class="name">${v.name}</div>
+            ${v.isRest ? `<div class="next">Następne: <b>${v.next}</b></div>` : ''}
+            <div class="total tab"><small>Trening</small>${v.totalLabel}</div>
+          </div>
+        </div>
+        ${controls(v)}`;
+    },
+  };
+
+  const app = document.getElementById('app');
+  function draw() {
+    const v = view();
+    app.className = `player v${state.variant} ${state.phase}`;
+    app.innerHTML = render[state.variant](v);
+    const current = variants.find((x) => x.key === state.variant);
+    document.getElementById('variantLabel').textContent =
+      `${current.key.toUpperCase()} — ${current.name}`;
+    document
+      .querySelectorAll('.phase')
+      .forEach((b) =>
+        b.setAttribute('aria-pressed', String(b.dataset.phase === state.phase)),
+      );
+  }
+
+  function setVariant(key) {
+    state.variant = key;
+    if (location.hash !== `#${key}`) history.replaceState(null, '', `#${key}`);
+    draw();
+  }
+  function cycle(step) {
+    const index = variants.findIndex((x) => x.key === state.variant);
+    setVariant(
+      variants[(index + step + variants.length) % variants.length].key,
+    );
+  }
+  function readHash() {
+    const key = location.hash.slice(1);
+    if (variants.some((x) => x.key === key)) state.variant = key;
+  }
+
+  document.getElementById('prev').addEventListener('click', () => cycle(-1));
+  document.getElementById('next').addEventListener('click', () => cycle(1));
+  document.querySelectorAll('.phase').forEach((b) =>
+    b.addEventListener('click', () => {
+      state.phase = b.dataset.phase;
+      state.elapsed = 0;
+      draw();
+    }),
+  );
+  document.addEventListener('keydown', (event) => {
+    if (event.target.closest('input, textarea, [contenteditable]')) return;
+    if (event.key === 'ArrowLeft') cycle(-1);
+    if (event.key === 'ArrowRight') cycle(1);
+  });
+  window.addEventListener('hashchange', () => {
+    readHash();
+    draw();
+  });
+
+  // Loop the timed phases so the clock keeps moving while you look from a distance.
+  setInterval(() => {
+    if (state.phase === 'reps') return;
+    state.elapsed = (state.elapsed + 1) % (phases[state.phase].duration + 1);
+    draw();
+  }, 1000);
+
+  // Keep the screen awake while judging from 2 m; optional, so a refusal is only logged.
+  async function keepAwake() {
+    try {
+      await navigator.wakeLock?.request('screen');
+    } catch (error) {
+      console.debug('[prototype] wake lock refused', error);
+    }
+  }
+  document.addEventListener('click', keepAwake, { once: true });
+
+  readHash();
+  draw();
+</script>
