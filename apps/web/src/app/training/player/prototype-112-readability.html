@@ -25,6 +25,9 @@
     --reps-bg: #fbe9cf;
     --reps-hi: #b5790a;
     --track: rgba(0, 0, 0, 0.1);
+    --surface: #ffffff;
+    --on-hi: #ffffff;
+    --shadow: rgba(26, 30, 38, 0.18);
     --bar-bg: #1a1e26;
     --bar-fg: #ffffff;
     --font-ui:
@@ -44,6 +47,9 @@
       --reps-bg: #33230c;
       --reps-hi: #f0be62;
       --track: rgba(255, 255, 255, 0.14);
+      --surface: #1c2426;
+      --on-hi: #0d1112;
+      --shadow: rgba(0, 0, 0, 0.45);
       --bar-bg: #eaf0ec;
       --bar-fg: #0d1112;
       color-scheme: dark;
@@ -60,6 +66,9 @@
     --reps-bg: #33230c;
     --reps-hi: #f0be62;
     --track: rgba(255, 255, 255, 0.14);
+    --surface: #1c2426;
+    --on-hi: #0d1112;
+    --shadow: rgba(0, 0, 0, 0.45);
     --bar-bg: #eaf0ec;
     --bar-fg: #0d1112;
     color-scheme: dark;
@@ -174,6 +183,21 @@
     border-color: var(--hi);
     color: var(--hi);
     font-size: 28px;
+  }
+  /* Active-looking controls for every variant except A (today's reference):
+     solid surface + phase-coloured ring for back/next, filled phase colour
+     for the primary action. */
+  .player:not(.va) .cbtn {
+    background: var(--surface);
+    border: 2px solid var(--hi);
+    color: var(--text);
+    box-shadow: 0 2px 8px var(--shadow);
+  }
+  .player:not(.va) .cbtn.primary {
+    background: var(--hi);
+    border-color: var(--hi);
+    color: var(--on-hi);
+    box-shadow: 0 4px 14px var(--shadow);
   }
 
   /* ---------- A: dzisiejszy układ (punkt odniesienia) ---------- */
