@@ -84,9 +84,12 @@ jobs:
   # push to main: PRs run the quality gate but do not publish. On the Pi, deploy
   # is just `pull && up` (see #7).
   #
-  # This job installs nothing and compiles nothing — no Node, no pnpm, no nx. The
-  # only emulated work left is the small prod-deps install in the api/scheduler/
-  # migrate images; web is COPY-only and needs no emulation at all.
+  # This job installs nothing and compiles nothing on the runner itself. The small
+  # prod-deps installs inside the api/scheduler/migrate images run in a
+  # `--platform=$BUILDPLATFORM` stage (native amd64) and the arm64 stages are
+  # COPY-only, so nothing executes under emulation and QEMU is not set up at all.
+  # (Under QEMU, Node intermittently died with SIGILL mid-install.) Keep the arm64
+  # stages RUN-free; see docs/stack.md § "Cross-build obrazów arm64".
   images:
     needs: quality-gate
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -116,11 +119,6 @@ jobs:
         with:
           name: dist
           path: dist
-
-      # arm64 target = Raspberry Pi (deploy host). Still needed for the prod-deps
-      # install in the runtime images; the app build itself no longer runs here.
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3

@@ -113,7 +113,8 @@ Docelowy układ:
 - `dist/` powstaje **raz**, natywnie na amd64, w jobie `quality-gate`, i jedzie do jobu `images` jako
   artifact. Obrazy nie zawierają stage'u `builder` — są niemal wyłącznie `COPY`.
 - Pod emulacją zostaje jedynie `pnpm install --prod` w obrazach `api`/`scheduler`/`migrate` (~12
-  paczek czysto JS-owych). `web` nie ma ani jednego `RUN`, więc powstaje bez emulacji.
+  paczek czysto JS-owych). `web` nie ma ani jednego `RUN`, więc powstaje bez emulacji. *(Od
+  2026-11-14 również ta instalacja idzie natywnie, patrz „Instalacja prod-depów poza emulacją" niżej.)*
 - `migrate` przenosi się z `apps/api/Dockerfile` (stage `migrator` dziedziczący po `builder`, czyli
   całe monorepo) do `libs/database/Dockerfile` — do właściciela schematu, z samym Prisma CLI.
 - Na main `nx run-many --all` zamiast `affected`: `images` publikuje wszystkie cztery obrazy
@@ -133,14 +134,29 @@ Szacowany efekt: **~69 → ~12–15 min** na merge, czyli limit starcza na ~140 
 - **Odrzucone — self-hosted runner na Pi:** minuty za darmo i natywny arm64, ale Cortex-A72 przy
   buildzie Angulara jest prawdopodobnie wolniejszy niż QEMU na runnerze GitHuba, a build lądowałby
   na hoście produkcyjnym. To ta sama decyzja co „odrzucone — budowanie na Pi" wyżej.
-- **Odrzucone — instalacja prod-depów na amd64 i `COPY node_modules`:** zabiłoby ostatnią minutę
-  emulacji, ale opiera się na tym, że drzewo `node_modules` jest arch-neutralne. Dziś jest (same
-  paczki JS, `--ignore-scripts` blokuje engine'y Prismy), lecz pierwsza zależność z natywnymi
-  bindingami zepsuje to cicho: obraz zbuduje się zielono i wywali dopiero na Pi.
+- ~~**Odrzucone — instalacja prod-depów na amd64 i `COPY node_modules`**~~ — **przyjęte
+  2026-11-14**, patrz niżej.
 - **Odrzucone — `affected` przy wyborze budowanych obrazów:** dałoby kolejne ~50–70%, ale wymaga
   dynamicznego `matrix` przez `fromJSON` i poprawnej propagacji zmian z `libs/database` na trzy
   obrazy. Optymalizuje kilka minut, wprowadzając najbardziej kruchy element pipeline'u. Do rozważenia
   dopiero, gdyby liczba obrazów urosła.
+**Instalacja prod-depów poza emulacją — dopisane 2026-11-14.** Pozostała „minuta emulacji" okazała
+się niestabilna: Node pod QEMU co któryś merge padał w trakcie `pnpm install` z `qemu: uncaught
+target signal 4 (Illegal instruction)` (exit 132). Błąd jest losowy, więc rerun zwykle przechodził,
+ale job `images` czerwieniał regularnie. Instalacja w obrazach `api`/`scheduler`/`migrate` przeszła do
+stage'u `deps` z `FROM --platform=$BUILDPLATFORM` (natywnie na amd64), który celuje w arm64 flagami
+`--os linux --cpu arm64 --libc musl`. Stage `runner` na arm64 robi już tylko `COPY`, więc żaden `RUN`
+nie wykonuje się pod emulacją i krok `setup-qemu-action` zniknął z CI.
+
+- **Ryzyko z odrzuconej wcześniej opcji, zamknięte strażnikiem:** w stage'u `deps` build pada, jeśli
+  w `node_modules` jest jakikolwiek `*.node` albo `binding.gyp`. Pierwsza zależność z natywnymi
+  bindingami wywali więc build w CI, głośno, zamiast obrazu, który wywraca się dopiero na Pi.
+- **`migrate`:** schema engine Prismy to natywna binarka, ale `PRISMA_CLI_BINARY_TARGETS` każe
+  postinstallowi pobrać engine dla celu (`linux-musl-arm64-openssl-3.0.x`), a nie dla hosta builda.
+  Wynik zweryfikowany: identyczny katalog `@prisma/engines` jak przy natywnej instalacji na arm64.
+  Strażnik dodatkowo sprawdza, czy ta binarka istnieje.
+- Przy okazji magazyn pnpm i cache npm zostają w stage'u `deps`, więc `rm -rf` store'u jest zbędny.
+
 **Odchudzanie obrazów — dopisane 2026-07-19,** po skardze na czas `pull` i startu na Pi. Dwie
 przyczyny, obie zmierzone: pnpm zostawiał swój magazyn w warstwie obok `node_modules` (~218 MB
 odpadu), a `prisma` (CLI) i `typescript` są *opcjonalnymi* peer-deps `@prisma/client`, które pnpm
