@@ -21,6 +21,14 @@
       </li>
       }
     </ul>
+    <a
+      class="lh-action lh-action--primary lh-player__final-back"
+      routerLink="/training/routines"
+      data-testid="player-back-to-routines"
+    >
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+      Wróć do treningów
+    </a>
   </div>
 </div>
 } @else {
@@ -38,8 +46,11 @@
       <i class="pi pi-info-circle" aria-hidden="true"></i>
     </button>
     }
-    <span class="lh-player__remain" data-testid="player-remaining"
-      >{{ totalRemainingLabel() }}</span
+    <span class="lh-player__remain"
+      ><span class="lh-player__remain-label">Zostało</span
+      ><span class="lh-player__remain-value" data-testid="player-remaining"
+        >{{ totalRemainingLabel() }}</span
+      ></span
     >
   </div>
 
@@ -61,7 +72,17 @@
     (keydown.space)="onScreenTap()"
     data-testid="player-main"
   >
-    @if (isRepBased()) {
+    @if (preparing()) {
+    <div class="lh-player__eyebrow">Przygotuj się</div>
+    <div class="lh-player__name">{{ currentStep()?.item?.exercise?.name }}</div>
+    <div class="lh-player__clock" data-testid="player-clock">
+      {{ prepareSecondsLabel() }}
+    </div>
+    <div class="lh-player__stepbar">
+      <i [style.width.%]="stepPercent()"></i>
+    </div>
+    <div class="lh-player__hint">Tapnij, by zacząć od razu</div>
+    } @else if (isRepBased()) {
     <div class="lh-player__eyebrow">
       Seria {{ currentStep()?.set }}/{{ currentStep()?.item?.sets }} · na
       powtórzenia
@@ -87,7 +108,10 @@
       <i [style.width.%]="stepPercent()"></i>
     </div>
     @if (isRest() && upcomingLabel(); as next) {
-    <div class="lh-player__next">Następne: <b>{{ next }}</b></div>
+    <div class="lh-player__next">
+      <span class="lh-player__next-label">Następne</span
+      ><span class="lh-player__next-name">{{ next }}</span>
+    </div>
     } }
   </div>
 

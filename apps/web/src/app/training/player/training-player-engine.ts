@@ -3,6 +3,9 @@ import type { RoutineItemDto } from '../training.service';
 /** Seconds attributed to a single rep for the total-time estimate only. */
 const SEC_PER_REP = 3;
 
+/** Length of the one-off "Przygotuj się" countdown before the first set. */
+const PREPARE_MS = 5000;
+
 /** Not exported: only used within this file — `PlayerStep`/`PlayerCue` (which
  * embed it structurally) are the actual public surface. */
 type StepKind = 'work' | 'rest';
@@ -86,6 +89,13 @@ export class TrainingPlayerEngine {
   running = false;
   started = false;
   finished = false;
+  /** True during the one-off "Przygotuj się" countdown at training start —
+   * not a step: it never appears in `steps`, never counts as a set and is
+   * left out of `totalRemainingMs()`. */
+  preparing = false;
+  /** Ms left of the prepare countdown; 0 outside the prepare phase. */
+  prepareRemainingMs = 0;
+  readonly prepareDurationMs = PREPARE_MS;
 
   private cued = new Set<number>();
 
@@ -97,16 +107,32 @@ export class TrainingPlayerEngine {
     return this.steps[this.index];
   }
 
-  /** True when the current step is a rep-based work step (no timer, explicit check-off). */
+  /** True when the current step is a rep-based work step (no timer, explicit
+   * check-off). False during the prepare countdown, which is always timed. */
   get isRepBased(): boolean {
     const st = this.currentStep;
-    return !!st && st.kind === 'work' && st.durationMs === null;
+    return (
+      !this.preparing && !!st && st.kind === 'work' && st.durationMs === null
+    );
   }
 
-  /** Starts the session at step 0. */
+  /** Starts the session with the prepare countdown in front of step 0 (an
+   * empty routine finishes straight away). */
   start(): PlayerCue[] {
     this.started = true;
     this.running = true;
+    if (this.steps.length === 0) return this.enterStep();
+    this.preparing = true;
+    this.prepareRemainingMs = PREPARE_MS;
+    this.cued = new Set();
+    return [];
+  }
+
+  /** Ends the prepare countdown early (or on time) and enters set 1. */
+  skipPrepare(): PlayerCue[] {
+    if (!this.preparing) return [];
+    this.preparing = false;
+    this.prepareRemainingMs = 0;
     return this.enterStep();
   }
 
@@ -123,8 +149,10 @@ export class TrainingPlayerEngine {
     return [{ type: 'phase', kind: st.kind }];
   }
 
-  /** Marks the current work step done (a no-op on a rest step) and advances. */
+  /** Marks the current work step done (a no-op on a rest step) and advances.
+   * During the prepare countdown it only skips the countdown into set 1. */
   next(): PlayerCue[] {
+    if (this.preparing) return this.skipPrepare();
     const st = this.currentStep;
     if (st && st.kind === 'work') st.done = true;
     this.index++;
@@ -133,6 +161,7 @@ export class TrainingPlayerEngine {
 
   /** Steps back to the previous exercise, skipping its rest, and un-checks it. */
   back(): PlayerCue[] {
+    if (this.preparing) return [];
     if (this.index === 0) return this.enterStep();
     this.index--;
     const st = this.steps[this.index];
@@ -148,25 +177,38 @@ export class TrainingPlayerEngine {
   }
 
   /** Advances the clock by `deltaMs`; returns cues fired during this slice
-   * (3-2-1 countdown ticks, plus whatever `next()` fires on step rollover). */
+   * (3-2-1 countdown ticks, plus whatever `next()` fires on step rollover —
+   * or, at the end of the prepare countdown, set 1's phase cue). */
   tick(deltaMs: number): PlayerCue[] {
-    if (!this.running || this.remainingMs == null) return [];
-    this.remainingMs -= deltaMs;
-    const cues: PlayerCue[] = [];
-    const secondsLeft = Math.ceil(this.remainingMs / 1000);
-    if (
-      secondsLeft >= 1 &&
-      secondsLeft <= 3 &&
-      !this.cued.has(secondsLeft) &&
-      this.remainingMs > 0
-    ) {
-      this.cued.add(secondsLeft);
-      cues.push({ type: 'countdown', secondsLeft: secondsLeft as 1 | 2 | 3 });
+    if (!this.running) return [];
+    if (this.preparing) {
+      this.prepareRemainingMs -= deltaMs;
+      const cues = this.countdownCues(this.prepareRemainingMs);
+      if (this.prepareRemainingMs <= 0) cues.push(...this.skipPrepare());
+      return cues;
     }
+    if (this.remainingMs == null) return [];
+    this.remainingMs -= deltaMs;
+    const cues = this.countdownCues(this.remainingMs);
     if (this.remainingMs <= 0) {
       cues.push(...this.next());
     }
     return cues;
+  }
+
+  /** The 3-2-1 cue for a clock at `remainingMs`, each second fired once. */
+  private countdownCues(remainingMs: number): PlayerCue[] {
+    const secondsLeft = Math.ceil(remainingMs / 1000);
+    if (
+      secondsLeft < 1 ||
+      secondsLeft > 3 ||
+      this.cued.has(secondsLeft) ||
+      remainingMs <= 0
+    ) {
+      return [];
+    }
+    this.cued.add(secondsLeft);
+    return [{ type: 'countdown', secondsLeft: secondsLeft as 1 | 2 | 3 }];
   }
 
   /** Total ms remaining: current step's clock (or its estimate) plus every step after it. */
