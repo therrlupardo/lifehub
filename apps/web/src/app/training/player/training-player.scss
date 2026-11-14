@@ -1,19 +1,17 @@
-// The player reads from the floor, evenings, at arm's length (prototype 012
-// NOTES), so it stays full-screen with a single strong phase colour rather
-// than the app's usual panelled layout. The phase colours themselves are NOT
-// hard-coded here — they're the theme-aware `--lh-player-*` custom
-// properties from `styles/_tokens.scss` (light vs `:root.lh-dark`, same
-// pattern as the climbing `--lh-comp-*` tokens), so the player follows the
-// app's light/dark toggle instead of ignoring it.
+// The player reads from the floor, evenings, at ~2 m (prototype 012 NOTES,
+// #112 variant B), so it stays full-screen with a single strong phase colour
+// rather than the app's usual panelled layout. Every colour comes from the
+// theme-aware `--lh-player-*` custom properties in `styles/_tokens.scss`
+// (light vs `:root.lh-dark`), so the player follows the app's light/dark
+// toggle. Each phase modifier only sets `--hi` (its accent) and the
+// background; everything accented reads `--hi`.
 .lh-player {
-  --work-bg: var(--lh-player-work-bg);
   --work-hi: var(--lh-player-work-hi);
-  --rest-bg: var(--lh-player-rest-bg);
-  --rest-hi: var(--lh-player-rest-hi);
-  --reps-bg: var(--lh-player-reps-bg);
-  --reps-hi: var(--lh-player-reps-hi);
   --text: var(--lh-player-text);
   --muted: var(--lh-player-muted);
+  --hi: var(--work-hi);
+  --clock-font:
+    ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif;
 
   position: fixed;
   inset: 0;
@@ -26,58 +24,96 @@
     -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
   transition: background 0.35s;
 
+  // region phases
   &--work {
-    background: var(--work-bg);
+    --hi: var(--lh-player-work-hi);
+    background: var(--lh-player-work-bg);
   }
   &--rest {
-    background: var(--rest-bg);
+    --hi: var(--lh-player-rest-hi);
+    background: var(--lh-player-rest-bg);
   }
   &--reps {
-    background: var(--reps-bg);
+    --hi: var(--lh-player-reps-hi);
+    background: var(--lh-player-reps-bg);
   }
+  &--prepare {
+    --hi: var(--lh-player-prepare-hi);
+    background: var(--lh-player-prepare-bg);
+  }
+  // endregion
 
+  // region head (routine name, help, total time left)
   &__head {
     display: flex;
-    align-items: baseline;
-    gap: 10px;
-    padding: max(16px, env(safe-area-inset-top)) 18px 0;
-    font-size: 13px;
+    align-items: center;
+    gap: 8px;
+    padding: max(12px, env(safe-area-inset-top)) 18px 0;
+    font-size: 15px;
     color: var(--muted);
+
+    > span:first-child {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   &__help {
+    flex: none;
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
-    margin: -6px 0;
+    width: 32px;
+    height: 32px;
     padding: 0;
     border: 0;
     border-radius: 999px;
     background: none;
     color: inherit;
-    font-size: 16px;
+    font-size: 18px;
     cursor: pointer;
   }
 
   &__remain {
+    flex: none;
     margin-left: auto;
-    font-size: 15px;
-    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1;
     color: var(--text);
-    font-variant-numeric: tabular-nums;
   }
 
+  &__remain-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+
+  &__remain-value {
+    font-size: clamp(26px, 8vw, 36px);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  // endregion
+
+  // region segment bar (one segment per step)
   &__segbar {
     display: flex;
     gap: 3px;
     padding: 10px 18px 0;
+    color: var(--hi);
 
     i {
       flex: 1;
-      height: 4px;
-      border-radius: 2px;
-      background: rgba(255, 255, 255, 0.14);
+      height: 6px;
+      border-radius: 3px;
+      background: var(--lh-player-track);
     }
   }
 
@@ -88,91 +124,59 @@
     background: currentColor !important;
     opacity: 0.45;
   }
+  // endregion
 
+  // region main stack (eyebrow, name, clock, step bar, next / hint)
   &__main {
-    flex: 1;
+    flex: 1 1 auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: clamp(4px, 1.6vh, 12px);
     text-align: center;
-    padding: 0 20px;
+    padding: 0 16px;
+    overflow: hidden;
     cursor: pointer;
     user-select: none;
   }
 
   &__eyebrow {
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
+    font-size: clamp(28px, 9vw, 42px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  &--work &__eyebrow {
-    color: var(--work-hi);
-  }
-  &--rest &__eyebrow {
-    color: var(--rest-hi);
-  }
-  &--reps &__eyebrow {
-    color: var(--reps-hi);
+    color: var(--hi);
   }
 
   &__name {
-    font-size: clamp(24px, 7vw, 34px);
-    font-weight: 750;
+    font-size: clamp(34px, 10.5vw, 54px);
+    font-weight: 800;
+    line-height: 1.05;
     text-wrap: balance;
-    margin: 10px 0 2px;
+    overflow-wrap: anywhere;
   }
 
   &__clock {
-    font-family:
-      ui-rounded,
-      'SF Pro Rounded',
-      -apple-system,
-      system-ui,
-      sans-serif;
+    font-family: var(--clock-font);
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
-    font-size: min(30vw, 150px);
-    line-height: 1;
-  }
-
-  &--work &__clock {
-    color: var(--work-hi);
-  }
-  &--rest &__clock {
-    color: var(--rest-hi);
-  }
-  &--reps &__clock {
-    color: var(--reps-hi);
-  }
-
-  &__hint {
-    font-size: 14px;
-    margin-top: 14px;
-    color: var(--muted);
-  }
-
-  &__next {
-    font-size: 14px;
-    margin-top: 14px;
-    color: var(--muted);
-
-    b {
-      color: var(--text);
-    }
+    font-size: min(32vw, 170px);
+    line-height: 0.95;
+    color: var(--hi);
   }
 
   &__stepbar {
-    width: min(320px, 78%);
-    height: 6px;
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.15);
-    margin-top: 22px;
+    flex: none;
+    width: 86%;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--lh-player-track);
     overflow: hidden;
+    color: var(--hi);
 
     i {
       display: block;
@@ -182,19 +186,41 @@
     }
   }
 
-  &--work &__stepbar {
-    color: var(--work-hi);
-  }
-  &--rest &__stepbar {
-    color: var(--rest-hi);
+  &__hint {
+    font-size: 20px;
+    line-height: 1.2;
+    color: var(--muted);
   }
 
+  &__next {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  &__next-label {
+    font-size: clamp(22px, 6.5vw, 32px);
+    color: var(--muted);
+  }
+
+  &__next-name {
+    font-size: clamp(28px, 8.5vw, 42px);
+    font-weight: 800;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  // endregion
+
+  // region controls (back / pause·✓ / next)
   &__controls {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 26px;
-    padding: 6px 16px calc(22px + env(safe-area-inset-bottom));
+    padding: 8px 16px calc(18px + env(safe-area-inset-bottom));
   }
 
   &__cbtn {
@@ -205,46 +231,45 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.25);
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: var(--lh-player-surface);
+    border: 2px solid var(--hi);
+    box-shadow: 0 2px 8px var(--lh-player-shadow);
+    color: var(--text);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+    transition:
+      transform 0.12s,
+      box-shadow 0.12s;
 
     .pi {
-      font-size: 26px;
-      color: var(--text);
+      font-size: 24px;
+      color: inherit;
+    }
+
+    &:active {
+      transform: scale(0.94);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--hi);
+      outline-offset: 3px;
     }
 
     &--primary {
       width: 76px;
       height: 76px;
-      background: rgba(0, 0, 0, 0.3);
+      background: var(--hi);
+      box-shadow: 0 4px 14px var(--lh-player-shadow);
+      color: var(--lh-player-on-hi);
 
       .pi {
-        font-size: 34px;
+        font-size: 32px;
       }
     }
   }
+  // endregion
 
-  &--work &__cbtn--primary {
-    border-color: var(--work-hi);
-    .pi {
-      color: var(--work-hi);
-    }
-  }
-  &--rest &__cbtn--primary {
-    border-color: var(--rest-hi);
-    .pi {
-      color: var(--rest-hi);
-    }
-  }
-  &--reps &__cbtn--primary {
-    border-color: var(--reps-hi);
-    .pi {
-      color: var(--reps-hi);
-    }
-  }
-
+  // region pause veil
   &__pauseveil {
     position: absolute;
     inset: 0;
@@ -254,24 +279,19 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    background: rgba(7, 10, 10, 0.82);
+    background: var(--lh-player-veil);
     backdrop-filter: blur(3px);
     cursor: pointer;
   }
 
   &__pause-text {
-    font-family:
-      ui-rounded,
-      'SF Pro Rounded',
-      -apple-system,
-      system-ui,
-      sans-serif;
+    font-family: var(--clock-font);
     font-weight: 800;
     font-size: 54px;
   }
+  // endregion
 
-  // ---- final ("Trening ukończony") screen ----
-
+  // region final ("Trening ukończony") screen
   &__final {
     flex: 1;
     display: flex;
@@ -279,6 +299,15 @@
     justify-content: center;
     padding: 24px;
     gap: 6px;
+  }
+
+  // The final screen reuses the eyebrow class as a small caption, not the
+  // big phase heading.
+  &--final &__eyebrow {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--muted);
   }
 
   &__final-title {
@@ -315,12 +344,23 @@
       justify-content: space-between;
       gap: 10px;
       color: var(--muted);
+
+      > span:last-child {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
     }
   }
 
   &__final-ok {
     color: var(--work-hi);
   }
+
+  &__final-back {
+    align-self: center;
+    margin-top: 12px;
+  }
+  // endregion
 
   @media (prefers-reduced-motion: reduce) {
     * {

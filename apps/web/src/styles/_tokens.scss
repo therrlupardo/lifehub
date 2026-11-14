@@ -78,6 +78,19 @@
   --lh-player-rest-hi: #4a5fc7;
   --lh-player-reps-bg: #fbe9cf;
   --lh-player-reps-hi: #b5790a;
+  // "Przygotuj się" lead-in before the first set (#111): teal, distinct from
+  // work green, rest indigo and reps amber.
+  --lh-player-prepare-bg: #d3f0f2;
+  --lh-player-prepare-hi: #0e7c86;
+  // Control buttons (#114) and chrome: solid surface for back/next, the
+  // on-colour drawn on a filled phase accent (primary button icon — every
+  // `*-hi` above clears 3:1 against it), button shadow colour, the empty
+  // part of the segment/step bars and the pause veil.
+  --lh-player-surface: #ffffff;
+  --lh-player-on-hi: #ffffff;
+  --lh-player-shadow: rgba(26, 30, 38, 0.18);
+  --lh-player-track: rgba(0, 0, 0, 0.1);
+  --lh-player-veil: rgba(246, 247, 251, 0.88);
 
   // Aurora background glow painted on the fixed backdrop layer (light). The
   // dominant blob is emerald so the glow harmonizes with the accent; the sky and
@@ -144,6 +157,13 @@
   --lh-player-rest-hi: #8fa7f5;
   --lh-player-reps-bg: #33230c;
   --lh-player-reps-hi: #f0be62;
+  --lh-player-prepare-bg: #0b2a2e;
+  --lh-player-prepare-hi: #5ad1d9;
+  --lh-player-surface: #1c2426;
+  --lh-player-on-hi: #0d1112;
+  --lh-player-shadow: rgba(0, 0, 0, 0.45);
+  --lh-player-track: rgba(255, 255, 255, 0.14);
+  --lh-player-veil: rgba(7, 10, 10, 0.82);
 
   --lh-aurora:
     radial-gradient(
