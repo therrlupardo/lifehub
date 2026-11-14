@@ -3,8 +3,10 @@ import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { provideRouter, Router } from '@angular/router';
 import { RoutineDto, TrainingSessionDto } from '../training.service';
 import { TrainingPlayer } from './training-player';
 
@@ -65,6 +67,10 @@ const SESSION: TrainingSessionDto = {
   complete: false,
 };
 
+/** Stand-in for the routine list the finished screen links back to. */
+@Component({ template: '' })
+class RoutineListStub {}
+
 describe('TrainingPlayer', () => {
   let httpMock: HttpTestingController;
   let fixture: ComponentFixture<TrainingPlayer>;
@@ -76,6 +82,9 @@ describe('TrainingPlayer', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideNoopAnimations(),
+        provideRouter([
+          { path: 'training/routines', component: RoutineListStub },
+        ]),
       ],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
@@ -101,25 +110,108 @@ describe('TrainingPlayer', () => {
       `[aria-label="${label}"]`,
     ) as HTMLButtonElement;
   }
+  /** Taps through the opening "Przygotuj się" countdown into set 1. */
+  function startFirstSet() {
+    (el('player-main') as HTMLElement).click();
+    fixture.detectChanges();
+  }
+  /** Checks off i1 and the rep-based i2, landing on the finished screen. */
+  function finishRoutine() {
+    startFirstSet();
+    byLabel('dalej').click(); // i1 done -> rest
+    fixture.detectChanges();
+    httpMock
+      .expectOne('/api/training/sessions/s1')
+      .flush({ ...SESSION, itemsDone: ['i1'] });
+    byLabel('dalej').click(); // rest -> i2 (reps)
+    fixture.detectChanges();
+    (el('player-complete-set') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    httpMock
+      .expectOne('/api/training/sessions/s1')
+      .flush({ ...SESSION, itemsDone: ['i1', 'i2'], complete: true });
+    httpMock.expectOne('/api/training/streak').flush({
+      type: null,
+      current: 1,
+      longest: 1,
+      doneToday: true,
+      lastQualifiedDay: '2026-08-02',
+    });
+    fixture.detectChanges();
+  }
+
+  it('opens with a 5 s "Przygotuj się" countdown naming the first exercise', () => {
+    const player = el('training-player') as HTMLElement;
+    expect(player.className).toContain('lh-player--prepare');
+    expect(player.className).not.toContain('lh-player--work');
+    expect(player.textContent).toContain('Przygotuj się');
+    expect(player.querySelector('.lh-player__name')?.textContent?.trim()).toBe(
+      'Deska',
+    );
+    expect(el('player-clock')?.textContent?.trim()).toBe('5');
+    expect(player.querySelector('.lh-player__hint')?.textContent).toContain(
+      'Tapnij, by zacząć od razu',
+    );
+    expect(player.querySelector('.lh-player__seg--current')).toBeNull();
+  });
+
+  it('tapping the screen during the countdown skips it into set 1', () => {
+    startFirstSet();
+    expect(el('training-player')?.className).toContain('lh-player--work');
+    expect(el('player-clock')?.textContent?.trim()).toBe('0:10');
+    expect(el('player-pause-veil')).toBeFalsy();
+  });
+
+  it('the pause button pauses the countdown and shows the pause veil', () => {
+    byLabel('pauza').click();
+    fixture.detectChanges();
+    expect(el('player-pause-veil')).toBeTruthy();
+    expect(el('training-player')?.className).toContain('lh-player--prepare');
+  });
+
+  it('labels the total remaining time "Zostało"', () => {
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '.lh-player__remain-label',
+      )?.textContent,
+    ).toBe('Zostało');
+    expect(el('player-remaining')?.textContent?.trim()).toBe('−0:34');
+  });
+
+  it('the finished screen links back to the routine list', async () => {
+    finishRoutine();
+    const back = el('player-back-to-routines') as HTMLAnchorElement;
+    expect(back).toBeTruthy();
+    expect(back.textContent).toContain('Wróć do treningów');
+    expect(back.getAttribute('href')).toBe('/training/routines');
+
+    back.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/training/routines');
+  });
 
   it('starts on the first exercise in the "work" phase, showing its duration', () => {
+    startFirstSet();
     expect(el('training-player')?.className).toContain('lh-player--work');
     expect(el('player-clock')?.textContent?.trim()).toBe('0:10');
   });
 
   it('shows no exercise photo', () => {
+    startFirstSet();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('img'),
     ).toBeNull();
   });
 
   it('tapping the screen pauses and shows the pause veil', () => {
+    startFirstSet();
     (el('player-main') as HTMLElement).click();
     fixture.detectChanges();
     expect(el('player-pause-veil')).toBeTruthy();
   });
 
   it('the primary button toggles pause/resume', () => {
+    startFirstSet();
     byLabel('pauza').click();
     fixture.detectChanges();
     expect(el('player-pause-veil')).toBeTruthy();
@@ -129,6 +221,7 @@ describe('TrainingPlayer', () => {
   });
 
   it('"next" completes the current set and PATCHes itemsDone', () => {
+    startFirstSet();
     byLabel('dalej').click();
     fixture.detectChanges();
 
@@ -143,6 +236,7 @@ describe('TrainingPlayer', () => {
   });
 
   it('advancing into a rep-based set shows the ✓ control instead of play/pause', () => {
+    startFirstSet();
     byLabel('dalej').click();
     fixture.detectChanges();
     httpMock
@@ -158,6 +252,7 @@ describe('TrainingPlayer', () => {
   });
 
   it('"back" from a rep-based set returns to the previous exercise, skipping its rest, and un-checks it', () => {
+    startFirstSet();
     byLabel('dalej').click(); // i1 done -> rest
     fixture.detectChanges();
     httpMock
@@ -178,6 +273,7 @@ describe('TrainingPlayer', () => {
   });
 
   it('checking off the last rep-based set finishes the session and shows the completed screen', () => {
+    startFirstSet();
     byLabel('dalej').click(); // i1 done -> rest
     fixture.detectChanges();
     httpMock
@@ -218,6 +314,7 @@ describe('TrainingPlayer', () => {
   });
 
   it('opens the help of the current exercise and pauses the clock', async () => {
+    startFirstSet();
     (el('player-help') as HTMLButtonElement).click();
     fixture.detectChanges();
     await fixture.whenStable();

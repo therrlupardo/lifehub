@@ -8,6 +8,7 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { Exercise, TrainingStreakView } from '@lifehub/domain';
 import { dayCountLabel } from '../../shared/attendance/attendance-labels';
 import { ExerciseHelp } from '../exercise-help/exercise-help';
@@ -34,7 +35,8 @@ interface WakeLockSentinelLike {
  * Training player — port of prototype 012 v2 ("wielki zegar"): full-screen
  * phase color (green = exercise, indigo = rest, amber = rep-based set), huge
  * countdown, 3 icon-only round controls, and a screen tap that pauses (or, on
- * a rep-based set, completes it). Drives a plain `TrainingPlayerEngine` from a
+ * a rep-based set, completes it; during the opening "Przygotuj się"
+ * countdown, skips it). Drives a plain `TrainingPlayerEngine` from a
  * `requestAnimationFrame` loop.
  *
  * The engine itself is a plain, non-reactive class (mutated in place by
@@ -53,7 +55,7 @@ interface WakeLockSentinelLike {
  */
 @Component({
   selector: 'lh-training-player',
-  imports: [ExerciseHelp],
+  imports: [ExerciseHelp, RouterLink],
   templateUrl: './training-player.html',
   styleUrl: './training-player.scss',
   encapsulation: ViewEncapsulation.None,
@@ -215,6 +217,12 @@ export class TrainingPlayer implements OnInit, OnDestroy {
     return this.engine?.currentStep;
   });
 
+  /** The one-off "Przygotuj się" countdown before set 1. */
+  protected readonly preparing = computed(() => {
+    this.frame();
+    return this.engine?.preparing ?? false;
+  });
+
   protected readonly isRest = computed(
     () => this.currentStep()?.kind === 'rest',
   );
@@ -245,8 +253,10 @@ export class TrainingPlayer implements OnInit, OnDestroy {
     return TRAINING_TYPE_LABEL[this.routine().type];
   }
 
-  /** Full-screen phase colors: green = exercise, indigo = rest, amber = rep-based set. */
+  /** Full-screen phase colors: green = exercise, indigo = rest, amber =
+   * rep-based set; the prepare countdown has its own skin. */
   protected readonly phaseClass = computed(() => {
+    if (this.preparing()) return 'lh-player--prepare';
     const step = this.currentStep();
     if (!step) return '';
     if (step.kind === 'rest') return 'lh-player--rest';
@@ -258,25 +268,38 @@ export class TrainingPlayer implements OnInit, OnDestroy {
     return formatClock(this.engine?.remainingMs ?? 0);
   });
 
+  /** Whole seconds left of the prepare countdown, e.g. "5", "4"… */
+  protected readonly prepareSecondsLabel = computed(() => {
+    this.frame();
+    const remainingMs = Math.max(0, this.engine?.prepareRemainingMs ?? 0);
+    return String(Math.ceil(remainingMs / 1000));
+  });
+
   protected readonly totalRemainingLabel = computed(() => {
     this.frame();
     return `−${formatClock(this.engine?.totalRemainingMs() ?? 0)}`;
   });
 
-  /** 0-100% progress within the current timed step; 0 for rep-based sets. */
+  /** 0-100% progress within the current timed step (or the prepare
+   * countdown); 0 for rep-based sets. */
   protected readonly stepPercent = computed(() => {
     this.frame();
+    if (this.preparing()) {
+      const remaining = Math.max(0, this.engine.prepareRemainingMs);
+      return Math.round(100 * (1 - remaining / this.engine.prepareDurationMs));
+    }
     const step = this.currentStep();
     if (!step || step.durationMs == null) return 0;
     const remaining = Math.max(0, this.engine.remainingMs ?? 0);
     return Math.round(100 * (1 - remaining / step.durationMs));
   });
 
-  /** One entry per SET across the whole routine (segment = set, per the spec). */
+  /** One entry per SET across the whole routine (segment = set, per the
+   * spec). No segment is current during the prepare countdown — it is not a set. */
   protected readonly segments = computed(() => {
     this.frame();
     if (!this.engine) return [];
-    const current = this.currentStep();
+    const current = this.preparing() ? undefined : this.currentStep();
     return this.engine.steps
       .filter((step) => step.kind === 'work')
       .map((step) => ({
@@ -325,9 +348,17 @@ export class TrainingPlayer implements OnInit, OnDestroy {
     this.helpOpenFor.set(exercise);
   }
 
+  /** Screen tap: skips the prepare countdown, completes a rep-based set,
+   * otherwise pauses. */
   protected onScreenTap(): void {
-    if (this.isRepBased()) this.completeSet();
+    if (this.preparing()) this.skipPrepare();
+    else if (this.isRepBased()) this.completeSet();
     else this.togglePause();
+  }
+
+  protected skipPrepare(): void {
+    if (!this.engine) return;
+    this.handleCues(this.engine.skipPrepare());
   }
 
   protected togglePause(): void {
@@ -336,7 +367,8 @@ export class TrainingPlayer implements OnInit, OnDestroy {
   }
 
   /** "Dalej" completes the current set (early-finish shortcut) — it never
-   * skips without checking off. Also used by the ✓ button on rep-based sets. */
+   * skips without checking off (during the prepare countdown it just starts
+   * set 1). Also used by the ✓ button on rep-based sets. */
   protected completeSet(): void {
     if (!this.engine) return;
     this.handleCues(this.engine.next());
