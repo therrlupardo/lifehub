@@ -4,12 +4,16 @@ import {
   TaskStatus as TaskStatusRecord,
   type DayPlanTask,
 } from '@lifehub/database';
+import { Logger } from '@nestjs/common';
 import {
   effectiveTaskStatus,
+  isTaskRefKind,
   type CatchUpOutcome,
+  type TaskRef,
   type TaskStatus,
   type TaskView,
 } from '@lifehub/domain';
+import type { TaskRefLookup } from './task-ref-resolver.registry';
 
 /**
  * Mapping between Plan dnia rows and the domain / wire shapes (#121), shared
@@ -75,6 +79,40 @@ export function catchUpOutcomeOf(
 
 // endregion
 
+// region Odwołanie
+
+/** The two Odwołanie columns of a Zadanie or a Zadanie cykliczne. */
+interface TaskRefColumns {
+  refKind: string | null;
+  refId: string | null;
+}
+
+/** The Odwołanie a row stores; `null` without one (or, logged, of an unknown kind). */
+export function taskRefOf(row: TaskRefColumns): TaskRef | null {
+  if (!row.refKind || !row.refId) return null;
+  if (!isTaskRefKind(row.refKind)) {
+    Logger.warn(
+      `Ignoring an Odwołanie of unknown kind ${row.refKind}`,
+      'DayPlanRecords',
+    );
+    return null;
+  }
+  return { kind: row.refKind, id: row.refId };
+}
+
+/**
+ * The columns storing `ref`; `undefined` (not sent) stays `undefined` so a
+ * PATCH leaves the Odwołanie alone.
+ */
+export function taskRefColumnsOf(
+  ref: TaskRef | null | undefined,
+): TaskRefColumns | undefined {
+  if (ref === undefined) return undefined;
+  return { refKind: ref?.kind ?? null, refId: ref?.id ?? null };
+}
+
+// endregion
+
 /**
  * A note as stored: trimmed, blank = `null`; `undefined` (not sent) stays
  * `undefined` so a PATCH leaves the note alone.
@@ -86,18 +124,29 @@ export function normalizedNote(
   return note.trim() || null;
 }
 
-/** The wire view of a stored Zadanie of `day`, its status as of `today`. */
+/**
+ * The wire view of a stored Zadanie of `day`, its status as of `today` — done
+ * when `refs` says its Odwołanie was done that day.
+ */
 export function taskViewOf(
   task: DayPlanTask,
   day: string,
   today: string,
+  refs: TaskRefLookup,
 ): TaskView {
+  const ref = taskRefOf(task);
   return {
     id: task.id,
     title: task.title,
     note: task.note,
-    status: effectiveTaskStatus(taskStatusOf(task.status), day, today),
+    status: effectiveTaskStatus(
+      taskStatusOf(task.status),
+      day,
+      today,
+      refs.isDone(ref, day),
+    ),
     recurringTaskId: task.recurringTaskId,
     copiedFromId: task.copiedFromId,
+    ref: refs.view(ref, day),
   };
 }

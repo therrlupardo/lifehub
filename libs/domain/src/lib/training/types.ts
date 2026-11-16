@@ -107,3 +107,19 @@ export function isSessionComplete(
   const done = new Set(session.itemsDone);
   return routine.items.every((item) => done.has(item.id));
 }
+
+/**
+ * `isSessionComplete` of a stored session, judged against the routine item ids
+ * snapshotted when it started (`plannedItemIds`) — not the routine's current
+ * items, so editing the routine later never rewrites history.
+ */
+export function isPlannedSessionComplete(session: {
+  itemsDone: readonly string[];
+  plannedItemIds: readonly string[];
+}): boolean {
+  if (session.plannedItemIds.length === 0) {
+    return false;
+  }
+  const done = new Set(session.itemsDone);
+  return session.plannedItemIds.every((id) => done.has(id));
+}

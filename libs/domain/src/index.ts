@@ -14,6 +14,7 @@ export * from './lib/notifications/rhythm';
 export * from './lib/notifications/notification-schedule';
 export * from './lib/day-plan/api';
 export * from './lib/day-plan/day-plan';
+export * from './lib/day-plan/task-ref';
 export * from './lib/climbing/grade-chart';
 export { matchesSearch } from './lib/text-search';
 export {

@@ -403,6 +403,11 @@ model DayPlanTask {
   copiedFromId    String?         @unique
   catchUpOutcome  CatchUpOutcome?
   deletedAt       DateTime? // occurrences only
+  /// Odwołanie (#125): both set or both null. `refKind` is a TaskRefKind of
+  /// @lifehub/domain ('routine'); `refId` the object's id — no FK, a gone
+  /// object just leaves a plain Zadanie. Copied from the template / original.
+  refKind         String?
+  refId           String?
   createdAt       DateTime        @default(now())
 
   dayPlan       DayPlan        @relation(fields: [dayPlanId], references: [id], onDelete: Cascade)
@@ -425,6 +430,9 @@ model RecurringTask {
   rhythm    Json // Rhythm in @lifehub/domain: { type: 'daily' | 'weekdays' | 'monthDays', … }
   active    Boolean   @default(true)
   deletedAt DateTime?
+  /// Odwołanie (#125) its occurrences copy — see DayPlanTask.refKind.
+  refKind   String?
+  refId     String?
   createdAt DateTime  @default(now())
 
   user        User          @relation(fields: [userId], references: [id])

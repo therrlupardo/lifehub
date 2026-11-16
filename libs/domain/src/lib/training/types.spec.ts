@@ -1,4 +1,8 @@
-import { isSessionComplete, type Routine } from './types';
+import {
+  isPlannedSessionComplete,
+  isSessionComplete,
+  type Routine,
+} from './types';
 
 const routine = (itemIds: string[]): Pick<Routine, 'items'> => ({
   items: itemIds.map((id) => ({
@@ -37,5 +41,25 @@ describe('isSessionComplete', () => {
 
   it('an empty routine is never complete', () => {
     expect(isSessionComplete({ itemsDone: [] }, routine([]))).toBe(false);
+  });
+});
+
+describe('isPlannedSessionComplete', () => {
+  it('judges a stored session against the item ids planned at its start', () => {
+    expect(
+      isPlannedSessionComplete({
+        itemsDone: ['a', 'b'],
+        plannedItemIds: ['a'],
+      }),
+    ).toBe(true);
+    expect(
+      isPlannedSessionComplete({
+        itemsDone: ['a'],
+        plannedItemIds: ['a', 'b'],
+      }),
+    ).toBe(false);
+    expect(
+      isPlannedSessionComplete({ itemsDone: [], plannedItemIds: [] }),
+    ).toBe(false);
   });
 });

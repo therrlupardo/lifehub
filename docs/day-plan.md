@@ -12,6 +12,8 @@ tu jest tylko to, jak są zapisane i liczone.
 | `DayPlanTask`   | Zadanie: tytuł, notatka, `status` (`TODO`/`DONE`/`SKIPPED`), `completedAt` (tylko przy `DONE`), `position` (ręczna kolejność). |
 | `RecurringTask` | Zadanie cykliczne (szablon): tytuł, notatka, `rhythm` (JSON `Rhythm` z `@lifehub/domain`), `active`, `deletedAt`. |
 
+Oba `DayPlanTask` i `RecurringTask` mają też parę `refKind`/`refId` — Odwołanie (niżej).
+
 Trzy stany dnia są rozróżnialne: **brak planu** (brak wiersza `DayPlan`), **plan nieułożony**
 (wiersz bez `plannedAt`, także pusty) i **Ułożony plan**.
 
@@ -25,7 +27,8 @@ Zadanie jest jednym z trzech rodzajów:
   Oryginał ma `catchUpOutcome` (`ACCEPTED`/`DISMISSED`); ustawione raz, podpowiedź nie wraca.
 
 Ograniczenia CHECK w migracji: `completedAt` ⇔ `DONE`; tylko jednorazowe mają kopię/wynik
-Nadrobienia; `deletedAt` tylko na wystąpieniach; Rytm szablonu to obiekt ze znanym `type`.
+Nadrobienia; `deletedAt` tylko na wystąpieniach; Rytm szablonu to obiekt ze znanym `type`;
+Odwołanie ma obie kolumny albo żadną, a `refKind` jest znanym rodzajem.
 
 ## Reguły
 
@@ -77,8 +80,55 @@ Typy kontraktu: `libs/domain/src/lib/day-plan/api.ts`. Dni jako `YYYY-MM-DD`.
 
 ## Odwołanie (#125)
 
-Odwołanie (`ref: { kind, id }`) dojdzie jako para nullable kolumn na `DayPlanTask` i
-`RecurringTask` (wystąpienie kopiuje je z szablonu przy materializacji) oraz pole `ref` w
-`TaskView`/`RecurringTaskView`. Stan „zrobione” Zadania z Odwołaniem będzie liczony przy
-odczycie przez rozwiązywacz danego `kind` — w miejscu, w którym dziś działa
-`effectiveTaskStatus`.
+Decyzje #103. Odwołanie `ref: { kind, id }` (`TaskRef` w
+`libs/domain/src/lib/day-plan/task-ref.ts`) to para nullable kolumn `refKind`/`refId` na
+`DayPlanTask` i `RecurringTask`. W MVP jedyny rodzaj to `routine` (rutyna treningowa); kolejne
+(Finanse) dochodzą jako nowa wartość `TASK_REF_KINDS`, nowy resolver i rozszerzony CHECK.
+
+- **Bez FK** — odwołanie jest polimorficzne. Usunięta albo zarchiwizowana rutyna nic nie
+  kasuje: resolver jej nie zwraca, więc Zadanie czyta się jako zwykłe (`ref: null`, status jak
+  zapisany, tytuł Zadania zostaje). Kolumny zostają w wierszu, nieużywane.
+- **Kopiowanie** — wystąpienie dostaje Odwołanie szablonu przy materializacji, kopia z
+  Nadrobienia — Odwołanie oryginału. Edycja Odwołania szablonu działa, jak każda edycja
+  szablonu, tylko na dni bez wystąpienia.
+- **Rutyny nie trafiają do planu same** — Zadanie z Odwołaniem tworzy użytkownik.
+
+### Rozwiązywacze
+
+Plan dnia ma rejestr rozwiązywaczy per `kind` (`TaskRefResolverRegistry`,
+`apps/api/src/app/day-plan/task-ref-resolver*.ts`, token `TASK_REF_RESOLVERS`). Rozwiązywacz
+mieszka w module źródłowym i nie zna Planu dnia — dla `routine`:
+`apps/api/src/app/training/sources/routine-task-ref.resolver.ts`, eksportowany z
+`TrainingModule` i wpinany w `DayPlanModule` (jak źródła celów w `GoalsModule`). Dla
+użytkownika, listy id i zakresu dni zwraca obiekty widoczne dla użytkownika: tytuł, cel
+kliknięcia i dni (czas polski), w których obiekt był zrobiony.
+
+- **Rutyna zrobiona w dniu D** = pełna sesja (`isPlannedSessionComplete`, ta sama kompletność
+  co seria treningowa) tej rutyny, tego użytkownika, rozpoczęta w D czasu polskiego. Cel
+  kliknięcia: `/training/routines/:id` (ekran startu). Tytuł: nazwa rutyny.
+- **Liczone przy odczycie, batchem** — każdy odczyt (dzień, oś dni, Nadrobienie, lista
+  szablonów, odpowiedź zapisu) zbiera wszystkie Odwołania i woła każdy rozwiązywacz raz: dla
+  rutyn jedno zapytanie o rutyny i jedno o sesje z całego zakresu. Bez N+1, bez zapisu.
+
+### Status
+
+`effectiveTaskStatus(stored, day, today, refDone)`: gdy Odwołanie było zrobione w dniu Zadania,
+Zadanie czyta się `done` — niezależnie od zapisanego statusu i od tego, że dzień minął.
+Inaczej obowiązują dotychczasowe reguły (zapisany status, Pominięte dla minionego `todo`).
+
+- **Ręczne odhaczenie** działa jak dotąd — zapisuje `DONE` (np. rutyna zrobiona poza aplikacją).
+- **Ręczne odznaczenie / pominięcie** zapisuje `TODO`/`SKIPPED`, ale dopóki rutyna jest
+  zrobiona tego dnia, Zadanie dalej czyta się `done` — fakt wygrywa. API tego nie odrzuca;
+  UI rozpoznaje taki stan po `ref.done` i może zablokować checkbox.
+- Oś dni liczy `doneCount` tak samo, także dla wystąpień, które dopiero powstaną
+  (`summarizeDay` z `doneRefKeys`); Nadrobienie nie podpowiada Zadania zrobionego przez
+  Odwołanie.
+
+### Kontrakt
+
+- `TaskView.ref: { kind, id, title, url, done } | null` (`TaskRefView`; `done` = obiekt
+  zrobiony w dniu Zadania), `RecurringTaskView.ref: { kind, id, title, url } | null`.
+- `CreateTaskRequest`, `UpdateTaskRequest`, `RecurringTaskRequest`,
+  `UpdateRecurringTaskRequest` przyjmują `ref?: { kind, id } | null`; `null` usuwa
+  Odwołanie, brak pola go nie zmienia. Obiekt musi być widoczny dla użytkownika (dla rutyny:
+  wspólny szablon albo własna, niezarchiwizowana) — inaczej 404; zły kształt — 400.

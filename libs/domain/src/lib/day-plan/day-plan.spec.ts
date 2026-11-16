@@ -9,6 +9,7 @@ import {
   type CatchUpSourcePlan,
   type RecurringTaskTemplate,
 } from './day-plan';
+import { taskRefKey, type TaskRef } from './task-ref';
 
 // 2026-11-16 is a Monday.
 const MONDAY = '2026-11-16';
@@ -24,6 +25,7 @@ const task = (
   status: 'todo',
   recurringTaskId: null,
   catchUpOutcome: null,
+  refDone: false,
   ...overrides,
 });
 
@@ -35,17 +37,26 @@ const plan = (
 
 describe('effectiveTaskStatus', () => {
   it('keeps done and skipped as stored', () => {
-    expect(effectiveTaskStatus('done', MONDAY, WEDNESDAY)).toBe('done');
-    expect(effectiveTaskStatus('skipped', WEDNESDAY, MONDAY)).toBe('skipped');
+    expect(effectiveTaskStatus('done', MONDAY, WEDNESDAY, false)).toBe('done');
+    expect(effectiveTaskStatus('skipped', WEDNESDAY, MONDAY, false)).toBe(
+      'skipped',
+    );
   });
 
   it('reads an unfinished Zadanie of a past day as Pominięte', () => {
-    expect(effectiveTaskStatus('todo', MONDAY, TUESDAY)).toBe('skipped');
+    expect(effectiveTaskStatus('todo', MONDAY, TUESDAY, false)).toBe('skipped');
   });
 
   it('leaves today and future Zadania to do — nothing moves to the next day', () => {
-    expect(effectiveTaskStatus('todo', MONDAY, MONDAY)).toBe('todo');
-    expect(effectiveTaskStatus('todo', THURSDAY, MONDAY)).toBe('todo');
+    expect(effectiveTaskStatus('todo', MONDAY, MONDAY, false)).toBe('todo');
+    expect(effectiveTaskStatus('todo', THURSDAY, MONDAY, false)).toBe('todo');
+  });
+
+  it('reads a Zadanie whose Odwołanie was done that day as done, whatever is stored', () => {
+    expect(effectiveTaskStatus('todo', MONDAY, MONDAY, true)).toBe('done');
+    // Not Pominięte once the day has passed, nor after a manual skip/untick.
+    expect(effectiveTaskStatus('todo', MONDAY, TUESDAY, true)).toBe('done');
+    expect(effectiveTaskStatus('skipped', MONDAY, MONDAY, true)).toBe('done');
   });
 });
 
@@ -54,16 +65,19 @@ describe('materialization of Zadania cykliczne', () => {
     id: 'daily',
     rhythm: { type: 'daily' },
     active: true,
+    ref: null,
   };
   const weekends: RecurringTaskTemplate = {
     id: 'weekends',
     rhythm: { type: 'weekdays', weekdays: [5, 6] },
     active: true,
+    ref: null,
   };
   const lastOfMonth: RecurringTaskTemplate = {
     id: 'last',
     rhythm: { type: 'monthDays', days: ['last'] },
     active: true,
+    ref: null,
   };
   const paused: RecurringTaskTemplate = {
     ...daily,
@@ -103,7 +117,9 @@ describe('day axis', () => {
     id: 'daily',
     rhythm: { type: 'daily' },
     active: true,
+    ref: null,
   };
+  const stretching: TaskRef = { kind: 'routine', id: 'evening-stretching' };
 
   it('lists the calendar days of a range, both ends inclusive', () => {
     expect(calendarDaysInRange('2026-10-30', '2026-11-02')).toEqual([
@@ -119,8 +135,12 @@ describe('day axis', () => {
     const facts = {
       exists: true,
       planned: true,
-      taskStatuses: ['done', 'todo'] as const,
+      tasks: [
+        { status: 'done', ref: null },
+        { status: 'todo', ref: null },
+      ] as const,
       materializedIds: new Set<string>(),
+      doneRefKeys: new Set<string>(),
     };
 
     expect(summarizeDay({ ...facts, day: TUESDAY }, [daily], MONDAY)).toEqual({
@@ -142,6 +162,37 @@ describe('day axis', () => {
         MONDAY,
       ).taskCount,
     ).toBe(2);
+  });
+
+  it('counts as done the Zadania — stored or still to come — whose Odwołanie was done that day', () => {
+    const facts = {
+      day: MONDAY,
+      exists: true,
+      planned: false,
+      tasks: [
+        { status: 'todo', ref: stretching },
+        { status: 'todo', ref: { kind: 'routine', id: 'other' } },
+      ] as const,
+      materializedIds: new Set<string>(),
+      doneRefKeys: new Set([taskRefKey(stretching)]),
+    };
+    const stretchingTemplate = { ...daily, id: 'tpl', ref: stretching };
+
+    expect(summarizeDay(facts, [stretchingTemplate], MONDAY)).toEqual({
+      date: MONDAY,
+      exists: true,
+      planned: false,
+      taskCount: 3,
+      doneCount: 2,
+    });
+    // Nothing done on the day — nothing counts.
+    expect(
+      summarizeDay(
+        { ...facts, doneRefKeys: new Set<string>() },
+        [stretchingTemplate],
+        MONDAY,
+      ).doneCount,
+    ).toBe(0);
   });
 });
 
@@ -190,12 +241,13 @@ describe('catchUpSuggestions (Nadrobienie)', () => {
     expect(catchUpSuggestions(plans, WEDNESDAY, MONDAY)?.tasks).toEqual([]);
   });
 
-  it('skips occurrences of Zadania cykliczne and decided suggestions', () => {
+  it('skips occurrences of Zadania cykliczne, decided suggestions and Zadania done through their Odwołanie', () => {
     const plans = [
       plan(MONDAY, true, [
         task('recurring', { recurringTaskId: 'template' }),
         task('accepted', { catchUpOutcome: 'accepted' }),
         task('dismissed', { catchUpOutcome: 'dismissed' }),
+        task('routine-done', { refDone: true }),
         task('open'),
       ]),
     ];

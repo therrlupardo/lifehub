@@ -2,7 +2,9 @@ import { BadRequestException } from '@nestjs/common';
 import {
   calendarDaysBetween,
   isCalendarDay,
+  isTaskRefKind,
   MAX_DAY_RANGE_LENGTH,
+  TASK_REF_KINDS,
   type CreateTaskRequest,
   type RecurringTaskRequest,
   type ReorderTasksRequest,
@@ -36,18 +38,23 @@ const MAX_TITLE_LENGTH = 200;
 const MAX_NOTE_LENGTH = 2000;
 const TASK_STATUSES: readonly TaskStatus[] = ['todo', 'done', 'skipped'];
 
-const TASK_FIELDS: ReadonlySet<string> = new Set(['title', 'note']);
+const MAX_REF_ID_LENGTH = 100;
+
+const TASK_FIELDS: ReadonlySet<string> = new Set(['title', 'note', 'ref']);
 const TASK_UPDATE_FIELDS: ReadonlySet<string> = new Set([
   'title',
   'note',
   'status',
+  'ref',
 ]);
+const REF_FIELDS: ReadonlySet<string> = new Set(['kind', 'id']);
 const REORDER_FIELDS: ReadonlySet<string> = new Set(['taskIds']);
 const RECURRING_TASK_FIELDS: ReadonlySet<string> = new Set([
   'title',
   'note',
   'rhythm',
   'active',
+  'ref',
 ]);
 
 // region field assertions
@@ -72,6 +79,24 @@ function assertNote(note: unknown): void {
     throw new BadRequestException(
       `note must be at most ${MAX_NOTE_LENGTH} characters`,
     );
+  }
+}
+
+/** An Odwołanie `{ kind, id }` of a known kind, or `null` (none). */
+function assertRef(ref: unknown): void {
+  if (ref === null) return;
+  if (!ref || typeof ref !== 'object' || Array.isArray(ref)) {
+    throw new BadRequestException('ref must be { kind, id } or null');
+  }
+  assertOnlyFields(ref, REF_FIELDS);
+  const { kind, id } = ref as Record<string, unknown>;
+  if (!isTaskRefKind(kind)) {
+    throw new BadRequestException(
+      `ref.kind must be one of ${TASK_REF_KINDS.join(', ')}`,
+    );
+  }
+  if (typeof id !== 'string' || !id || id.length > MAX_REF_ID_LENGTH) {
+    throw new BadRequestException('ref.id must be a non-empty id');
   }
 }
 
@@ -111,12 +136,13 @@ export function validateDayRange(from: unknown, to: unknown): void {
 
 // region tasks
 
-/** Validates adding a one-off Zadanie: a title and an optional note. */
+/** Validates adding a one-off Zadanie: a title, an optional note and Odwołanie. */
 export function validateCreateTask(dto: CreateTaskDto): void {
   assertObject(dto);
   assertOnlyFields(dto, TASK_FIELDS);
   assertTitle(dto.title);
   if (dto.note !== undefined) assertNote(dto.note);
+  if (dto.ref !== undefined) assertRef(dto.ref);
 }
 
 /** Validates a Zadanie PATCH — at least one known field, each valid. */
@@ -131,6 +157,7 @@ export function validateUpdateTask(dto: UpdateTaskDto): void {
       `status must be one of ${TASK_STATUSES.join(', ')}`,
     );
   }
+  if (dto.ref !== undefined) assertRef(dto.ref);
 }
 
 /** Validates a reorder body — a list of distinct task ids. */
@@ -151,7 +178,7 @@ export function validateReorderTasks(dto: ReorderTasksDto): void {
 
 // region recurring tasks
 
-/** Validates a Zadanie cykliczne: title, Rytm, optional note and active flag. */
+/** Validates a Zadanie cykliczne: title, Rytm, optional note, active flag and Odwołanie. */
 export function validateCreateRecurringTask(dto: CreateRecurringTaskDto): void {
   assertObject(dto);
   assertOnlyFields(dto, RECURRING_TASK_FIELDS);
@@ -159,6 +186,7 @@ export function validateCreateRecurringTask(dto: CreateRecurringTaskDto): void {
   assertRhythm(dto.rhythm);
   if (dto.note !== undefined) assertNote(dto.note);
   if (dto.active !== undefined) assertActive(dto.active);
+  if (dto.ref !== undefined) assertRef(dto.ref);
 }
 
 /** Validates a Zadanie cykliczne PATCH — at least one known field, each valid. */
@@ -170,6 +198,7 @@ export function validateUpdateRecurringTask(dto: UpdateRecurringTaskDto): void {
   if (dto.rhythm !== undefined) assertRhythm(dto.rhythm);
   if (dto.note !== undefined) assertNote(dto.note);
   if (dto.active !== undefined) assertActive(dto.active);
+  if (dto.ref !== undefined) assertRef(dto.ref);
 }
 
 // endregion

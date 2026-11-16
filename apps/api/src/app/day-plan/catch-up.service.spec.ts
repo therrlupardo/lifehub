@@ -1,7 +1,13 @@
 import { Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@lifehub/database';
 import { CatchUpService } from './catch-up.service';
+import { taskViewOf } from './day-plan-records';
 import type { DayPlanService } from './day-plan.service';
+import type { TaskRefResolver } from './task-ref-resolver';
+import {
+  TaskRefLookup,
+  TaskRefResolverRegistry,
+} from './task-ref-resolver.registry';
 
 // Wednesday 2026-11-18, evening in Poland: planning Thursday.
 const NOW = new Date('2026-11-18T20:00:00Z');
@@ -21,6 +27,8 @@ const taskRow = (id: string, overrides: Record<string, unknown> = {}) => ({
   copiedFromId: null,
   catchUpOutcome: null,
   deletedAt: null,
+  refKind: null,
+  refId: null,
   createdAt: NOW,
   ...overrides,
 });
@@ -33,6 +41,25 @@ const mondayPlan = (tasks: unknown[]) => ({
   createdAt: NOW,
   tasks,
 });
+
+/** Routine "stretch" was completed on Monday. */
+const routineResolver: TaskRefResolver = {
+  kind: 'routine',
+  resolve: async (userId, ids) =>
+    new Map(
+      ids
+        .filter((id) => id === 'stretch')
+        .map((id) => [
+          id,
+          {
+            title: 'Rozciąganie wieczorne',
+            url: `/training/routines/${id}`,
+            doneDays: new Set([MONDAY]),
+          },
+        ]),
+    ),
+  isAvailable: async () => true,
+};
 
 const buildService = (source: unknown) => {
   const dayPlan = { findFirst: jest.fn().mockResolvedValue(source) };
@@ -52,11 +79,17 @@ const buildService = (source: unknown) => {
   const dayPlans = {
     requirePlan: jest.fn().mockResolvedValue({ id: 'thursday-plan' }),
     nextPosition: jest.fn().mockResolvedValue(4),
+    viewTask: jest.fn((userId, task, day, today) =>
+      Promise.resolve(
+        taskViewOf(task, day, today, new TaskRefLookup(new Map())),
+      ),
+    ),
   };
   return {
     service: new CatchUpService(
       prisma as unknown as PrismaService,
       dayPlans as unknown as DayPlanService,
+      new TaskRefResolverRegistry([routineResolver]),
     ),
     ...prisma,
     dayPlans,
@@ -80,6 +113,8 @@ describe('CatchUpService', () => {
         taskRow('done', { status: 'DONE', completedAt: NOW }),
         taskRow('recurring', { recurringTaskId: 'tpl-1' }),
         taskRow('dismissed', { catchUpOutcome: 'DISMISSED' }),
+        // Done through its routine on Monday — not left over.
+        taskRow('stretching', { refKind: 'routine', refId: 'stretch' }),
       ]),
     );
 
@@ -128,6 +163,8 @@ describe('CatchUpService', () => {
         note: 'po pracy',
         position: 4,
         copiedFromId: 'left-over',
+        refKind: null,
+        refId: null,
       },
     });
     expect(dayPlanTask.update).toHaveBeenCalledWith({
@@ -137,6 +174,18 @@ describe('CatchUpService', () => {
     expect(copy).toEqual(
       expect.objectContaining({ copiedFromId: 'left-over', status: 'todo' }),
     );
+  });
+
+  it('carries the Odwołanie over to the copy', async () => {
+    const { service, dayPlanTask } = buildService(
+      mondayPlan([taskRow('yoga', { refKind: 'routine', refId: 'yoga' })]),
+    );
+
+    await service.accept('u1', THURSDAY, 'yoga');
+
+    expect(dayPlanTask.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ refKind: 'routine', refId: 'yoga' }),
+    });
   });
 
   it('dismisses a suggestion for good', async () => {

@@ -1,7 +1,15 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService, type RecurringTask } from '@lifehub/database';
 import { isValidRhythm, type RecurringTaskView } from '@lifehub/domain';
-import { normalizedNote } from './day-plan-records';
+import {
+  normalizedNote,
+  taskRefColumnsOf,
+  taskRefOf,
+} from './day-plan-records';
+import {
+  type TaskRefLookup,
+  TaskRefResolverRegistry,
+} from './task-ref-resolver.registry';
 import type {
   CreateRecurringTaskDto,
   UpdateRecurringTaskDto,
@@ -11,13 +19,18 @@ import type {
  * CRUD of Zadania cykliczne (#121). A template only feeds days that have no
  * occurrence of it yet: editing, pausing (`active = false`) or deleting it
  * never touches occurrences already in a Plan dnia. Deleting is soft — the
- * row stays for its occurrences. Owned per-user.
+ * row stays for its occurrences. Owned per-user. An Odwołanie (#125) is
+ * copied to occurrences on materialization; it must point at an object the
+ * user sees.
  */
 @Injectable()
 export class RecurringTasksService {
   private readonly logger = new Logger(RecurringTasksService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly taskRefs: TaskRefResolverRegistry,
+  ) {}
 
   /** The user's templates in creation order. */
   async list(userId: string): Promise<RecurringTaskView[]> {
@@ -25,13 +38,15 @@ export class RecurringTasksService {
       where: { userId, deletedAt: null },
       orderBy: { createdAt: 'asc' },
     });
-    return rows.flatMap((row) => this.toView(row) ?? []);
+    const refs = await this.taskRefs.lookup(userId, rows.map(taskRefOf));
+    return rows.flatMap((row) => this.toView(row, refs) ?? []);
   }
 
   async create(
     userId: string,
     dto: CreateRecurringTaskDto,
   ): Promise<RecurringTaskView> {
+    await this.taskRefs.assertAvailable(userId, dto.ref);
     const row = await this.prisma.recurringTask.create({
       data: {
         userId,
@@ -39,10 +54,11 @@ export class RecurringTasksService {
         note: normalizedNote(dto.note) ?? null,
         rhythm: dto.rhythm,
         active: dto.active ?? true,
+        ...taskRefColumnsOf(dto.ref),
       },
     });
     this.logger.log(`Created recurring task ${row.id}`);
-    return this.requireView(row);
+    return this.requireView(userId, row);
   }
 
   async update(
@@ -51,6 +67,7 @@ export class RecurringTasksService {
     dto: UpdateRecurringTaskDto,
   ): Promise<RecurringTaskView> {
     await this.assertOwned(userId, id);
+    await this.taskRefs.assertAvailable(userId, dto.ref);
     const note = normalizedNote(dto.note);
     const row = await this.prisma.recurringTask.update({
       where: { id },
@@ -59,10 +76,11 @@ export class RecurringTasksService {
         ...(note !== undefined ? { note } : {}),
         ...(dto.rhythm !== undefined ? { rhythm: dto.rhythm } : {}),
         ...(dto.active !== undefined ? { active: dto.active } : {}),
+        ...taskRefColumnsOf(dto.ref),
       },
     });
     this.logger.log(`Updated recurring task ${id}`);
-    return this.requireView(row);
+    return this.requireView(userId, row);
   }
 
   /** Retires the template; its occurrences stay in their plans. */
@@ -86,8 +104,12 @@ export class RecurringTasksService {
   }
 
   /** The view of a row just written — it passed validation, so it maps. */
-  private requireView(row: RecurringTask): RecurringTaskView {
-    const view = this.toView(row);
+  private async requireView(
+    userId: string,
+    row: RecurringTask,
+  ): Promise<RecurringTaskView> {
+    const refs = await this.taskRefs.lookup(userId, [taskRefOf(row)]);
+    const view = this.toView(row, refs);
     if (!view) {
       throw new Error(`Recurring task ${row.id} was stored malformed`);
     }
@@ -95,7 +117,10 @@ export class RecurringTasksService {
   }
 
   /** The wire view of a stored template; `null` (logged) for a malformed Rytm. */
-  private toView(row: RecurringTask): RecurringTaskView | null {
+  private toView(
+    row: RecurringTask,
+    refs: TaskRefLookup,
+  ): RecurringTaskView | null {
     if (!isValidRhythm(row.rhythm)) {
       this.logger.warn(`Skipping recurring task ${row.id}: malformed rhythm`);
       return null;
@@ -106,6 +131,7 @@ export class RecurringTasksService {
       note: row.note,
       rhythm: row.rhythm,
       active: row.active,
+      ref: refs.target(taskRefOf(row)),
     };
   }
 }

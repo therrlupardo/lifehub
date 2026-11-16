@@ -51,6 +51,34 @@ describe('task bodies', () => {
     expect(() => validateUpdateTask({ status: 'skipped' })).not.toThrow();
   });
 
+  it('accepts an Odwołanie to a routine, or null to drop it', () => {
+    expect(() =>
+      validateCreateTask({
+        title: 'Rozciąganie wieczorne',
+        ref: { kind: 'routine', id: 'stretch' },
+      }),
+    ).not.toThrow();
+    expect(() => validateUpdateTask({ ref: null })).not.toThrow();
+  });
+
+  it.each<[string, unknown]>([
+    ['an unknown kind', { kind: 'finance', id: 'x' }],
+    ['a missing id', { kind: 'routine' }],
+    ['an empty id', { kind: 'routine', id: '' }],
+    ['an extra field', { kind: 'routine', id: 'x', title: 'y' }],
+    ['a bare id', 'stretch'],
+  ])('rejects an Odwołanie with %s', (_label, ref) => {
+    expect(() => validateCreateTask({ title: 'a', ref } as never)).toThrow(
+      BadRequestException,
+    );
+    expect(() => validateUpdateTask({ ref } as never)).toThrow(
+      BadRequestException,
+    );
+    expect(() =>
+      validateCreateRecurringTask({ ...validTemplate, ref } as never),
+    ).toThrow(BadRequestException);
+  });
+
   it.each<[string, unknown]>([
     ['a blank title', { title: '  ' }],
     ['an over-long title', { title: 'x'.repeat(201) }],
@@ -95,6 +123,9 @@ describe('recurring task bodies', () => {
     ).not.toThrow();
     expect(() =>
       validateUpdateRecurringTask({ rhythm: { type: 'daily' } }),
+    ).not.toThrow();
+    expect(() =>
+      validateUpdateRecurringTask({ ref: { kind: 'routine', id: 'stretch' } }),
     ).not.toThrow();
   });
 

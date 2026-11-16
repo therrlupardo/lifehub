@@ -1,6 +1,8 @@
 import { Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@lifehub/database';
 import { RecurringTasksService } from './recurring-tasks.service';
+import type { TaskRefResolver } from './task-ref-resolver';
+import { TaskRefResolverRegistry } from './task-ref-resolver.registry';
 
 const NOW = new Date('2026-11-16T10:00:00Z');
 
@@ -12,9 +14,30 @@ const templateRow = (overrides: Record<string, unknown> = {}) => ({
   rhythm: { type: 'weekdays', weekdays: [0, 2] },
   active: true,
   deletedAt: null,
+  refKind: null,
+  refId: null,
   createdAt: NOW,
   ...overrides,
 });
+
+/** Only routine "stretch" is visible to the user. */
+const routineResolver: TaskRefResolver = {
+  kind: 'routine',
+  resolve: async (userId, ids) =>
+    new Map(
+      ids
+        .filter((id) => id === 'stretch')
+        .map((id) => [
+          id,
+          {
+            title: 'Rozciąganie wieczorne',
+            url: `/training/routines/${id}`,
+            doneDays: new Set<string>(),
+          },
+        ]),
+    ),
+  isAvailable: async (userId, id) => id === 'stretch',
+};
 
 const buildService = (over: { rows?: unknown[]; owned?: unknown } = {}) => {
   const recurringTask = {
@@ -30,9 +53,10 @@ const buildService = (over: { rows?: unknown[]; owned?: unknown } = {}) => {
       .mockImplementation(({ data }) => Promise.resolve(templateRow(data))),
   };
   return {
-    service: new RecurringTasksService({
-      recurringTask,
-    } as unknown as PrismaService),
+    service: new RecurringTasksService(
+      { recurringTask } as unknown as PrismaService,
+      new TaskRefResolverRegistry([routineResolver]),
+    ),
     recurringTask,
   };
 };
@@ -43,6 +67,7 @@ const expectedView = {
   note: null,
   rhythm: { type: 'weekdays', weekdays: [0, 2] },
   active: true,
+  ref: null,
 };
 
 describe('RecurringTasksService', () => {
@@ -101,6 +126,41 @@ describe('RecurringTasksService', () => {
       where: { id: 'tpl-1' },
       data: { active: false },
     });
+  });
+
+  it('sets an Odwołanie to a visible routine and shows it resolved', async () => {
+    const { service, recurringTask } = buildService();
+
+    const view = await service.create('u1', {
+      title: 'Rozciąganie wieczorne',
+      rhythm: { type: 'daily' },
+      ref: { kind: 'routine', id: 'stretch' },
+    });
+
+    expect(recurringTask.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ refKind: 'routine', refId: 'stretch' }),
+    });
+    expect(view.ref).toEqual({
+      kind: 'routine',
+      id: 'stretch',
+      title: 'Rozciąganie wieczorne',
+      url: '/training/routines/stretch',
+    });
+
+    await expect(
+      service.update('u1', 'tpl-1', {
+        ref: { kind: 'routine', id: 'foreign' },
+      }),
+    ).rejects.toThrow(NotFoundException);
+    expect(recurringTask.update).not.toHaveBeenCalled();
+  });
+
+  it('lists a template whose routine is gone without its Odwołanie', async () => {
+    const { service } = buildService({
+      rows: [templateRow({ refKind: 'routine', refId: 'deleted' })],
+    });
+
+    await expect(service.list('u1')).resolves.toEqual([expectedView]);
   });
 
   it('retires a template softly — its occurrences keep pointing at it', async () => {

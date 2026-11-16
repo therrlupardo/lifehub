@@ -17,10 +17,11 @@ import {
   dateColumnOf,
   dayOfDateColumn,
   TASK_ORDER,
+  taskRefOf,
   taskStatusOf,
-  taskViewOf,
 } from './day-plan-records';
 import { DayPlanService } from './day-plan.service';
+import { TaskRefResolverRegistry } from './task-ref-resolver.registry';
 
 /** A stored Zadanie as a Nadrobienie candidate, its row alongside. */
 interface StoredCandidate extends CatchUpCandidate {
@@ -30,7 +31,8 @@ interface StoredCandidate extends CatchUpCandidate {
 /**
  * Nadrobienie (#121): suggestions for planning a day from the last Ułożony
  * plan before it, accepting one (a copy with `copiedFromId`; the original
- * stays Pominięte) or dismissing it. Either decision is final.
+ * stays Pominięte) or dismissing it. Either decision is final. A Zadanie
+ * done through its Odwołanie is not left over; a copy keeps the Odwołanie.
  */
 @Injectable()
 export class CatchUpService {
@@ -39,6 +41,7 @@ export class CatchUpService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly dayPlans: DayPlanService,
+    private readonly taskRefs: TaskRefResolverRegistry,
   ) {}
 
   /** What planning `day` suggests to catch up, in the source plan's order. */
@@ -70,6 +73,8 @@ export class CatchUpService {
           note: original.note,
           position,
           copiedFromId: original.id,
+          refKind: original.refKind,
+          refId: original.refId,
         },
       }),
       this.prisma.dayPlanTask.update({
@@ -85,7 +90,7 @@ export class CatchUpService {
       }),
     ]);
     this.logger.log(`Caught up task ${original.id} as ${copy.id} on ${day}`);
-    return taskViewOf(copy, day, today);
+    return this.dayPlans.viewTask(userId, copy, day, today);
   }
 
   /** Drops the suggestion for good. */
@@ -144,15 +149,22 @@ export class CatchUpService {
       },
     });
     if (!source) return null;
+    const sourceDay = dayOfDateColumn(source.date);
+    const refs = await this.taskRefs.lookup(
+      userId,
+      source.tasks.map(taskRefOf),
+      { from: sourceDay, to: sourceDay },
+    );
     const candidates = source.tasks.map((record): StoredCandidate => ({
       id: record.id,
       status: taskStatusOf(record.status),
       recurringTaskId: record.recurringTaskId,
       catchUpOutcome: catchUpOutcomeOf(record.catchUpOutcome),
+      refDone: refs.isDone(taskRefOf(record), sourceDay),
       record,
     }));
     return catchUpSuggestions(
-      [{ day: dayOfDateColumn(source.date), planned: true, tasks: candidates }],
+      [{ day: sourceDay, planned: true, tasks: candidates }],
       day,
       today,
     );

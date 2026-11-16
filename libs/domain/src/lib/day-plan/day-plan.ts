@@ -1,11 +1,13 @@
 import { rhythmIncludesDay, type Rhythm } from '../notifications/rhythm';
 import { calendarDaysBetween, shiftCalendarDay } from '../polish-calendar';
+import { isTaskRefDone, type TaskRef } from './task-ref';
 
 /**
  * Plan dnia rules (CONTEXT.md, decisions #102): which occurrences of Zadania
  * cykliczne a day gets, when a Zadanie reads Pominięte, the day axis summary
  * and the Nadrobienie suggestions. Pure functions over Polish calendar days
- * `YYYY-MM-DD` — "today" is always passed in, never read from a clock.
+ * `YYYY-MM-DD` — "today" is always passed in, never read from a clock, and
+ * whether an Odwołanie was done on a day is resolved by the caller (#125).
  */
 
 /** Do zrobienia / zrobione / pominięte. */
@@ -20,15 +22,20 @@ export const MAX_DAY_RANGE_LENGTH = 62;
 // region status
 
 /**
- * The status a Zadanie of `day` reads as on `today`. A stored `todo` of a day
- * that has passed is Pominięte — derived on read, written only when the user
- * decides; it never moves to another day.
+ * The status a Zadanie of `day` reads as on `today`. A Zadanie whose
+ * Odwołanie was done on its day (`refDone`, e.g. the routine was completed)
+ * reads `done` whatever is stored — the fact wins over a manual untick or
+ * skip. Otherwise a stored `todo` of a day that has passed is Pominięte —
+ * derived on read, written only when the user decides; it never moves to
+ * another day.
  */
 export function effectiveTaskStatus(
   storedStatus: TaskStatus,
   day: string,
   today: string,
+  refDone: boolean,
 ): TaskStatus {
+  if (refDone) return 'done';
   switch (storedStatus) {
     case 'done':
     case 'skipped':
@@ -47,6 +54,8 @@ export interface RecurringTaskTemplate {
   id: string;
   rhythm: Rhythm;
   active: boolean;
+  /** The Odwołanie its occurrences copy. */
+  ref: TaskRef | null;
 }
 
 /**
@@ -89,15 +98,23 @@ export function calendarDaysInRange(from: string, to: string): string[] {
   );
 }
 
+/** A stored Zadanie as the axis summary needs it. */
+export interface DayTaskFacts {
+  status: TaskStatus;
+  ref: TaskRef | null;
+}
+
 /** One day's stored facts, as the axis summary needs them. */
 export interface DayFacts {
   day: string;
   exists: boolean;
   planned: boolean;
-  /** Stored statuses of the day's (not deleted) Zadania. */
-  taskStatuses: readonly TaskStatus[];
+  /** The day's (not deleted) Zadania. */
+  tasks: readonly DayTaskFacts[];
   /** Templates with an occurrence on the day, deleted ones included. */
   materializedIds: ReadonlySet<string>;
+  /** Odwołania done on the day, by `taskRefKey`. */
+  doneRefKeys: ReadonlySet<string>;
 }
 
 /** Per-day counts for the axis. */
@@ -111,8 +128,9 @@ export interface DaySummary {
 
 /**
  * The axis summary of a day. Days that materialize on read also count the
- * occurrences still to be created, so the axis matches what opening the day
- * shows — without writing anything for a mere glance at the range.
+ * occurrences still to be created — done already when their Odwołanie was —
+ * so the axis matches what opening the day shows, without writing anything
+ * for a mere glance at the range.
  */
 export function summarizeDay(
   facts: DayFacts,
@@ -120,14 +138,26 @@ export function summarizeDay(
   today: string,
 ): DaySummary {
   const pendingOccurrences = materializesOccurrences(facts.day, today)
-    ? templatesDueOn(templates, facts.day, facts.materializedIds).length
-    : 0;
+    ? templatesDueOn(templates, facts.day, facts.materializedIds)
+    : [];
+  const doneTasks = facts.tasks.filter(
+    (task) =>
+      effectiveTaskStatus(
+        task.status,
+        facts.day,
+        today,
+        isTaskRefDone(task.ref, facts.doneRefKeys),
+      ) === 'done',
+  );
+  const donePendingOccurrences = pendingOccurrences.filter((template) =>
+    isTaskRefDone(template.ref, facts.doneRefKeys),
+  );
   return {
     date: facts.day,
     exists: facts.exists,
     planned: facts.planned,
-    taskCount: facts.taskStatuses.length + pendingOccurrences,
-    doneCount: facts.taskStatuses.filter((status) => status === 'done').length,
+    taskCount: facts.tasks.length + pendingOccurrences.length,
+    doneCount: doneTasks.length + donePendingOccurrences.length,
   };
 }
 
@@ -142,6 +172,8 @@ export interface CatchUpCandidate {
   /** Set for an occurrence of a Zadanie cykliczne — those are never caught up. */
   recurringTaskId: string | null;
   catchUpOutcome: CatchUpOutcome | null;
+  /** Its Odwołanie was done on the plan's day — then it is done, not left over. */
+  refDone: boolean;
 }
 
 /** A Plan dnia with the facts Nadrobienie needs. */
@@ -175,7 +207,7 @@ export function catchUpSuggestions<Task extends CatchUpCandidate>(
       task.recurringTaskId === null &&
       task.catchUpOutcome === null &&
       isLeftOver(
-        effectiveTaskStatus(task.status, source.day, today),
+        effectiveTaskStatus(task.status, source.day, today, task.refDone),
         source.day,
         today,
       ),

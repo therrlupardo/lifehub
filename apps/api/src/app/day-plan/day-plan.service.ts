@@ -27,10 +27,13 @@ import {
   dayOfDateColumn,
   normalizedNote,
   TASK_ORDER,
+  taskRefColumnsOf,
+  taskRefOf,
   taskStatusOf,
   taskStatusRecordOf,
   taskViewOf,
 } from './day-plan-records';
+import { TaskRefResolverRegistry } from './task-ref-resolver.registry';
 import type {
   CreateTaskDto,
   ReorderTasksDto,
@@ -48,12 +51,18 @@ interface MaterializableTemplate extends RecurringTaskTemplate {
  * Zadania of a day. Occurrences of Zadania cykliczne are materialized lazily
  * when a day from today on is read or written — idempotently, one per
  * (template, day) — and never for past days. Owned per-user.
+ *
+ * A Zadanie with an Odwołanie (#125) reads `done` when its object was done
+ * that day; every read resolves the refs it shows in one batch per kind.
  */
 @Injectable()
 export class DayPlanService {
   private readonly logger = new Logger(DayPlanService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly taskRefs: TaskRefResolverRegistry,
+  ) {}
 
   // region reading
 
@@ -61,7 +70,7 @@ export class DayPlanService {
   async getPlan(userId: string, day: string): Promise<DayPlanView> {
     const today = this.today();
     const plan = await this.readPlan(userId, day, today);
-    return this.planView(plan, day, today);
+    return this.planView(userId, plan, day, today);
   }
 
   /**
@@ -82,7 +91,13 @@ export class DayPlanService {
         },
         include: {
           tasks: {
-            select: { status: true, recurringTaskId: true, deletedAt: true },
+            select: {
+              status: true,
+              recurringTaskId: true,
+              deletedAt: true,
+              refKind: true,
+              refId: true,
+            },
           },
         },
       }),
@@ -90,6 +105,14 @@ export class DayPlanService {
     ]);
     const plansByDay = new Map(
       plans.map((plan) => [dayOfDateColumn(plan.date), plan]),
+    );
+    const refs = await this.taskRefs.lookup(
+      userId,
+      [
+        ...plans.flatMap((plan) => plan.tasks.map(taskRefOf)),
+        ...templates.map((template) => template.ref),
+      ],
+      { from, to },
     );
     return calendarDaysInRange(from, to).map((day) => {
       const plan = plansByDay.get(day);
@@ -99,12 +122,16 @@ export class DayPlanService {
           day,
           exists: Boolean(plan),
           planned: Boolean(plan?.plannedAt),
-          taskStatuses: tasks
+          tasks: tasks
             .filter((task) => task.deletedAt === null)
-            .map((task) => taskStatusOf(task.status)),
+            .map((task) => ({
+              status: taskStatusOf(task.status),
+              ref: taskRefOf(task),
+            })),
           materializedIds: new Set(
             tasks.flatMap((task) => task.recurringTaskId ?? []),
           ),
+          doneRefKeys: refs.doneKeysOn(day),
         },
         templates,
         today,
@@ -127,7 +154,7 @@ export class DayPlanService {
       });
       this.logger.log(`Day plan ${plan.id} (${day}) is now Ułożony`);
     }
-    return this.planView(plan, day, today);
+    return this.planView(userId, plan, day, today);
   }
 
   /**
@@ -145,6 +172,20 @@ export class DayPlanService {
     );
   }
 
+  /** The wire view of one Zadanie of `day`, its Odwołanie resolved. */
+  async viewTask(
+    userId: string,
+    task: DayPlanTask,
+    day: string,
+    today: string,
+  ): Promise<TaskView> {
+    const refs = await this.taskRefs.lookup(userId, [taskRefOf(task)], {
+      from: day,
+      to: day,
+    });
+    return taskViewOf(task, day, today, refs);
+  }
+
   /** The position right after the plan's last Zadanie. */
   async nextPosition(dayPlanId: string): Promise<number> {
     const { _max } = await this.prisma.dayPlanTask.aggregate({
@@ -158,12 +199,13 @@ export class DayPlanService {
 
   // region tasks
 
-  /** Appends a one-off Zadanie to the plan of `day`. */
+  /** Appends a one-off Zadanie to the plan of `day`, optionally with an Odwołanie. */
   async addTask(
     userId: string,
     day: string,
     dto: CreateTaskDto,
   ): Promise<TaskView> {
+    await this.taskRefs.assertAvailable(userId, dto.ref);
     const today = this.today();
     const plan = await this.requirePlan(userId, day, today);
     const task = await this.prisma.dayPlanTask.create({
@@ -172,19 +214,25 @@ export class DayPlanService {
         title: dto.title.trim(),
         note: normalizedNote(dto.note) ?? null,
         position: await this.nextPosition(plan.id),
+        ...taskRefColumnsOf(dto.ref),
       },
     });
     this.logger.log(`Added task ${task.id} to day plan ${plan.id}`);
-    return taskViewOf(task, day, today);
+    return this.viewTask(userId, task, day, today);
   }
 
-  /** Edits a Zadanie; `status` ticks (`done`), unticks (`todo`) or skips it. */
+  /**
+   * Edits a Zadanie; `status` ticks (`done`), unticks (`todo`) or skips it —
+   * stored as sent, though a Zadanie whose Odwołanie was done that day keeps
+   * reading `done`; `ref: null` drops the Odwołanie.
+   */
   async updateTask(
     userId: string,
     id: string,
     dto: UpdateTaskDto,
   ): Promise<TaskView> {
     const owned = await this.ownedTask(userId, id);
+    await this.taskRefs.assertAvailable(userId, dto.ref);
     const note = normalizedNote(dto.note);
     const task = await this.prisma.dayPlanTask.update({
       where: { id },
@@ -194,10 +242,16 @@ export class DayPlanService {
         ...(dto.status !== undefined
           ? this.statusChange(owned, taskStatusRecordOf(dto.status))
           : {}),
+        ...taskRefColumnsOf(dto.ref),
       },
     });
     this.logger.log(`Updated task ${id}`);
-    return taskViewOf(task, dayOfDateColumn(owned.dayPlan.date), this.today());
+    return this.viewTask(
+      userId,
+      task,
+      dayOfDateColumn(owned.dayPlan.date),
+      this.today(),
+    );
   }
 
   /**
@@ -247,7 +301,7 @@ export class DayPlanService {
       ),
     );
     this.logger.log(`Reordered day plan ${plan.id}`);
-    return this.planView(plan, day, today);
+    return this.planView(userId, plan, day, today);
   }
 
   // endregion
@@ -325,6 +379,7 @@ export class DayPlanService {
         note: template.note,
         recurringTaskId: template.id,
         position: firstPosition + offset,
+        ...taskRefColumnsOf(template.ref),
       })),
       skipDuplicates: true,
     });
@@ -355,6 +410,7 @@ export class DayPlanService {
           note: row.note,
           rhythm: row.rhythm,
           active: row.active,
+          ref: taskRefOf(row),
         },
       ];
     });
@@ -368,16 +424,21 @@ export class DayPlanService {
   }
 
   private async planView(
+    userId: string,
     plan: DayPlan | null,
     day: string,
     today: string,
   ): Promise<DayPlanView> {
     const tasks = plan ? await this.visibleTasks(plan.id) : [];
+    const refs = await this.taskRefs.lookup(userId, tasks.map(taskRefOf), {
+      from: day,
+      to: day,
+    });
     return {
       date: day,
       exists: Boolean(plan),
       plannedAt: plan?.plannedAt?.toISOString() ?? null,
-      tasks: tasks.map((task) => taskViewOf(task, day, today)),
+      tasks: tasks.map((task) => taskViewOf(task, day, today, refs)),
     };
   }
 

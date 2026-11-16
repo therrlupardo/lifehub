@@ -1,6 +1,8 @@
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@lifehub/database';
+import { RoutineTaskRefResolver } from '../training/sources/routine-task-ref.resolver';
 import { DayPlanService } from './day-plan.service';
+import { TaskRefResolverRegistry } from './task-ref-resolver.registry';
 
 // 2026-11-16 (Monday), 11:00 in Poland.
 const NOW = new Date('2026-11-16T10:00:00Z');
@@ -29,6 +31,8 @@ const taskRow = (overrides: Record<string, unknown> = {}) => ({
   copiedFromId: null,
   catchUpOutcome: null,
   deletedAt: null,
+  refKind: null,
+  refId: null,
   createdAt: NOW,
   ...overrides,
 });
@@ -41,8 +45,20 @@ const templateRow = (overrides: Record<string, unknown> = {}) => ({
   rhythm: { type: 'daily' },
   active: true,
   deletedAt: null,
+  refKind: null,
+  refId: null,
   createdAt: NOW,
   ...overrides,
+});
+
+// The routine "Rozciąganie wieczorne" and its sessions (Polish time = UTC+1).
+const STRETCHING = { id: 'stretch', name: 'Rozciąganie wieczorne' };
+const stretchingRef = { refKind: 'routine', refId: 'stretch' };
+const sessionRow = (startedAt: string, complete = true) => ({
+  routineId: 'stretch',
+  startedAt: new Date(startedAt),
+  itemsDone: complete ? ['i1', 'i2'] : ['i1'],
+  plannedItemIds: ['i1', 'i2'],
 });
 
 const buildPrisma = (
@@ -53,6 +69,8 @@ const buildPrisma = (
     occurrences?: unknown[];
     tasks?: unknown[];
     ownedTask?: unknown;
+    routines?: unknown[];
+    sessions?: unknown[];
   } = {},
 ) => {
   const dayPlan = {
@@ -96,14 +114,28 @@ const buildPrisma = (
   const recurringTask = {
     findMany: jest.fn().mockResolvedValue(over.templates ?? []),
   };
+  const routines = over.routines ?? [STRETCHING];
+  const routine = {
+    findMany: jest.fn().mockResolvedValue(routines),
+    findFirst: jest.fn().mockResolvedValue(routines[0] ?? null),
+  };
+  const trainingSession = {
+    findMany: jest.fn().mockResolvedValue(over.sessions ?? []),
+  };
   const prisma = {
     dayPlan,
     dayPlanTask,
     recurringTask,
+    routine,
+    trainingSession,
     $transaction: jest.fn().mockResolvedValue([]),
   };
+  const asPrisma = prisma as unknown as PrismaService;
   return {
-    service: new DayPlanService(prisma as unknown as PrismaService),
+    service: new DayPlanService(
+      asPrisma,
+      new TaskRefResolverRegistry([new RoutineTaskRefResolver(asPrisma)]),
+    ),
     ...prisma,
   };
 };
@@ -153,6 +185,8 @@ describe('DayPlanService', () => {
           note: null,
           recurringTaskId: 'tpl-1',
           position: 3,
+          refKind: null,
+          refId: null,
         },
       ],
       skipDuplicates: true,
@@ -169,6 +203,7 @@ describe('DayPlanService', () => {
           status: 'todo',
           recurringTaskId: null,
           copiedFromId: null,
+          ref: null,
         },
       ],
     });
@@ -255,6 +290,218 @@ describe('DayPlanService', () => {
     ]);
     expect(dayPlan.upsert).not.toHaveBeenCalled();
     expect(dayPlanTask.createMany).not.toHaveBeenCalled();
+  });
+
+  // endregion
+
+  // region Odwołanie
+
+  it('ticks „Rozciąganie wieczorne” once the routine is completed that day, not another', async () => {
+    const task = taskRow({ title: 'Rozciąganie wieczorne', ...stretchingRef });
+    const yesterdayEvening = buildPrisma({
+      tasks: [task],
+      // 22:00 on the 15th in Poland — the day before.
+      sessions: [sessionRow('2026-11-15T21:00:00Z')],
+    });
+    expect((await yesterdayEvening.service.getPlan('u1', TODAY)).tasks).toEqual(
+      [
+        expect.objectContaining({
+          status: 'todo',
+          ref: {
+            kind: 'routine',
+            id: 'stretch',
+            title: 'Rozciąganie wieczorne',
+            url: '/training/routines/stretch',
+            done: false,
+          },
+        }),
+      ],
+    );
+
+    const partialToday = buildPrisma({
+      tasks: [task],
+      sessions: [sessionRow('2026-11-16T19:00:00Z', false)],
+    });
+    expect((await partialToday.service.getPlan('u1', TODAY)).tasks[0]).toEqual(
+      expect.objectContaining({ status: 'todo' }),
+    );
+
+    const lateTonight = buildPrisma({
+      tasks: [task],
+      // 23:30 on the 16th in Poland — still today.
+      sessions: [sessionRow('2026-11-16T22:30:00Z')],
+    });
+    const view = await lateTonight.service.getPlan('u1', TODAY);
+    expect(view.tasks[0]).toEqual(
+      expect.objectContaining({
+        status: 'done',
+        ref: expect.objectContaining({ done: true }),
+      }),
+    );
+    // Only the user's own sessions of the day, in Polish time.
+    expect(lateTonight.trainingSession.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId: 'u1',
+          routineId: { in: ['stretch'] },
+          startedAt: {
+            gte: new Date('2026-11-15T23:00:00Z'),
+            lt: new Date('2026-11-16T23:00:00Z'),
+          },
+        },
+      }),
+    );
+  });
+
+  it('resolves every Odwołanie of a read in one query per kind', async () => {
+    const { service, routine, trainingSession } = buildPrisma({
+      tasks: [
+        taskRow({ id: 'a', ...stretchingRef }),
+        taskRow({ id: 'b', ...stretchingRef }),
+        taskRow({ id: 'c', refKind: 'routine', refId: 'yoga' }),
+        taskRow({ id: 'd' }),
+      ],
+    });
+
+    await service.getPlan('u1', TODAY);
+
+    expect(routine.findMany).toHaveBeenCalledTimes(1);
+    expect(routine.findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ['stretch', 'yoga'] },
+        archivedAt: null,
+        OR: [{ userId: null }, { userId: 'u1' }],
+      },
+      select: { id: true, name: true },
+    });
+    expect(trainingSession.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps reading done when a Zadanie done through its routine is unticked by hand', async () => {
+    const { service, dayPlanTask } = buildPrisma({
+      ownedTask: { ...taskRow(stretchingRef), dayPlan: planRow() },
+      sessions: [sessionRow('2026-11-16T07:00:00Z')],
+    });
+    dayPlanTask.update.mockResolvedValue(taskRow(stretchingRef));
+
+    const view = await service.updateTask('u1', 'task-1', { status: 'todo' });
+
+    expect(dayPlanTask.update).toHaveBeenCalledWith({
+      where: { id: 'task-1' },
+      data: { status: 'TODO', completedAt: null },
+    });
+    expect(view.status).toBe('done');
+  });
+
+  it('leaves a plain Zadanie when its routine is deleted or archived', async () => {
+    const { service, dayPlanTask } = buildPrisma({
+      plan: planRow({ date: new Date(`${YESTERDAY}T00:00:00.000Z`) }),
+      tasks: [taskRow(stretchingRef)],
+      routines: [],
+      sessions: [sessionRow('2026-11-15T18:00:00Z')],
+    });
+
+    const view = await service.getPlan('u1', YESTERDAY);
+
+    expect(view.tasks).toEqual([
+      expect.objectContaining({ id: 'task-1', ref: null, status: 'skipped' }),
+    ]);
+    expect(dayPlanTask.delete).not.toHaveBeenCalled();
+  });
+
+  it('copies the Odwołanie of a Zadanie cykliczne to its occurrences', async () => {
+    const { service, dayPlanTask } = buildPrisma({
+      templates: [templateRow(stretchingRef)],
+    });
+
+    await service.getPlan('u1', TOMORROW);
+
+    expect(dayPlanTask.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining(stretchingRef)],
+      skipDuplicates: true,
+    });
+  });
+
+  it('adds a Zadanie with an Odwołanie only to a routine the user sees', async () => {
+    const { service, dayPlanTask, routine } = buildPrisma();
+
+    await service.addTask('u1', TODAY, {
+      title: 'Rozciąganie wieczorne',
+      ref: { kind: 'routine', id: 'stretch' },
+    });
+    expect(routine.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'stretch',
+        archivedAt: null,
+        OR: [{ userId: null }, { userId: 'u1' }],
+      },
+      select: { id: true },
+    });
+    expect(dayPlanTask.create).toHaveBeenCalledWith({
+      data: expect.objectContaining(stretchingRef),
+    });
+
+    routine.findFirst.mockResolvedValue(null);
+    dayPlanTask.create.mockClear();
+    await expect(
+      service.addTask('u1', TODAY, {
+        title: 'x',
+        ref: { kind: 'routine', id: 'foreign' },
+      }),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.updateTask('u1', 'task-1', {
+        ref: { kind: 'routine', id: 'foreign' },
+      }),
+    ).rejects.toThrow(NotFoundException);
+    expect(dayPlanTask.create).not.toHaveBeenCalled();
+    expect(dayPlanTask.update).not.toHaveBeenCalled();
+  });
+
+  it('drops an Odwołanie on ref: null', async () => {
+    const { service, dayPlanTask } = buildPrisma({
+      ownedTask: { ...taskRow(stretchingRef), dayPlan: planRow() },
+    });
+
+    await service.updateTask('u1', 'task-1', { ref: null });
+
+    expect(dayPlanTask.update).toHaveBeenCalledWith({
+      where: { id: 'task-1' },
+      data: { refKind: null, refId: null },
+    });
+  });
+
+  it('counts on the day axis Zadania done through their routine, stored or still to come', async () => {
+    const { service, trainingSession } = buildPrisma({
+      templates: [templateRow({ id: 'tpl-stretch', ...stretchingRef })],
+      plans: [
+        planRow({
+          tasks: [
+            {
+              status: 'TODO',
+              recurringTaskId: 'tpl-stretch',
+              deletedAt: null,
+              ...stretchingRef,
+            },
+          ],
+        }),
+      ],
+      sessions: [
+        sessionRow('2026-11-16T18:00:00Z'),
+        sessionRow('2026-11-17T18:00:00Z'),
+      ],
+    });
+
+    const days = await service.listDays('u1', TODAY, TOMORROW);
+
+    expect(
+      days.map(({ taskCount, doneCount }) => [taskCount, doneCount]),
+    ).toEqual([
+      [1, 1],
+      // Tomorrow's occurrence is not materialized yet, but already done.
+      [1, 1],
+    ]);
+    expect(trainingSession.findMany).toHaveBeenCalledTimes(1);
   });
 
   // endregion

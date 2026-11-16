@@ -12,10 +12,9 @@ import {
 } from '@lifehub/database';
 import {
   isBodyPart,
-  isSessionComplete,
+  isPlannedSessionComplete,
   isTrainingType,
   matchesSearch,
-  RoutineItem,
   type BodyPart,
   type TrainingType,
 } from '@lifehub/domain';
@@ -46,7 +45,7 @@ interface ExerciseFilter {
 }
 
 /** Routines the user may see and edit: shared templates or their own, never archived. */
-function visibleRoutine(userId: string) {
+export function visibleRoutine(userId: string) {
   return { archivedAt: null, OR: [{ userId: null }, { userId }] };
 }
 
@@ -459,15 +458,7 @@ export class TrainingService {
       startedAt: session.startedAt.toISOString(),
       itemsDone: session.itemsDone,
       notes: session.notes,
-      complete: isSessionComplete(
-        { itemsDone: session.itemsDone },
-        // Judged against the plan snapshotted at session start, not the
-        // routine's current items. Completion only depends on item ids — an
-        // id-only shape is enough at runtime; cast for the domain contract.
-        {
-          items: session.plannedItemIds.map((id) => ({ id })) as RoutineItem[],
-        },
-      ),
+      complete: isPlannedSessionComplete(session),
     };
   }
 
