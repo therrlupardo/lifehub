@@ -25,6 +25,51 @@
       </p>
       } }
     </div>
+    } @case ('custom') {
+    <label class="lh-reminder-form__field">
+      <span class="lh-reminder-form__label">Treść</span>
+      <input
+        pInputText
+        type="text"
+        placeholder="np. Podlej kwiaty"
+        [formField]="reminderForm.title"
+        data-testid="reminder-title"
+      />
+      @if (reminderForm.title().touched()) { @for (error of
+      reminderForm.title().errors(); track error.kind) {
+      <span class="lh-error" data-testid="reminder-title-error">
+        {{ error.message }}
+      </span>
+      } }
+    </label>
+    <label class="lh-reminder-form__field">
+      <span class="lh-reminder-form__label">Dopisek (opcjonalnie)</span>
+      <input
+        pInputText
+        type="text"
+        placeholder="np. Te na parapecie też"
+        [formField]="reminderForm.body"
+        data-testid="reminder-body"
+      />
+      @for (error of reminderForm.body().errors(); track error.kind) {
+      <span class="lh-error" data-testid="reminder-body-error">
+        {{ error.message }}
+      </span>
+      }
+    </label>
+    <div class="lh-reminder-form__field">
+      <span class="lh-reminder-form__label">Dotknięcie otwiera</span>
+      <p-select
+        [options]="targetOptions"
+        optionLabel="label"
+        optionValue="value"
+        [formField]="$any(reminderForm.target)"
+        [fluid]="true"
+        appendTo="body"
+        ariaLabel="Dotknięcie otwiera"
+        data-testid="reminder-target"
+      />
+    </div>
     } }
 
     <div class="lh-reminder-form__field">
@@ -77,7 +122,9 @@
           <b class="lh-reminder-form__preview-title"
             >{{ notification.title }}</b
           >
+          @if (notification.body) {
           <span>{{ notification.body }}</span>
+          }
           <span class="lh-reminder-form__hint">
             <i class="pi pi-arrow-right" aria-hidden="true"></i>
             Dotknięcie otwiera: {{ notification.opens }}

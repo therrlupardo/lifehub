@@ -1,4 +1,4 @@
-import { Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@lifehub/database';
 import type { NotificationRuleRequest } from '@lifehub/domain';
 import { NotificationRulesService } from './notification-rules.service';
@@ -8,6 +8,9 @@ const ruleRow = (overrides: Record<string, unknown> = {}) => ({
   userId: 'u1',
   kind: 'routine',
   routineId: 'r1',
+  title: null,
+  body: null,
+  target: null,
   rhythm: { type: 'weekdays', weekdays: [0, 2] },
   time: '08:15',
   enabled: true,
@@ -28,7 +31,9 @@ const buildPrisma = (
     findFirst: jest
       .fn()
       .mockResolvedValue(
-        'ownedRule' in over ? over.ownedRule : { id: 'rule-1' },
+        'ownedRule' in over
+          ? over.ownedRule
+          : { id: 'rule-1', kind: 'routine' },
       ),
     create: jest.fn().mockResolvedValue(ruleRow()),
     update: jest.fn().mockResolvedValue(ruleRow({ enabled: false })),
@@ -55,6 +60,29 @@ const expectedView = {
   routineName: 'Poranne rozciąganie',
   rhythm: { type: 'weekdays', weekdays: [0, 2] },
   time: '08:15',
+  enabled: true,
+};
+
+const customRow = ruleRow({
+  id: 'custom-1',
+  kind: 'custom',
+  routineId: null,
+  routine: null,
+  title: 'Podlej kwiaty',
+  body: null,
+  target: 'day-plan',
+  rhythm: { type: 'weekdays', weekdays: [5] },
+  time: '10:00',
+});
+
+const customView = {
+  id: 'custom-1',
+  kind: 'custom',
+  title: 'Podlej kwiaty',
+  body: '',
+  target: 'day-plan',
+  rhythm: { type: 'weekdays', weekdays: [5] },
+  time: '10:00',
   enabled: true,
 };
 
@@ -103,12 +131,13 @@ describe('NotificationRulesService', () => {
         ruleRow(),
         ruleRow({ id: 'future', kind: 'finance-monthly' }),
         ruleRow({ id: 'broken', rhythm: { type: 'everyNWeeks' } }),
+        ruleRow({ id: 'no-target', kind: 'custom', title: 'X', target: '/x' }),
       ],
     });
     const service = new NotificationRulesService(prisma);
 
     await expect(service.list('u1')).resolves.toEqual([expectedView]);
-    expect(Logger.prototype.warn).toHaveBeenCalledTimes(2);
+    expect(Logger.prototype.warn).toHaveBeenCalledTimes(3);
   });
 
   it('creates a routine rule for a visible routine, owned by the caller', async () => {
@@ -188,10 +217,98 @@ describe('NotificationRulesService', () => {
     );
     expect(notificationRule.findFirst).toHaveBeenCalledWith({
       where: { id: 'rule-1', userId: 'u2' },
-      select: { id: true },
+      select: { id: true, kind: true },
     });
     expect(notificationRule.update).not.toHaveBeenCalled();
     expect(notificationRule.delete).not.toHaveBeenCalled();
+  });
+
+  it('creates a custom rule with trimmed text and no routine', async () => {
+    const { prisma, notificationRule, routine } = buildPrisma();
+    notificationRule.create.mockResolvedValue(customRow);
+    const service = new NotificationRulesService(prisma);
+
+    const view = await service.create('u1', {
+      kind: 'custom',
+      title: '  Podlej kwiaty ',
+      body: '   ',
+      target: 'day-plan',
+      rhythm: { type: 'weekdays', weekdays: [5] },
+      time: '10:00',
+      enabled: true,
+    });
+
+    expect(view).toEqual(customView);
+    expect(routine.findFirst).not.toHaveBeenCalled();
+    expect(notificationRule.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          userId: 'u1',
+          kind: 'custom',
+          title: 'Podlej kwiaty',
+          body: null,
+          target: 'day-plan',
+          rhythm: { type: 'weekdays', weekdays: [5] },
+          time: '10:00',
+          enabled: true,
+        },
+      }),
+    );
+  });
+
+  it('lists a custom rule with an empty Dopisek as ""', async () => {
+    const { prisma } = buildPrisma({ rows: [customRow] });
+    const service = new NotificationRulesService(prisma);
+
+    await expect(service.list('u1', 'custom')).resolves.toEqual([customView]);
+  });
+
+  it("updates a custom rule's text and target", async () => {
+    const { prisma, notificationRule } = buildPrisma({
+      ownedRule: { id: 'custom-1', kind: 'custom' },
+    });
+    notificationRule.update.mockResolvedValue({
+      ...customRow,
+      body: 'Te na parapecie',
+    });
+    const service = new NotificationRulesService(prisma);
+
+    const view = await service.update('u1', 'custom-1', {
+      title: 'Podlej kwiaty',
+      body: ' Te na parapecie ',
+      target: 'goals',
+    });
+
+    expect(view).toEqual({ ...customView, body: 'Te na parapecie' });
+    expect(notificationRule.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          title: 'Podlej kwiaty',
+          body: 'Te na parapecie',
+          target: 'goals',
+        },
+      }),
+    );
+  });
+
+  it("refuses another kind's fields on update", async () => {
+    const custom = buildPrisma({
+      ownedRule: { id: 'custom-1', kind: 'custom' },
+    });
+    await expect(
+      new NotificationRulesService(custom.prisma).update('u1', 'custom-1', {
+        routineId: 'r1',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    const routine = buildPrisma();
+    await expect(
+      new NotificationRulesService(routine.prisma).update('u1', 'rule-1', {
+        title: 'Podlej kwiaty',
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(custom.notificationRule.update).not.toHaveBeenCalled();
+    expect(routine.notificationRule.update).not.toHaveBeenCalled();
   });
 
   it('deletes an owned rule', async () => {

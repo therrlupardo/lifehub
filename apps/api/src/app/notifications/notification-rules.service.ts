@@ -1,7 +1,13 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, PrismaService } from '@lifehub/database';
 import {
   isNotificationKind,
+  isNotificationTarget,
   isValidRhythm,
   type NotificationKind,
   type NotificationRuleView,
@@ -18,11 +24,18 @@ type RuleForView = Prisma.NotificationRuleGetPayload<{
 
 const RULE_INCLUDE = { routine: { select: { name: true } } } as const;
 
+/** PATCH fields that belong to one kind only. */
+const KIND_FIELDS: Record<NotificationKind, readonly string[]> = {
+  routine: ['routineId'],
+  custom: ['title', 'body', 'target'],
+};
+
 /**
  * CRUD of notification rules (#118). A rule is a pure notification-level
  * alarm: it never touches sessions, streaks or goals. Rules are owned
  * per-user; a routine rule's routine must be visible to the user (a shared
- * template or the user's own routine).
+ * template or the user's own routine); a custom rule (#120) stores its
+ * trimmed text, an empty Dopisek as `null`.
  */
 @Injectable()
 export class NotificationRulesService {
@@ -47,16 +60,31 @@ export class NotificationRulesService {
     userId: string,
     dto: CreateNotificationRuleDto,
   ): Promise<NotificationRuleView> {
-    await this.assertRoutineVisible(userId, dto.routineId);
+    const timing = { rhythm: dto.rhythm, time: dto.time, enabled: dto.enabled };
+    let kindData: Prisma.NotificationRuleUncheckedCreateInput;
+    switch (dto.kind) {
+      case 'routine':
+        await this.assertRoutineVisible(userId, dto.routineId);
+        kindData = {
+          userId,
+          kind: dto.kind,
+          routineId: dto.routineId,
+          ...timing,
+        };
+        break;
+      case 'custom':
+        kindData = {
+          userId,
+          kind: dto.kind,
+          title: dto.title.trim(),
+          body: storedBody(dto.body),
+          target: dto.target,
+          ...timing,
+        };
+        break;
+    }
     const rule = await this.prisma.notificationRule.create({
-      data: {
-        userId,
-        kind: dto.kind,
-        routineId: dto.routineId,
-        rhythm: dto.rhythm,
-        time: dto.time,
-        enabled: dto.enabled,
-      },
+      data: kindData,
       include: RULE_INCLUDE,
     });
     this.logger.log(`Created ${rule.kind} notification rule ${rule.id}`);
@@ -68,7 +96,8 @@ export class NotificationRulesService {
     id: string,
     dto: UpdateNotificationRuleDto,
   ): Promise<NotificationRuleView> {
-    await this.assertOwned(userId, id);
+    const { kind } = await this.assertOwned(userId, id);
+    this.assertFieldsOfKind(kind, dto);
     if (dto.routineId !== undefined) {
       await this.assertRoutineVisible(userId, dto.routineId);
     }
@@ -76,6 +105,9 @@ export class NotificationRulesService {
       where: { id },
       data: {
         ...(dto.routineId !== undefined ? { routineId: dto.routineId } : {}),
+        ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
+        ...(dto.body !== undefined ? { body: storedBody(dto.body) } : {}),
+        ...(dto.target !== undefined ? { target: dto.target } : {}),
         ...(dto.rhythm !== undefined ? { rhythm: dto.rhythm } : {}),
         ...(dto.time !== undefined ? { time: dto.time } : {}),
         ...(dto.enabled !== undefined ? { enabled: dto.enabled } : {}),
@@ -92,13 +124,34 @@ export class NotificationRulesService {
     this.logger.log(`Deleted notification rule ${id}`);
   }
 
-  private async assertOwned(userId: string, id: string): Promise<void> {
+  /** The caller's rule `id` (its kind), or 404. */
+  private async assertOwned(
+    userId: string,
+    id: string,
+  ): Promise<{ kind: string }> {
     const rule = await this.prisma.notificationRule.findFirst({
       where: { id, userId },
-      select: { id: true },
+      select: { id: true, kind: true },
     });
     if (!rule) {
       throw new NotFoundException(`Notification rule ${id} not found`);
+    }
+    return rule;
+  }
+
+  /** A PATCH may only touch the stored kind's own fields. */
+  private assertFieldsOfKind(
+    kind: string,
+    dto: UpdateNotificationRuleDto,
+  ): void {
+    const own = isNotificationKind(kind) ? KIND_FIELDS[kind] : [];
+    const foreign = Object.values(KIND_FIELDS)
+      .flat()
+      .filter((field) => field in dto && !own.includes(field));
+    if (foreign.length) {
+      throw new BadRequestException(
+        `Fields not of a ${kind} rule: ${foreign.join(', ')}`,
+      );
     }
   }
 
@@ -154,6 +207,28 @@ export class NotificationRulesService {
           time: rule.time,
           enabled: rule.enabled,
         };
+      case 'custom':
+        if (!rule.title || !isNotificationTarget(rule.target)) {
+          this.logger.warn(
+            `Skipping custom notification rule ${rule.id} without a title or a known target`,
+          );
+          return null;
+        }
+        return {
+          id: rule.id,
+          kind: rule.kind,
+          title: rule.title,
+          body: rule.body ?? '',
+          target: rule.target,
+          rhythm: rule.rhythm,
+          time: rule.time,
+          enabled: rule.enabled,
+        };
     }
   }
+}
+
+/** An empty Dopisek is stored as `null`. */
+function storedBody(body: string): string | null {
+  return body.trim() || null;
 }

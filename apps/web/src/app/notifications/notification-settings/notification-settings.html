@@ -1,0 +1,71 @@
+<div class="lh-notifications">
+  <lh-back-link link="/" label="Kokpit" />
+  <header class="lh-notifications__head">
+    <h1 class="lh-notifications__title">Powiadomienia</h1>
+    <p class="lh-notifications__lead">
+      To urządzenie i Własne Przypomnienia. Pozostałe ustawiasz w ich module.
+    </p>
+  </header>
+
+  <lh-push-device-card />
+
+  <section class="lh-notifications__card" data-testid="custom-rules">
+    <header class="lh-notifications__section-head">
+      <h2 class="lh-notifications__subtitle">
+        <i class="pi pi-bell" aria-hidden="true"></i> Własne
+      </h2>
+      <div class="lh-page-actions">
+        <a
+          class="lh-action lh-action--primary"
+          routerLink="/notifications/new"
+          data-testid="custom-add"
+        >
+          <lh-icon name="ui/plus" [size]="18" /> Dodaj
+        </a>
+      </div>
+    </header>
+
+    @if (rules.error()) {
+    <div class="lh-notifications__state" data-testid="custom-error">
+      <p>Nie udało się wczytać przypomnień.</p>
+      <p-button
+        label="Spróbuj ponownie"
+        size="small"
+        severity="secondary"
+        (onClick)="rules.reload()"
+      />
+    </div>
+    } @else if (rules.isLoading() && !rules.value().length) {
+    <p class="lh-notifications__state" data-testid="custom-loading">
+      Ładowanie…
+    </p>
+    } @else if (!customRules().length) {
+    <p class="lh-notifications__state" data-testid="custom-empty">
+      Brak własnych przypomnień. Dodaj np. „Podlej kwiaty” w każdą sobotę o
+      10:00.
+    </p>
+    } @else {
+    <lh-reminder-list
+      [rules]="customRules()"
+      [editPath]="notificationsPath"
+      (changed)="rules.reload()"
+    />
+    }
+  </section>
+
+  <section class="lh-notifications__modules">
+    <h2 class="lh-notifications__caption">W modułach</h2>
+    <a
+      class="lh-notifications__shortcut"
+      routerLink="/training/reminders"
+      data-testid="module-training"
+    >
+      <i class="pi pi-stopwatch" aria-hidden="true"></i>
+      <span class="lh-notifications__shortcut-text">Trening · rutyny</span>
+      @if (routineRuleCount(); as count) {
+      <span class="lh-notifications__count">{{ count }}</span>
+      }
+      <i class="pi pi-angle-right" aria-hidden="true"></i>
+    </a>
+  </section>
+</div>

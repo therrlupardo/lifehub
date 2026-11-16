@@ -1,7 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
 import {
+  CUSTOM_REMINDER_BODY_MAX_LENGTH,
+  CUSTOM_REMINDER_TITLE_MAX_LENGTH,
   isNotificationKind,
+  isNotificationTarget,
+  isValidCustomReminderBody,
+  isValidCustomReminderTitle,
   isValidNotificationTime,
+  NOTIFICATION_TARGETS,
   isValidRhythm,
   type NotificationRuleRequest,
   type PushSubscriptionRequest,
@@ -33,10 +39,20 @@ const ROUTINE_RULE_FIELDS: ReadonlySet<string> = new Set([
   ...TIMING_FIELDS,
 ]);
 
-/** Fields a PATCH may carry. `kind` is fixed once the rule exists. */
+/** Fields a custom rule may carry on creation. */
+const CUSTOM_RULE_FIELDS: ReadonlySet<string> = new Set([
+  'kind',
+  'title',
+  'body',
+  'target',
+  ...TIMING_FIELDS,
+]);
+
+/** Fields a PATCH may carry. `kind` is fixed once the rule exists; whether a
+ * kind-specific field fits the stored kind is checked against the row. */
 const UPDATABLE_FIELDS: ReadonlySet<string> = new Set<
   keyof UpdateNotificationRuleRequest
->(['routineId', ...TIMING_FIELDS]);
+>(['routineId', 'title', 'body', 'target', ...TIMING_FIELDS]);
 
 function assertObject(dto: unknown): void {
   if (!dto || typeof dto !== 'object' || Array.isArray(dto)) {
@@ -54,6 +70,30 @@ function assertOnlyFields(dto: object, allowed: ReadonlySet<string>): void {
 function assertRoutineId(routineId: unknown): void {
   if (typeof routineId !== 'string' || !routineId.trim()) {
     throw new BadRequestException('routineId is required');
+  }
+}
+
+function assertTitle(title: unknown): void {
+  if (!isValidCustomReminderTitle(title)) {
+    throw new BadRequestException(
+      `title is required, at most ${CUSTOM_REMINDER_TITLE_MAX_LENGTH} characters`,
+    );
+  }
+}
+
+function assertBody(body: unknown): void {
+  if (!isValidCustomReminderBody(body)) {
+    throw new BadRequestException(
+      `body must be a string of at most ${CUSTOM_REMINDER_BODY_MAX_LENGTH} characters`,
+    );
+  }
+}
+
+function assertTarget(target: unknown): void {
+  if (!isNotificationTarget(target)) {
+    throw new BadRequestException(
+      `target must be one of: ${NOTIFICATION_TARGETS.join(', ')}`,
+    );
   }
 }
 
@@ -102,6 +142,12 @@ export function validateCreateNotificationRule(
       assertOnlyFields(dto, ROUTINE_RULE_FIELDS);
       assertRoutineId(dto.routineId);
       break;
+    case 'custom':
+      assertOnlyFields(dto, CUSTOM_RULE_FIELDS);
+      assertTitle(dto.title);
+      assertBody(dto.body);
+      assertTarget(dto.target);
+      break;
   }
   assertRhythm(dto.rhythm);
   assertTime(dto.time);
@@ -118,6 +164,9 @@ export function validateUpdateNotificationRule(
   }
   assertOnlyFields(dto, UPDATABLE_FIELDS);
   if (dto.routineId !== undefined) assertRoutineId(dto.routineId);
+  if (dto.title !== undefined) assertTitle(dto.title);
+  if (dto.body !== undefined) assertBody(dto.body);
+  if (dto.target !== undefined) assertTarget(dto.target);
   if (dto.rhythm !== undefined) assertRhythm(dto.rhythm);
   if (dto.time !== undefined) assertTime(dto.time);
   if (dto.enabled !== undefined) assertEnabled(dto.enabled);

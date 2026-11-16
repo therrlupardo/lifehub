@@ -38,11 +38,8 @@ describe('ReminderSettings', () => {
   let httpMock: HttpTestingController;
   let device: ReturnType<typeof fakeDevice>;
 
-  async function render(
-    supported = true,
-    publicKey: string | null = 'BKey',
-  ): Promise<ComponentFixture<ReminderSettings>> {
-    device = fakeDevice(supported);
+  async function render(): Promise<ComponentFixture<ReminderSettings>> {
+    device = fakeDevice(true);
     await TestBed.configureTestingModule({
       imports: [ReminderSettings],
       providers: [
@@ -55,15 +52,15 @@ describe('ReminderSettings', () => {
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(ReminderSettings);
-    (await awaitRequest(httpMock, '/api/notifications/vapid-public-key')).flush(
-      { publicKey },
-    );
     (await awaitRequest(httpMock, '/api/training/routines')).flush([
       { id: 'r1', name: 'Poranne rozciąganie', type: 'stretching', items: [] },
     ]);
     (
       await awaitRequest(httpMock, '/api/notifications/rules?kind=routine')
     ).flush([RULE]);
+    (await awaitRequest(httpMock, '/api/notifications/vapid-public-key')).flush(
+      { publicKey: 'BKey' },
+    );
     await fixture.whenStable();
     return fixture;
   }
@@ -96,22 +93,13 @@ describe('ReminderSettings', () => {
     );
   });
 
-  it('enables push on this device with the server key', async () => {
+  it("summarises this device's push state, fixed on the Powiadomienia screen", async () => {
     const fixture = await render();
 
-    el(fixture, 'push-enable')?.querySelector('button')?.click();
-    await fixture.whenStable();
-
-    expect(device.enable).toHaveBeenCalledWith('BKey');
-  });
-
-  it('explains when push is unsupported or not configured', async () => {
-    const unsupported = await render(false);
-    expect(el(unsupported, 'push-unsupported')).toBeTruthy();
-
-    TestBed.resetTestingModule();
-    const unconfigured = await render(true, null);
-    expect(el(unconfigured, 'push-unconfigured')).toBeTruthy();
+    const summary = el(fixture, 'push-device-summary');
+    expect(summary?.textContent).toContain('wyłączone');
+    expect(summary?.getAttribute('href')).toBe('/notifications');
+    expect(el(fixture, 'push-enable')).toBeNull();
   });
 
   it('pauses a rule through PATCH and reloads the list', async () => {
@@ -132,7 +120,7 @@ describe('ReminderSettings', () => {
     await fixture.whenStable();
     expect(
       el(fixture, 'reminder-rule-1')?.classList.contains(
-        'lh-reminders__item--off',
+        'lh-reminder-list__item--off',
       ),
     ).toBe(true);
   });

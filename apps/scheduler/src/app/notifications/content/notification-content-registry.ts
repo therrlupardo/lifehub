@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CustomContentProvider } from './custom-content.provider';
 import type { NotificationContentProvider } from './notification-content-provider';
 import { RoutineContentProvider } from './routine-content.provider';
 
@@ -11,9 +12,9 @@ import { RoutineContentProvider } from './routine-content.provider';
 export class NotificationContentRegistry {
   private readonly providers: ReadonlyMap<string, NotificationContentProvider>;
 
-  constructor(routine: RoutineContentProvider) {
+  constructor(routine: RoutineContentProvider, custom: CustomContentProvider) {
     this.providers = new Map(
-      [routine].map((provider) => [provider.kind, provider]),
+      [routine, custom].map((provider) => [provider.kind, provider]),
     );
   }
 

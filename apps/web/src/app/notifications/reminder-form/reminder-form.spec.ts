@@ -5,7 +5,11 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import type { RoutineNotificationRuleView } from '@lifehub/domain';
+import type {
+  CustomNotificationRuleView,
+  NotificationRuleView,
+  RoutineNotificationRuleView,
+} from '@lifehub/domain';
 import { Confirmation, ConfirmationService } from 'primeng/api';
 import type { RoutineDto } from '../../training/training.service';
 import { ReminderForm } from './reminder-form';
@@ -47,6 +51,17 @@ const RULE: RoutineNotificationRuleView = {
   enabled: false,
 };
 
+const CUSTOM_RULE: CustomNotificationRuleView = {
+  id: 'custom-1',
+  kind: 'custom',
+  title: 'Podlej kwiaty',
+  body: '',
+  target: 'day-plan',
+  rhythm: { type: 'weekdays', weekdays: [5] },
+  time: '10:00',
+  enabled: true,
+};
+
 describe('ReminderForm', () => {
   let httpMock: HttpTestingController;
 
@@ -65,11 +80,12 @@ describe('ReminderForm', () => {
   afterEach(() => httpMock.verify());
 
   async function render(
-    rule: RoutineNotificationRuleView | null,
+    rule: NotificationRuleView | null,
     routines: RoutineDto[] = ROUTINES,
+    kind = rule?.kind ?? 'routine',
   ): Promise<ComponentFixture<ReminderForm>> {
     const fixture = TestBed.createComponent(ReminderForm);
-    fixture.componentRef.setInput('kind', 'routine');
+    fixture.componentRef.setInput('kind', kind);
     fixture.componentRef.setInput('routines', routines);
     fixture.componentRef.setInput('rule', rule);
     await fixture.whenStable();
@@ -238,5 +254,82 @@ describe('ReminderForm', () => {
       .flush(null, { status: 204, statusText: 'No Content' });
 
     expect(deleted).toHaveBeenCalled();
+  });
+
+  describe('custom kind', () => {
+    async function type(
+      fixture: ComponentFixture<ReminderForm>,
+      testid: string,
+      text: string,
+    ): Promise<void> {
+      const input = el(fixture, testid) as HTMLInputElement;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    }
+
+    it('creates a Własne Przypomnienie with trimmed text, opening Kokpit by default', async () => {
+      const fixture = await render(null, [], 'custom');
+
+      await type(fixture, 'reminder-title', '  Podlej kwiaty ');
+      await type(fixture, 'reminder-body', 'Te na parapecie');
+      submit(fixture);
+
+      const request = httpMock.expectOne('/api/notifications/rules');
+      expect(request.request.body).toEqual({
+        kind: 'custom',
+        title: 'Podlej kwiaty',
+        body: 'Te na parapecie',
+        target: 'dashboard',
+        rhythm: { type: 'daily' },
+        time: '08:00',
+        enabled: true,
+      });
+      request.flush({ ...CUSTOM_RULE, target: 'dashboard' });
+    });
+
+    it('requires a Treść', async () => {
+      const fixture = await render(null, [], 'custom');
+
+      await type(fixture, 'reminder-title', '   ');
+      submit(fixture);
+      await fixture.whenStable();
+
+      httpMock.expectNone('/api/notifications/rules');
+      expect(el(fixture, 'reminder-title-error')?.textContent).toContain(
+        'Wpisz treść przypomnienia',
+      );
+    });
+
+    it('edits the text and target without a routine', async () => {
+      const fixture = await render(CUSTOM_RULE);
+
+      expect((el(fixture, 'reminder-title') as HTMLInputElement).value).toBe(
+        'Podlej kwiaty',
+      );
+      expect(el(fixture, 'reminder-routine')).toBeNull();
+      await type(fixture, 'reminder-body', 'I zraszacz');
+      submit(fixture);
+
+      const request = httpMock.expectOne('/api/notifications/rules/custom-1');
+      expect(request.request.method).toBe('PATCH');
+      expect(request.request.body).toEqual({
+        title: 'Podlej kwiaty',
+        body: 'I zraszacz',
+        target: 'day-plan',
+        rhythm: { type: 'weekdays', weekdays: [5] },
+        time: '10:00',
+        enabled: true,
+      });
+      request.flush(CUSTOM_RULE);
+    });
+
+    it('previews the push with its text and the screen a tap opens', async () => {
+      const fixture = await render(CUSTOM_RULE);
+
+      const preview = el(fixture, 'reminder-preview')?.textContent ?? '';
+      expect(preview).toContain('Podlej kwiaty');
+      expect(preview).toContain('Dotknięcie otwiera: Plan dnia');
+    });
   });
 });
