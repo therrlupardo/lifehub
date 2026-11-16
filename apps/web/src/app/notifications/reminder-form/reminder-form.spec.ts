@@ -6,11 +6,35 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import type { RoutineNotificationRuleView } from '@lifehub/domain';
+import { Confirmation, ConfirmationService } from 'primeng/api';
 import type { RoutineDto } from '../../training/training.service';
 import { ReminderForm } from './reminder-form';
 
 const ROUTINES: RoutineDto[] = [
-  { id: 'r1', name: 'Poranne rozciąganie', type: 'stretching', items: [] },
+  {
+    id: 'r1',
+    name: 'Poranne rozciąganie',
+    type: 'stretching',
+    items: [
+      {
+        id: 'i1',
+        order: 0,
+        sets: 2,
+        durationS: 30,
+        reps: null,
+        restS: 15,
+        loadKg: null,
+        exercise: {
+          id: 'e1',
+          name: 'Skłon',
+          description: '',
+          bodyParts: [],
+          trainingTypes: ['stretching'],
+          helpUrl: null,
+        },
+      },
+    ],
+  },
 ];
 
 const RULE: RoutineNotificationRuleView = {
@@ -42,12 +66,44 @@ describe('ReminderForm', () => {
 
   async function render(
     rule: RoutineNotificationRuleView | null,
+    routines: RoutineDto[] = ROUTINES,
   ): Promise<ComponentFixture<ReminderForm>> {
     const fixture = TestBed.createComponent(ReminderForm);
-    fixture.componentRef.setInput('routines', ROUTINES);
+    fixture.componentRef.setInput('kind', 'routine');
+    fixture.componentRef.setInput('routines', routines);
     fixture.componentRef.setInput('rule', rule);
     await fixture.whenStable();
     return fixture;
+  }
+
+  function el(
+    fixture: ComponentFixture<ReminderForm>,
+    testid: string,
+  ): HTMLElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector(
+      `[data-testid="${testid}"]`,
+    );
+  }
+
+  async function click(
+    fixture: ComponentFixture<ReminderForm>,
+    testid: string,
+  ): Promise<void> {
+    el(fixture, testid)?.click();
+    await fixture.whenStable();
+  }
+
+  async function pickRhythmType(
+    fixture: ComponentFixture<ReminderForm>,
+    label: string,
+  ): Promise<void> {
+    const option = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '[data-testid="rhythm-type"] .p-togglebutton',
+      ),
+    ].find((button) => button.textContent?.trim() === label);
+    option?.click();
+    await fixture.whenStable();
   }
 
   function submit(fixture: ComponentFixture<ReminderForm>): void {
@@ -56,7 +112,7 @@ describe('ReminderForm', () => {
       ?.dispatchEvent(new Event('submit'));
   }
 
-  it('saves an edited rule with its weekdays Rytm, time and enabled flag', async () => {
+  it('saves an edited rule with its Rytm, time and enabled flag', async () => {
     const fixture = await render(RULE);
     const saved = vi.fn();
     fixture.componentInstance.saved.subscribe(saved);
@@ -75,46 +131,112 @@ describe('ReminderForm', () => {
     expect(saved).toHaveBeenCalled();
   });
 
-  it('edits a daily rule as every weekday', async () => {
-    const fixture = await render({ ...RULE, rhythm: { type: 'daily' } });
+  it('keeps a month-days Rytm when editing', async () => {
+    const fixture = await render({
+      ...RULE,
+      rhythm: { type: 'monthDays', days: [1, 'last'] },
+    });
 
+    expect(el(fixture, 'reminder-schedule')?.textContent).toContain(
+      'Co miesiąc: 1., ostatni, 16:45',
+    );
     submit(fixture);
     const request = httpMock.expectOne('/api/notifications/rules/rule-1');
     expect(request.request.body.rhythm).toEqual({
-      type: 'weekdays',
-      weekdays: [0, 1, 2, 3, 4, 5, 6],
+      type: 'monthDays',
+      days: [1, 'last'],
     });
     request.flush(RULE);
   });
 
-  it('asks for weekdays again when editing a month-days rule', async () => {
-    const fixture = await render({
-      ...RULE,
-      rhythm: { type: 'monthDays', days: [1] },
-    });
+  it('saves a daily rule as daily and a newly picked month day', async () => {
+    const fixture = await render({ ...RULE, rhythm: { type: 'daily' } });
 
+    await pickRhythmType(fixture, 'Dni miesiąca');
+    await click(fixture, 'rhythm-month-day-15');
+    submit(fixture);
+
+    const request = httpMock.expectOne('/api/notifications/rules/rule-1');
+    expect(request.request.body.rhythm).toEqual({
+      type: 'monthDays',
+      days: [1, 15],
+    });
+    request.flush(RULE);
+  });
+
+  it('asks for a day when every weekday is unpicked', async () => {
+    const fixture = await render(RULE);
+
+    await click(fixture, 'rhythm-weekday-1');
+    await click(fixture, 'rhythm-weekday-3');
     submit(fixture);
     await fixture.whenStable();
 
     httpMock.expectNone('/api/notifications/rules/rule-1');
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector(
-        '[data-testid="reminder-weekdays-error"]',
-      )?.textContent,
-    ).toContain('Wybierz co najmniej jeden dzień');
+    expect(el(fixture, 'reminder-rhythm-error')?.textContent).toContain(
+      'Wybierz co najmniej jeden dzień',
+    );
+  });
+
+  it('creates a rule for the first routine, daily at 08:00 by default', async () => {
+    const fixture = await render(null);
+    const saved = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
+
+    expect(el(fixture, 'reminder-delete')).toBeNull();
+    submit(fixture);
+    const request = httpMock.expectOne('/api/notifications/rules');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      kind: 'routine',
+      routineId: 'r1',
+      rhythm: { type: 'daily' },
+      time: '08:00',
+      enabled: true,
+    });
+    request.flush({ ...RULE, id: 'rule-2' });
+
+    expect(saved).toHaveBeenCalled();
   });
 
   it('requires a routine before creating a rule', async () => {
-    const fixture = await render(null);
+    const fixture = await render(null, []);
 
     submit(fixture);
     await fixture.whenStable();
 
     httpMock.expectNone('/api/notifications/rules');
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector(
-        '[data-testid="reminder-routine-error"]',
-      )?.textContent,
-    ).toContain('Wybierz rutynę');
+    expect(el(fixture, 'reminder-routine-error')?.textContent).toContain(
+      'Wybierz rutynę',
+    );
+  });
+
+  it('previews the push of the picked routine', async () => {
+    const fixture = await render(RULE);
+
+    const preview = el(fixture, 'reminder-preview')?.textContent ?? '';
+    expect(preview).toContain('Poranne rozciąganie');
+    expect(preview).toContain('1 ćwicz');
+    expect(preview).toContain('Start rutyny');
+  });
+
+  it('deletes the edited rule after confirmation', async () => {
+    const fixture = await render(RULE);
+    const deleted = vi.fn();
+    fixture.componentInstance.deleted.subscribe(deleted);
+    const confirmation = fixture.debugElement.injector.get(ConfirmationService);
+    let asked: Confirmation | undefined;
+    vi.spyOn(confirmation, 'confirm').mockImplementation((options) => {
+      asked = options;
+      return confirmation;
+    });
+
+    el(fixture, 'reminder-delete')?.querySelector('button')?.click();
+    asked?.accept?.();
+    httpMock
+      .expectOne({ method: 'DELETE', url: '/api/notifications/rules/rule-1' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(deleted).toHaveBeenCalled();
   });
 });

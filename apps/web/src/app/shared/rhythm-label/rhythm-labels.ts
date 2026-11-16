@@ -1,5 +1,8 @@
 import { LAST_DAY_OF_MONTH, type Rhythm } from '@lifehub/domain';
 
+// Polish wording of a Rytm (CONTEXT.md) — the one place every screen that shows
+// one (Przypomnienia, Zadania cykliczne of the Plan dnia) takes it from.
+
 /** Short Polish weekday names, ISO-ordered (index 0 = Monday). */
 export const WEEKDAY_SHORT_LABELS: readonly string[] = [
   'Pn',
@@ -12,7 +15,7 @@ export const WEEKDAY_SHORT_LABELS: readonly string[] = [
 ];
 
 /** Every weekday index, Monday first. */
-export const ALL_WEEKDAYS: readonly number[] = WEEKDAY_SHORT_LABELS.map(
+const ALL_WEEKDAYS: readonly number[] = WEEKDAY_SHORT_LABELS.map(
   (_, weekday) => weekday,
 );
 

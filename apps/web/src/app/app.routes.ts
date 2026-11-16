@@ -87,6 +87,21 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        // Add / edit a routine reminder (#119) — the shared Przypomnienie form, kind=routine.
+        path: 'training/reminders/new',
+        loadComponent: () =>
+          import('./notifications/routine-reminder-editor/routine-reminder-editor').then(
+            (m) => m.RoutineReminderEditor,
+          ),
+      },
+      {
+        path: 'training/reminders/:id/edit',
+        loadComponent: () =>
+          import('./notifications/routine-reminder-editor/routine-reminder-editor').then(
+            (m) => m.RoutineReminderEditor,
+          ),
+      },
+      {
         // Create a routine — declared before `training/routines/:id` so
         // "new" is never read as an id.
         path: 'training/routines/new',

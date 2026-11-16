@@ -8,8 +8,9 @@ kontrakt — nie wpływa na streak ani cele.
 Rozstrzygnięty na mapie [#100](https://github.com/therrlupardo/lifehub/issues/100) (#104, #105,
 #107), budowany w Etapie 3 [roadmapy](roadmap.md). Zbudowane już (#118): `NotificationRule`,
 Rytm, scheduler co kwadrans, rejestr dostawców z dostawcą `routine` i CRUD
-`/api/notifications/rules` — szczegóły w „Jak to działa (dziś)". Reszta (wspólny formularz,
-Poranny przegląd, Wieczorne planowanie, Własne Przypomnienia, ekran „Powiadomienia") jeszcze nie.
+`/api/notifications/rules` — szczegóły w „Jak to działa (dziś)"; wspólny formularz z edytorem
+Rytmu (#119). Reszta (Poranny przegląd, Wieczorne planowanie, Własne Przypomnienia, ekran
+„Powiadomienia") jeszcze nie.
 
 - **`NotificationRule { userId, kind, rhythm, time, enabled }`** zastępuje `ReminderRule`.
   Godzina z minutami co 15 min, scheduler tyka co kwadrans. **Rytm** wspólny z Zadaniami
@@ -45,8 +46,13 @@ Poranny przegląd, Wieczorne planowanie, Własne Przypomnienia, ekran „Powiado
 - **API**: `GET /api/notifications/rules[?kind=routine]`, `POST /api/notifications/rules`
   (`{ kind, routineId, rhythm, time, enabled }`), `PATCH`/`DELETE /api/notifications/rules/:id`
   (rodzaju nie da się zmienić). Ekran w aplikacji: **Trening → Przypomnienia**
-  (`/training/reminders`) — reguły `kind=routine`, na razie dni tygodnia i pora co 15 min (pełny
-  formularz Rytmu: #119).
+  (`/training/reminders`) — reguły `kind=routine`; dodawanie i edycja na osobnym ekranie
+  (`/training/reminders/new`, `/training/reminders/:id/edit`).
+- **Formularz w aplikacji** (#119): jeden dla wszystkich rodzajów — `lh-reminder-form`
+  (`apps/web/src/app/notifications/reminder-form/`, wejście `kind`): godzina + minuty
+  00/15/30/45, Rytm, pola rodzaju (rutyna: wybór rutyny), podgląd pusha, przyklejona stopka z
+  „Usuń" przy edycji. Edytor Rytmu `lh-rhythm-editor` i opis Rytmu po polsku (`formatRhythm`,
+  pipe `rhythmLabel`) leżą w `apps/web/src/app/shared/` — użyją ich też Zadania cykliczne.
 - **Scheduler** (`apps/scheduler`) co kwadrans UTC (= kwadrans polski) bierze włączone reguły,
   których godzina i Rytm pasują do bieżącego slotu w Europe/Warsaw (`notificationSlotAt`,
   `isNotificationRuleDue` w `@lifehub/domain`), i pyta **dostawcę treści** rodzaju reguły

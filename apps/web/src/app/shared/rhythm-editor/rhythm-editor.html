@@ -1,0 +1,69 @@
+<div
+  class="lh-rhythm-editor"
+  [class.lh-rhythm-editor--invalid]="invalid()"
+  data-testid="rhythm-editor"
+>
+  <p-selectbutton
+    [options]="typeOptions"
+    optionLabel="label"
+    optionValue="value"
+    [allowEmpty]="false"
+    [disabled]="disabled()"
+    [ngModel]="type()"
+    (ngModelChange)="setType($event)"
+    [fluid]="true"
+    data-testid="rhythm-type"
+  />
+
+  @switch (type()) { @case ('weekdays') {
+  <div
+    class="lh-rhythm-editor__days"
+    role="group"
+    aria-label="Dni tygodnia"
+    data-testid="rhythm-weekdays"
+  >
+    @for (option of weekdayOptions; track option.value) {
+    <button
+      type="button"
+      class="lh-rhythm-editor__day"
+      [class.lh-rhythm-editor__day--active]="
+              selectedWeekdays().has(option.value)
+            "
+      [attr.aria-pressed]="selectedWeekdays().has(option.value)"
+      [disabled]="disabled()"
+      (click)="toggleWeekday(option.value)"
+      [attr.data-testid]="'rhythm-weekday-' + option.value"
+    >
+      {{ option.label }}
+    </button>
+    }
+  </div>
+  } @case ('monthDays') {
+  <div
+    class="lh-rhythm-editor__days lh-rhythm-editor__days--month"
+    role="group"
+    aria-label="Dni miesiąca"
+    data-testid="rhythm-month-days"
+  >
+    @for (option of monthDayOptions; track option.value) {
+    <button
+      type="button"
+      class="lh-rhythm-editor__day"
+      [class.lh-rhythm-editor__day--active]="
+              selectedMonthDays().has(option.value)
+            "
+      [class.lh-rhythm-editor__day--last]="option.value === 'last'"
+      [attr.aria-pressed]="selectedMonthDays().has(option.value)"
+      [disabled]="disabled()"
+      (click)="toggleMonthDay(option.value)"
+      [attr.data-testid]="'rhythm-month-day-' + option.value"
+    >
+      {{ option.label }}
+    </button>
+    }
+  </div>
+  <p class="lh-rhythm-editor__hint">
+    29–31 w krótszym miesiącu przypada na jego ostatni dzień.
+  </p>
+  } }
+</div>

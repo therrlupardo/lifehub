@@ -4,64 +4,109 @@
   (submit)="submit($event)"
   data-testid="reminder-form"
 >
-  <div class="lh-reminder-form__field">
-    <span class="lh-reminder-form__label">Rutyna</span>
-    <p-select
-      [options]="routines()"
-      optionLabel="name"
-      optionValue="id"
-      placeholder="Wybierz rutynę"
-      [formField]="$any(reminderForm.routineId)"
-      [fluid]="true"
-      appendTo="body"
-      data-testid="reminder-routine"
-    />
-    @if (reminderForm.routineId().touched()) { @for (error of
-    reminderForm.routineId().errors(); track error.kind) {
-    <p class="lh-error" data-testid="reminder-routine-error">
-      {{ error.message }}
-    </p>
+  <div class="lh-reminder-form__fields">
+    @switch (kind()) { @case ('routine') {
+    <div class="lh-reminder-form__field">
+      <span class="lh-reminder-form__label">Rutyna</span>
+      <p-select
+        [options]="routines()"
+        optionLabel="name"
+        optionValue="id"
+        placeholder="Wybierz rutynę"
+        [formField]="$any(reminderForm.routineId)"
+        [fluid]="true"
+        appendTo="body"
+        data-testid="reminder-routine"
+      />
+      @if (reminderForm.routineId().touched()) { @for (error of
+      reminderForm.routineId().errors(); track error.kind) {
+      <p class="lh-error" data-testid="reminder-routine-error">
+        {{ error.message }}
+      </p>
+      } }
+    </div>
     } }
-  </div>
 
-  <div class="lh-reminder-form__field">
-    <span class="lh-reminder-form__label">Dni tygodnia</span>
-    <p-selectbutton
-      [options]="weekdayOptions"
-      optionLabel="label"
-      optionValue="value"
-      [multiple]="true"
-      [formField]="reminderForm.weekdays"
-      data-testid="reminder-weekdays"
-    />
-    @if (reminderForm.weekdays().touched()) { @for (error of
-    reminderForm.weekdays().errors(); track error.kind) {
-    <p class="lh-error" data-testid="reminder-weekdays-error">
-      {{ error.message }}
+    <div class="lh-reminder-form__field">
+      <span class="lh-reminder-form__label">Godzina (czas polski)</span>
+      <div class="lh-reminder-form__time">
+        <p-select
+          [options]="hourOptions"
+          [formField]="$any(reminderForm.hour)"
+          [fluid]="true"
+          appendTo="body"
+          ariaLabel="Godzina"
+          data-testid="reminder-hour"
+        />
+        <span class="lh-reminder-form__colon" aria-hidden="true">:</span>
+        <p-select
+          [options]="minuteOptions"
+          [formField]="$any(reminderForm.minute)"
+          [fluid]="true"
+          appendTo="body"
+          ariaLabel="Minuty"
+          data-testid="reminder-minute"
+        />
+      </div>
+    </div>
+
+    <div class="lh-reminder-form__field">
+      <span class="lh-reminder-form__label">Rytm</span>
+      <lh-rhythm-editor [formField]="reminderForm.rhythm" />
+      @if (rhythmIsValid()) {
+      <p class="lh-reminder-form__hint" data-testid="reminder-schedule">
+        {{ reminderForm.rhythm().value() | rhythmLabel }}, {{ time() }}
+      </p>
+      } @else if (reminderForm.rhythm().touched()) { @for (error of
+      reminderForm.rhythm().errors(); track error.kind) {
+      <p class="lh-error" data-testid="reminder-rhythm-error">
+        {{ error.message }}
+      </p>
+      } }
+    </div>
+
+    <div class="lh-reminder-form__field">
+      <span class="lh-reminder-form__label">Podgląd powiadomienia</span>
+      @let notification = preview();
+      <div class="lh-reminder-form__preview" data-testid="reminder-preview">
+        <i
+          class="pi pi-bell lh-reminder-form__preview-icon"
+          aria-hidden="true"
+        ></i>
+        <div class="lh-reminder-form__preview-text">
+          <b class="lh-reminder-form__preview-title"
+            >{{ notification.title }}</b
+          >
+          <span>{{ notification.body }}</span>
+          <span class="lh-reminder-form__hint">
+            <i class="pi pi-arrow-right" aria-hidden="true"></i>
+            Dotknięcie otwiera: {{ notification.opens }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    @if (apiError(); as message) {
+    <p class="lh-error" role="alert" data-testid="reminder-api-error">
+      {{ message }}
     </p>
-    } }
+    }
   </div>
 
-  <div class="lh-reminder-form__field">
-    <span class="lh-reminder-form__label">Pora (czas polski)</span>
-    <p-select
-      [options]="timeOptions"
-      optionLabel="label"
-      optionValue="value"
-      [formField]="$any(reminderForm.time)"
-      [fluid]="true"
-      appendTo="body"
-      data-testid="reminder-time"
+  <div class="lh-reminder-form__footer">
+    @if (editing()) {
+    <p-button
+      type="button"
+      icon="pi pi-trash"
+      severity="danger"
+      [text]="true"
+      ariaLabel="Usuń przypomnienie"
+      title="Usuń"
+      [loading]="deleting()"
+      (onClick)="confirmDelete($event)"
+      data-testid="reminder-delete"
     />
-  </div>
-
-  @if (apiError(); as message) {
-  <p class="lh-error" role="alert" data-testid="reminder-api-error">
-    {{ message }}
-  </p>
-  }
-
-  <div class="lh-reminder-form__actions">
+    }
     <p-button
       type="button"
       label="Anuluj"
@@ -71,10 +116,14 @@
     />
     <p-button
       type="submit"
+      class="lh-reminder-form__submit"
       [label]="editing() ? 'Zapisz zmiany' : 'Dodaj przypomnienie'"
       icon="pi pi-check"
+      [fluid]="true"
       [loading]="saving()"
       data-testid="reminder-submit"
     />
   </div>
 </form>
+
+<p-confirmpopup />
