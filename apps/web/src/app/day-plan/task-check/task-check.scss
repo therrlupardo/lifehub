@@ -1,0 +1,49 @@
+// ViewEncapsulation.None: scoped by the `lh-task-check` BEM prefix. Colours
+// follow the theme — accent for done, muted text for to do and Pominięte.
+
+.lh-task-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 2px solid var(--p-text-muted-color);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--p-text-muted-color);
+  font-size: 0.75rem;
+  cursor: pointer;
+
+  // A 44 px touch target around the 28 px circle.
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -0.5rem;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--p-primary-color);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--lh-focus-ring);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &--done {
+    border-color: var(--p-primary-color);
+    background: var(--p-primary-color);
+    color: var(--p-primary-contrast-color);
+  }
+
+  &--skipped {
+    border-style: dashed;
+  }
+}

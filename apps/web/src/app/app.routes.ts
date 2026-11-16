@@ -1,4 +1,5 @@
-import { Route } from '@angular/router';
+import { Route, UrlSegment } from '@angular/router';
+import { isCalendarDay } from '@lifehub/domain';
 import { authGuard } from './auth/auth.guard';
 import { ErrorPage, ErrorPageData } from './errors/error-page/error-page';
 import { Home } from './home/home';
@@ -151,6 +152,50 @@ export const appRoutes: Route[] = [
         loadComponent: () =>
           import('./training/session-start/session-start').then(
             (m) => m.SessionStart,
+          ),
+      },
+      {
+        // Plan dnia (#122): today's plan with the day axis. Reached from the
+        // Kokpit tile — no tab of its own (decision #106).
+        path: 'day-plan',
+        loadComponent: () =>
+          import('./day-plan/day-plan-screen/day-plan-screen').then(
+            (m) => m.DayPlanScreen,
+          ),
+      },
+      {
+        // Placeholder until the Wieczorne planowanie wizard (#123) replaces
+        // this entry; the Kokpit banner already links here.
+        path: 'day-plan/evening',
+        component: ErrorPage,
+        data: {
+          icon: 'pi pi-moon',
+          title: 'Wieczorne planowanie',
+          message: 'Ten ekran jest w przygotowaniu.',
+        } satisfies ErrorPageData,
+      },
+      {
+        // Placeholder until the Zadania cykliczne screen (#124) replaces this
+        // entry; the day plan settings already link here.
+        path: 'day-plan/recurring',
+        component: ErrorPage,
+        data: {
+          icon: 'pi pi-replay',
+          title: 'Zadania cykliczne',
+          message: 'Ten ekran jest w przygotowaniu.',
+        } satisfies ErrorPageData,
+      },
+      {
+        // The Plan dnia of one day, picked on the axis. Declared after the
+        // fixed `day-plan/*` paths; anything but a calendar day is not found.
+        path: 'day-plan/:date',
+        canMatch: [
+          (_route: Route, segments: UrlSegment[]) =>
+            isCalendarDay(segments[1]?.path ?? ''),
+        ],
+        loadComponent: () =>
+          import('./day-plan/day-plan-screen/day-plan-screen').then(
+            (m) => m.DayPlanScreen,
           ),
       },
       {

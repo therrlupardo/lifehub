@@ -1,0 +1,155 @@
+<div class="lh-day-plan">
+  <lh-back-link link="/" label="Kokpit" />
+  <header class="lh-day-plan__head">
+    <h1 class="lh-day-plan__title">Plan dnia</h1>
+  </header>
+
+  <lh-day-axis
+    class="lh-day-plan__axis"
+    [days]="axisDays()"
+    [selected]="selectedDay()"
+    [today]="today"
+    (earlier)="showEarlierDays()"
+    (later)="showLaterDays()"
+  />
+
+  <div class="lh-day-plan__day-head">
+    <h2 class="lh-day-plan__day" data-testid="day-plan-heading">
+      {{ heading() }}
+    </h2>
+    @if (plan.hasValue()) { @if (planned()) {
+    <span
+      class="lh-day-plan__chip lh-day-plan__chip--planned"
+      data-testid="day-plan-planned"
+    >
+      <i class="pi pi-check" aria-hidden="true"></i> Ułożony
+    </span>
+    } @else if (!isPast()) {
+    <span class="lh-day-plan__chip" data-testid="day-plan-unplanned">
+      nieułożony
+    </span>
+    } }
+  </div>
+  @if (isPast()) {
+  <p class="lh-day-plan__hint" data-testid="day-plan-past">
+    Miniony dzień — tylko do podglądu.
+  </p>
+  } @if (selectedDay() === tomorrow) {
+  <lh-evening-planning-banner
+    class="lh-day-plan__banner"
+    [anyTime]="true"
+    [confirmPlanned]="false"
+  />
+  } @if (plan.isLoading() && !plan.hasValue()) {
+  <p class="lh-day-plan__state" data-testid="day-plan-loading">Ładowanie…</p>
+  } @else if (plan.error()) {
+  <div class="lh-day-plan__state" data-testid="day-plan-error">
+    <p>Nie udało się wczytać planu dnia.</p>
+    <p-button
+      label="Spróbuj ponownie"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      size="small"
+      (onClick)="plan.reload()"
+    />
+  </div>
+  } @else { @for (group of groups(); track group.status) { @if
+  (group.tasks.length > 0 || (group.status === 'todo' && !isPast())) {
+  <section
+    class="lh-day-plan__group"
+    [attr.data-testid]="'day-plan-group-' + group.status"
+  >
+    <h3 class="lh-day-plan__group-title">
+      {{ group.title }}
+      <span class="lh-day-plan__group-count">{{ group.tasks.length }}</span>
+    </h3>
+    <div class="lh-day-plan__card">
+      @if (group.tasks.length > 0) {
+      <div class="lh-day-plan__list" role="list">
+        @for (task of group.tasks; track task.id) {
+        <lh-task-row
+          #row
+          [task]="task"
+          [permissions]="permissions()"
+          [busy]="editor.busyIds().has(task.id)"
+          (toggled)="editor.toggle(task)"
+          (skipToggled)="toggleSkip(task)"
+          (noteSaved)="saveNote(task, $event, row)"
+          (removed)="confirmRemove($event, task)"
+        />
+        }
+      </div>
+      } @else if (group.status === 'todo') {
+      <p class="lh-day-plan__empty" data-testid="day-plan-todo-empty">
+        {{ tasks().length > 0 ? 'Wszystko zrobione.' : 'Brak zadań na ten
+        dzień.' }}
+      </p>
+      } @if (group.status === 'todo' && !isPast()) {
+      <form
+        class="lh-day-plan__add"
+        (submit)="$event.preventDefault(); addTask()"
+        data-testid="day-plan-add"
+      >
+        <input
+          pInputText
+          class="lh-day-plan__add-input"
+          name="title"
+          autocomplete="off"
+          placeholder="Dodaj zadanie…"
+          aria-label="Nowe zadanie"
+          maxlength="200"
+          [value]="newTitle()"
+          (input)="newTitle.set($any($event.target).value)"
+          data-testid="day-plan-add-title"
+        />
+        <!-- region #124: "Powtarzaj…" (Rytm) toggle of the add form goes here -->
+        <!-- endregion -->
+        <p-button
+          type="submit"
+          icon="pi pi-plus"
+          ariaLabel="Dodaj zadanie"
+          title="Dodaj zadanie"
+          [loading]="editor.adding()"
+          [disabled]="newTitle().trim() === ''"
+          data-testid="day-plan-add-submit"
+        />
+      </form>
+      }
+    </div>
+  </section>
+  } } @if (emptyNote(); as note) {
+  <p class="lh-day-plan__state" data-testid="day-plan-empty">{{ note }}</p>
+  } } @if (editor.error(); as error) {
+  <p class="lh-error" role="alert" data-testid="day-plan-action-error">
+    {{ error }}
+  </p>
+  }
+
+  <section class="lh-day-plan__settings" data-testid="day-plan-settings">
+    <h3 class="lh-day-plan__group-title">Ustawienia</h3>
+    <nav class="lh-day-plan__card lh-day-plan__settings-list">
+      <a
+        class="lh-day-plan__setting"
+        routerLink="/day-plan/recurring"
+        data-testid="day-plan-recurring-link"
+      >
+        <i
+          class="lh-day-plan__setting-icon pi pi-replay"
+          aria-hidden="true"
+        ></i>
+        <span class="lh-day-plan__setting-body">
+          <b class="lh-day-plan__setting-name">Zadania cykliczne</b>
+          <span class="lh-day-plan__setting-hint">
+            Szablony, które same trafiają do planu według Rytmu
+          </span>
+        </span>
+        <i class="pi pi-angle-right" aria-hidden="true"></i>
+      </a>
+      <!-- region #126: Poranny przegląd and Wieczorne planowanie reminders go here, as further rows -->
+      <!-- endregion -->
+    </nav>
+  </section>
+
+  <p-confirmpopup />
+</div>

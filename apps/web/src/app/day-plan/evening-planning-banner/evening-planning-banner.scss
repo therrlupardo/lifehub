@@ -1,0 +1,49 @@
+// ViewEncapsulation.None: scoped by the `lh-evening-banner` BEM prefix. A
+// tinted accent strip (prototype #106) — the tint is mixed from the theme
+// primary, so it follows light and dark.
+
+lh-evening-planning-banner {
+  display: block;
+
+  // Nothing to say (only Angular's comment anchors) — take no grid gap.
+  &:empty {
+    display: none;
+  }
+}
+
+.lh-evening-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--lh-radius);
+  background: color-mix(in srgb, var(--p-primary-color) 14%, transparent);
+  color: var(--p-primary-color);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    background: color-mix(in srgb, var(--p-primary-color) 20%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--lh-focus-ring);
+    outline-offset: 2px;
+  }
+
+  &--quiet {
+    background: none;
+    border: 1px solid var(--p-content-border-color);
+    font-weight: 500;
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__extra {
+    font-weight: 500;
+  }
+}

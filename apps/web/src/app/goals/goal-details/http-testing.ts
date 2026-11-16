@@ -1,3 +1,4 @@
+import type { HttpRequest } from '@angular/common/http';
 import type {
   HttpTestingController,
   RequestMatch,
@@ -16,7 +17,7 @@ const MAX_ATTEMPTS = 50;
  */
 export async function awaitRequest(
   httpMock: HttpTestingController,
-  match: string | RequestMatch,
+  match: string | RequestMatch | ((request: HttpRequest<unknown>) => boolean),
 ): Promise<TestRequest> {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const [request] = httpMock.match(match);

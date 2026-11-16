@@ -1,0 +1,103 @@
+<div class="lh-task-row__main">
+  <lh-task-check
+    [status]="task().status"
+    [taskTitle]="task().title"
+    [disabled]="!permissions().tick || busy()"
+    (toggled)="toggled.emit()"
+  />
+  <button
+    type="button"
+    class="lh-task-row__body"
+    [attr.aria-expanded]="expanded()"
+    (click)="toggleDetails()"
+    data-testid="task-row-body"
+  >
+    <span
+      class="lh-task-row__title"
+      [class.lh-task-row__title--done]="task().status === 'done'"
+      [class.lh-task-row__title--skipped]="task().status === 'skipped'"
+      >{{ task().title }}</span
+    >
+    @if (task().recurringTaskId || task().copiedFromId || task().note) {
+    <span class="lh-task-row__meta">
+      @if (task().recurringTaskId) {
+      <span class="lh-task-row__chip" data-testid="task-row-recurring">
+        <i class="pi pi-replay" aria-hidden="true"></i> cykliczne
+      </span>
+      } @if (task().copiedFromId) {
+      <span
+        class="lh-task-row__chip lh-task-row__chip--catch-up"
+        data-testid="task-row-catch-up"
+      >
+        nadrobione
+      </span>
+      } @if (task().note && !expanded()) {
+      <span class="lh-task-row__note-preview" data-testid="task-row-note">
+        <i class="pi pi-comment" aria-hidden="true"></i> {{ task().note }}
+      </span>
+      }
+      <!-- region #125: Odwołanie (ref) chip and its "otwórz" action go here -->
+      <!-- endregion -->
+    </span>
+    }
+  </button>
+  @if (permissions().skip && task().status !== 'done') {
+  <p-button
+    [icon]="task().status === 'skipped' ? 'pi pi-undo' : 'pi pi-forward'"
+    [text]="true"
+    [rounded]="true"
+    severity="secondary"
+    size="small"
+    [disabled]="busy()"
+    [ariaLabel]="
+      (task().status === 'skipped' ? 'Przywróć: ' : 'Pomiń: ') + task().title
+    "
+    [title]="task().status === 'skipped' ? 'Przywróć' : 'Pomiń'"
+    (onClick)="skipToggled.emit()"
+    data-testid="task-row-skip"
+  />
+  }
+</div>
+
+@if (expanded()) {
+<div class="lh-task-row__details" data-testid="task-row-details">
+  @if (permissions().edit) {
+  <textarea
+    pTextarea
+    class="lh-task-row__note-input"
+    rows="2"
+    [autoResize]="true"
+    placeholder="Notatka (opcjonalnie)"
+    aria-label="Notatka"
+    [value]="noteDraft()"
+    (input)="noteDraft.set($any($event.target).value)"
+    data-testid="task-row-note-input"
+  ></textarea>
+  <div class="lh-task-row__actions">
+    <p-button
+      label="Usuń"
+      icon="pi pi-trash"
+      severity="danger"
+      [text]="true"
+      size="small"
+      [disabled]="busy()"
+      (onClick)="removed.emit($event)"
+      data-testid="task-row-remove"
+    />
+    <span class="lh-task-row__spacer"></span>
+    <p-button
+      label="Zapisz notatkę"
+      icon="pi pi-check"
+      size="small"
+      [disabled]="busy() || !noteChanged()"
+      (onClick)="noteSaved.emit(noteDraft())"
+      data-testid="task-row-note-save"
+    />
+  </div>
+  } @else {
+  <p class="lh-task-row__note-text" data-testid="task-row-note-text">
+    {{ task().note || 'Brak notatki.' }}
+  </p>
+  }
+</div>
+}

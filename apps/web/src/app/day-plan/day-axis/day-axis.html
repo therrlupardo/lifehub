@@ -1,0 +1,59 @@
+<nav class="lh-day-axis" aria-label="Oś dni" data-testid="day-axis">
+  <button
+    type="button"
+    class="lh-day-axis__shift"
+    aria-label="Wcześniejsze dni"
+    title="Wcześniejsze dni"
+    (click)="earlier.emit()"
+    data-testid="day-axis-earlier"
+  >
+    <i class="pi pi-angle-left" aria-hidden="true"></i>
+  </button>
+  <ol class="lh-day-axis__strip" #strip>
+    @for (day of axisDays(); track day.date) {
+    <li class="lh-day-axis__item" [attr.data-date]="day.date">
+      <a
+        class="lh-day-axis__day"
+        [class.lh-day-axis__day--selected]="day.date === selected()"
+        [class.lh-day-axis__day--today]="day.date === today()"
+        [routerLink]="['/day-plan', day.date]"
+        [attr.aria-current]="day.date === selected() ? 'date' : null"
+        [attr.aria-label]="day.label"
+        [attr.data-testid]="'day-axis-day-' + day.date"
+      >
+        <span class="lh-day-axis__caption">{{ day.caption }}</span>
+        <b class="lh-day-axis__number">{{ day.dayOfMonth }}</b>
+        @switch (day.marker) { @case ('all-done') {
+        <i
+          class="lh-day-axis__check pi pi-check"
+          aria-hidden="true"
+          data-testid="day-axis-all-done"
+        ></i>
+        } @case ('planned') {
+        <span
+          class="lh-day-axis__dot lh-day-axis__dot--planned"
+          data-testid="day-axis-planned"
+        ></span>
+        } @case ('unplanned') {
+        <span
+          class="lh-day-axis__dot lh-day-axis__dot--unplanned"
+          data-testid="day-axis-unplanned"
+        ></span>
+        } @case ('none') {
+        <span class="lh-day-axis__dot"></span>
+        } }
+      </a>
+    </li>
+    }
+  </ol>
+  <button
+    type="button"
+    class="lh-day-axis__shift"
+    aria-label="Późniejsze dni"
+    title="Późniejsze dni"
+    (click)="later.emit()"
+    data-testid="day-axis-later"
+  >
+    <i class="pi pi-angle-right" aria-hidden="true"></i>
+  </button>
+</nav>
