@@ -27,16 +27,17 @@ model User {
   passwordHash String?
   createdAt    DateTime @default(now())
 
-  goals             Goal[]
-  manualEntries     ManualEntry[]
-  gradeScales       GradeScale[]
-  climbingSessions  ClimbingSession[]
-  routines          Routine[]
-  trainingSessions  TrainingSession[]
-  notificationRules NotificationRule[]
-  pushSubscriptions PushSubscription[]
-  dayPlans          DayPlan[]
-  recurringTasks    RecurringTask[]
+  goals                Goal[]
+  manualEntries        ManualEntry[]
+  gradeScales          GradeScale[]
+  climbingSessions     ClimbingSession[]
+  routines             Routine[]
+  trainingSessions     TrainingSession[]
+  notificationRules    NotificationRule[]
+  notificationDefaults NotificationDefaults[]
+  pushSubscriptions    PushSubscription[]
+  dayPlans             DayPlan[]
+  recurringTasks       RecurringTask[]
 }
 
 /// Kształt celu — pokrywa sumy/liczniki (CUMULATIVE) i progi (THRESHOLD).
@@ -323,7 +324,7 @@ model TrainingSession {
 model NotificationRule {
   id        String   @id @default(uuid())
   userId    String
-  kind      String // NotificationKind in @lifehub/domain: 'routine', …
+  kind      String // NotificationKind in @lifehub/domain: 'routine', 'custom', 'morning-review', 'evening-planning'
   rhythm    Json // Rhythm in @lifehub/domain: { type: 'daily' | 'weekdays' | 'monthDays', … }
   time      String // 'HH:MM', Europe/Warsaw, minutes 00/15/30/45
   enabled   Boolean  @default(true)
@@ -339,6 +340,20 @@ model NotificationRule {
   @@index([userId, kind])
   @@index([time, enabled])
   @@index([routineId])
+}
+
+/// A module's default Przypomnienia were given to the user (#126): written
+/// together with the default rules, once per (user, module), so deleting the
+/// rules never brings them back. `module` is a NotificationDefaultsModule of
+/// @lifehub/domain ('day-plan').
+model NotificationDefaults {
+  userId    String
+  module    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@id([userId, module])
 }
 
 /// One device's Web Push subscription (ticket 006): the push-service endpoint

@@ -32,6 +32,20 @@ const RULES: NotificationRuleView[] = [
     time: '10:00',
     enabled: true,
   },
+  {
+    id: 'morning-1',
+    kind: 'morning-review',
+    rhythm: { type: 'daily' },
+    time: '07:00',
+    enabled: true,
+  },
+  {
+    id: 'evening-1',
+    kind: 'evening-planning',
+    rhythm: { type: 'daily' },
+    time: '21:00',
+    enabled: true,
+  },
 ];
 
 describe('NotificationSettings', () => {
@@ -104,6 +118,17 @@ describe('NotificationSettings', () => {
     const shortcut = el(fixture, 'module-training');
     expect(shortcut?.getAttribute('href')).toBe('/training/reminders');
     expect(shortcut?.textContent).toContain('1');
+  });
+
+  it('links to the Plan dnia reminders with their count', async () => {
+    const fixture = await render();
+
+    const shortcut = el(fixture, 'module-day-plan');
+    expect(shortcut?.getAttribute('href')).toBe('/day-plan');
+    expect(shortcut?.textContent).toContain('2');
+    expect(el(fixture, 'custom-rules')?.textContent).not.toContain(
+      'Poranny przegląd',
+    );
   });
 
   it('suggests a first reminder when there are none', async () => {

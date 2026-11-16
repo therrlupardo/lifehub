@@ -18,8 +18,10 @@ import {
 import {
   CUSTOM_REMINDER_BODY_MAX_LENGTH,
   CUSTOM_REMINDER_TITLE_MAX_LENGTH,
+  eveningPlanningText,
   formatRoutineSummary,
   isValidRhythm,
+  morningReviewText,
   NOTIFICATION_TIMES,
   routineSummary,
   type NotificationKind,
@@ -49,9 +51,9 @@ import { NotificationsService } from '../notifications.service';
 
 /**
  * Every kind's fields side by side in one signal-form model; only the edited
- * kind's fields are validated and reach the request. A new kind (the Plan
- * dnia ones in #126) adds its fields here, a `@case` in the
- * template and a branch in the `switch`es below — the timing part (hour,
+ * kind's fields are validated and reach the request. A new kind adds its
+ * fields here, a `@case` in the template and a branch in the `switch`es below
+ * (the Plan dnia kinds of #126 have no fields of their own) — the timing part (hour,
  * minute, Rytm), the preview frame and the footer stay as they are.
  */
 interface ReminderFormModel {
@@ -74,10 +76,24 @@ interface ReminderPreview {
   body: string;
   /** Where a tap leads. */
   opens: string;
+  /** Says the text is only an example — the real one comes from the plan. */
+  sample: boolean;
 }
 
 /** A morning default — the reason reminders exist (ticket 006). */
 const DEFAULT_TIME = '08:00';
+
+/** A new Plan dnia reminder starts at the default rule's time (#105). */
+const DAY_PLAN_DEFAULT_TIMES = {
+  'morning-review': '07:00',
+  'evening-planning': '21:00',
+} as const;
+
+/** The titles the Poranny przegląd preview lists. */
+const SAMPLE_TITLES_TO_DO = ['Trening siłowy', 'Zakupy', 'Odpisać na maile'];
+
+/** The Nadrobienie count the Wieczorne planowanie preview mentions. */
+const SAMPLE_CATCH_UP_COUNT = 2;
 
 /** Hours and quarter-hour minutes of the 15-minute grid. */
 const HOURS = [...new Set(NOTIFICATION_TIMES.map((time) => time.slice(0, 2)))];
@@ -108,6 +124,9 @@ function modelOfRule(rule: NotificationRuleView): ReminderFormModel {
       const { title, body, target } = rule;
       return { ...newRuleModel(), ...timing, title, body, target };
     }
+    case 'morning-review':
+    case 'evening-planning':
+      return { ...newRuleModel(), ...timing };
   }
 }
 
@@ -117,7 +136,8 @@ function modelOfRule(rule: NotificationRuleView): ReminderFormModel {
  * The one add / edit form of a Przypomnienie (#107 variant C, #119), shared
  * by every kind: hour + minutes on the 15-minute grid, Rytm, the kind's own
  * fields (`routine` → which routine; `custom` → Treść, Dopisek, "Dotknięcie
- * otwiera"), a preview of the push and a sticky
+ * otwiera"; the Plan dnia kinds none), a preview of the push — sample text
+ * for the kinds whose text comes from the plan — and a sticky
  * footer with "Usuń" when editing. Saves and deletes through
  * `NotificationsService`, shows API rejections inline; the host leaves on
  * `saved` / `deleted` / `cancelled`.
@@ -213,6 +233,10 @@ export class ReminderForm {
         return this.routinePreview();
       case 'custom':
         return this.customPreview();
+      case 'morning-review':
+        return this.morningReviewPreview();
+      case 'evening-planning':
+        return this.eveningPlanningPreview();
     }
   });
 
@@ -281,11 +305,15 @@ export class ReminderForm {
   /** A new rule starts on the first option of the kind's own fields. */
   private newRuleModelOfKind(): ReminderFormModel {
     const model = newRuleModel();
-    switch (this.kind()) {
+    const kind = this.kind();
+    switch (kind) {
       case 'routine':
         return { ...model, routineId: this.routines()[0]?.id ?? null };
       case 'custom':
         return model;
+      case 'morning-review':
+      case 'evening-planning':
+        return { ...model, ...splitTime(DAY_PLAN_DEFAULT_TIMES[kind]) };
     }
   }
 
@@ -297,11 +325,13 @@ export class ReminderForm {
           title: routine.name,
           body: formatRoutineSummary(routineSummary(routine.items)),
           opens: 'Start rutyny',
+          sample: false,
         }
       : {
           title: 'Rutyna',
           body: 'Wybierz rutynę, by zobaczyć treść.',
           opens: 'Start rutyny',
+          sample: false,
         };
   }
 
@@ -311,6 +341,24 @@ export class ReminderForm {
       title: title.trim() || 'Treść przypomnienia',
       body: body.trim(),
       opens: NOTIFICATION_TARGET_LABELS[target],
+      sample: false,
+    };
+  }
+
+  private morningReviewPreview(): ReminderPreview {
+    // The sample list is never empty, so there is always a text.
+    const text = morningReviewText(SAMPLE_TITLES_TO_DO) ?? {
+      title: '',
+      body: '',
+    };
+    return { ...text, opens: 'Plan dnia na dziś', sample: true };
+  }
+
+  private eveningPlanningPreview(): ReminderPreview {
+    return {
+      ...eveningPlanningText(SAMPLE_CATCH_UP_COUNT),
+      opens: 'Wieczorne planowanie',
+      sample: true,
     };
   }
 
@@ -322,9 +370,10 @@ export class ReminderForm {
       time: this.time(),
       enabled: this.rule()?.enabled ?? true,
     };
-    switch (this.kind()) {
+    const kind = this.kind();
+    switch (kind) {
       case 'routine':
-        return { kind: 'routine', ...timing, routineId: routineId as string };
+        return { kind, ...timing, routineId: routineId as string };
       case 'custom':
         return {
           kind: 'custom',
@@ -333,6 +382,9 @@ export class ReminderForm {
           body: body.trim(),
           target,
         };
+      case 'morning-review':
+      case 'evening-planning':
+        return { kind, ...timing };
     }
   }
 
@@ -348,6 +400,11 @@ export class ReminderForm {
       case 'custom': {
         const { rhythm, time, enabled, title, body, target } = request;
         return { rhythm, time, enabled, title, body, target };
+      }
+      case 'morning-review':
+      case 'evening-planning': {
+        const { rhythm, time, enabled } = request;
+        return { rhythm, time, enabled };
       }
     }
   }

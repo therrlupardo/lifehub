@@ -5,8 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  DAY_PLAN_TASK_ORDER,
+  dateColumnOf,
+  dayOfDateColumn,
   PrismaService,
   TaskStatus as TaskStatusRecord,
+  taskStatusOf,
   type DayPlan,
   type DayPlanTask,
 } from '@lifehub/database';
@@ -23,13 +27,9 @@ import {
   type TaskView,
 } from '@lifehub/domain';
 import {
-  dateColumnOf,
-  dayOfDateColumn,
   normalizedNote,
-  TASK_ORDER,
   taskRefColumnsOf,
   taskRefOf,
-  taskStatusOf,
   taskStatusRecordOf,
   taskViewOf,
 } from './day-plan-records';
@@ -419,7 +419,7 @@ export class DayPlanService {
   private visibleTasks(dayPlanId: string): Promise<DayPlanTask[]> {
     return this.prisma.dayPlanTask.findMany({
       where: { dayPlanId, deletedAt: null },
-      orderBy: TASK_ORDER,
+      orderBy: DAY_PLAN_TASK_ORDER,
     });
   }
 

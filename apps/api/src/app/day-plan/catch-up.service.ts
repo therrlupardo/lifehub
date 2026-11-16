@@ -1,7 +1,12 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
+  catchUpOutcomeOf,
+  DAY_PLAN_TASK_ORDER,
   CatchUpOutcome as CatchUpOutcomeRecord,
+  dateColumnOf,
+  dayOfDateColumn,
   PrismaService,
+  taskStatusOf,
   TaskStatus as TaskStatusRecord,
   type DayPlanTask,
 } from '@lifehub/database';
@@ -12,14 +17,7 @@ import {
   type CatchUpSuggestionView,
   type TaskView,
 } from '@lifehub/domain';
-import {
-  catchUpOutcomeOf,
-  dateColumnOf,
-  dayOfDateColumn,
-  TASK_ORDER,
-  taskRefOf,
-  taskStatusOf,
-} from './day-plan-records';
+import { taskRefOf } from './day-plan-records';
 import { DayPlanService } from './day-plan.service';
 import { TaskRefResolverRegistry } from './task-ref-resolver.registry';
 
@@ -144,7 +142,7 @@ export class CatchUpService {
       include: {
         tasks: {
           where: { deletedAt: null },
-          orderBy: TASK_ORDER,
+          orderBy: DAY_PLAN_TASK_ORDER,
         },
       },
     });

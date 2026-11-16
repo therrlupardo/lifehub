@@ -5,6 +5,7 @@ import {
   type PushSubscriptionDto,
   type UpdateNotificationRuleDto,
   validateCreateNotificationRule,
+  validateNotificationDefaultsModule,
   validateNotificationKindFilter,
   validatePushSubscription,
   validatePushUnsubscribe,
@@ -107,6 +108,53 @@ describe('validateCreateNotificationRule — custom', () => {
   });
 });
 
+describe('validateCreateNotificationRule — Plan dnia kinds', () => {
+  const morning = {
+    kind: 'morning-review' as const,
+    rhythm: { type: 'daily' as const },
+    time: '07:00',
+    enabled: true,
+  };
+
+  it('accepts Poranny przegląd and Wieczorne planowanie with only timing', () => {
+    expect(() => validateCreateNotificationRule(morning)).not.toThrow();
+    expect(() =>
+      validateCreateNotificationRule({
+        ...morning,
+        kind: 'evening-planning',
+        time: '21:00',
+      }),
+    ).not.toThrow();
+  });
+
+  it('rejects a routine or custom field and bad timing', () => {
+    for (const extra of [
+      { routineId: 'r1' },
+      { title: 'Plan' },
+      { target: 'day-plan' },
+    ]) {
+      expect(() =>
+        validateCreateNotificationRule({
+          ...morning,
+          ...extra,
+        } as CreateNotificationRuleDto),
+      ).toThrow(BadRequestException);
+    }
+    expect(() =>
+      validateCreateNotificationRule({ ...morning, time: '07:10' }),
+    ).toThrow(BadRequestException);
+  });
+});
+
+describe('validateNotificationDefaultsModule', () => {
+  it('accepts only a module with default rules', () => {
+    expect(() => validateNotificationDefaultsModule('day-plan')).not.toThrow();
+    expect(() => validateNotificationDefaultsModule('finance')).toThrow(
+      BadRequestException,
+    );
+  });
+});
+
 describe('validateUpdateNotificationRule', () => {
   it('accepts a partial update', () => {
     expect(() =>
@@ -170,6 +218,12 @@ describe('validateNotificationKindFilter', () => {
     expect(() => validateNotificationKindFilter(undefined)).not.toThrow();
     expect(() => validateNotificationKindFilter('routine')).not.toThrow();
     expect(() => validateNotificationKindFilter('custom')).not.toThrow();
+    expect(() =>
+      validateNotificationKindFilter('morning-review'),
+    ).not.toThrow();
+    expect(() =>
+      validateNotificationKindFilter('evening-planning'),
+    ).not.toThrow();
     expect(() => validateNotificationKindFilter('weigh-in')).toThrow(
       BadRequestException,
     );

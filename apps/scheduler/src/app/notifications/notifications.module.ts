@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { CustomContentProvider } from './content/custom-content.provider';
+import { DayPlanReader } from './content/day-plan-reader';
+import { EveningPlanningContentProvider } from './content/evening-planning-content.provider';
+import { MorningReviewContentProvider } from './content/morning-review-content.provider';
 import { NotificationContentRegistry } from './content/notification-content-registry';
 import { RoutineContentProvider } from './content/routine-content.provider';
 import { NotificationDispatcher } from './notification-dispatcher.service';
@@ -12,6 +15,9 @@ import { PushSender } from './push-sender.service';
     PushSender,
     RoutineContentProvider,
     CustomContentProvider,
+    DayPlanReader,
+    MorningReviewContentProvider,
+    EveningPlanningContentProvider,
     NotificationContentRegistry,
     NotificationDispatcher,
   ],

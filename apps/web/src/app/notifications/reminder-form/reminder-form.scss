@@ -72,6 +72,11 @@
     font-size: 0.875rem;
   }
 
+  // Poranny przegląd lists one Zadanie per line.
+  &__preview-body {
+    white-space: pre-line;
+  }
+
   // Pinned to the bottom of the viewport (above the phone tab-bar) while the
   // fields scroll — the prototype's sticky footer.
   &__footer {

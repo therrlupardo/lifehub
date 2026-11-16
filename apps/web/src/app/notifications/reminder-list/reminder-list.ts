@@ -14,6 +14,7 @@ import { ButtonModule } from 'primeng/button';
 import { ConfirmPopup } from 'primeng/confirmpopup';
 import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { RhythmLabelPipe } from '../../shared/rhythm-label/rhythm-label.pipe';
+import { DAY_PLAN_REMINDER_LABELS } from '../day-plan-reminders';
 import { NotificationsService } from '../notifications.service';
 
 /**
@@ -95,12 +96,16 @@ export class ReminderList {
   }
 }
 
-/** What the push is about — the routine, or the Treść of a custom one. */
+/** What the push is about — the routine, the Treść of a custom one, or the
+ * Plan dnia moment. */
 function ruleTitle(rule: NotificationRuleView): string {
   switch (rule.kind) {
     case 'routine':
       return rule.routineName;
     case 'custom':
       return rule.title;
+    case 'morning-review':
+    case 'evening-planning':
+      return DAY_PLAN_REMINDER_LABELS[rule.kind];
   }
 }

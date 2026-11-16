@@ -137,17 +137,9 @@ export function summarizeDay(
   templates: readonly RecurringTaskTemplate[],
   today: string,
 ): DaySummary {
-  const pendingOccurrences = materializesOccurrences(facts.day, today)
-    ? templatesDueOn(templates, facts.day, facts.materializedIds)
-    : [];
+  const pendingOccurrences = pendingOccurrencesOf(facts, templates, today);
   const doneTasks = facts.tasks.filter(
-    (task) =>
-      effectiveTaskStatus(
-        task.status,
-        facts.day,
-        today,
-        isTaskRefDone(task.ref, facts.doneRefKeys),
-      ) === 'done',
+    (task) => storedTaskStatus(task, facts, today) === 'done',
   );
   const donePendingOccurrences = pendingOccurrences.filter((template) =>
     isTaskRefDone(template.ref, facts.doneRefKeys),
@@ -159,6 +151,54 @@ export function summarizeDay(
     taskCount: facts.tasks.length + pendingOccurrences.length,
     doneCount: doneTasks.length + donePendingOccurrences.length,
   };
+}
+
+/**
+ * What is still to do on a day, as opening it would show it: the stored
+ * Zadania reading `todo` in their order, then the occurrences still to be
+ * created (in template order) whose Odwołanie was not done — without writing
+ * anything. Poranny przegląd lists these (#126).
+ */
+export function tasksToDo<
+  Task extends DayTaskFacts,
+  Template extends RecurringTaskTemplate,
+>(
+  facts: DayFacts & { tasks: readonly Task[] },
+  templates: readonly Template[],
+  today: string,
+): (Task | Template)[] {
+  const tasks: readonly Task[] = facts.tasks;
+  return [
+    ...tasks.filter((task) => storedTaskStatus(task, facts, today) === 'todo'),
+    ...pendingOccurrencesOf(facts, templates, today).filter(
+      (template) => !isTaskRefDone(template.ref, facts.doneRefKeys),
+    ),
+  ];
+}
+
+/** The occurrences reading the day would still create (none for a past day). */
+function pendingOccurrencesOf<Template extends RecurringTaskTemplate>(
+  facts: DayFacts,
+  templates: readonly Template[],
+  today: string,
+): Template[] {
+  return materializesOccurrences(facts.day, today)
+    ? templatesDueOn(templates, facts.day, facts.materializedIds)
+    : [];
+}
+
+/** A stored Zadanie's status on its day as of `today`, Odwołanie included. */
+function storedTaskStatus(
+  task: DayTaskFacts,
+  facts: DayFacts,
+  today: string,
+): TaskStatus {
+  return effectiveTaskStatus(
+    task.status,
+    facts.day,
+    today,
+    isTaskRefDone(task.ref, facts.doneRefKeys),
+  );
 }
 
 // endregion

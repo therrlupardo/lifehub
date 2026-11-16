@@ -132,3 +132,27 @@ Inaczej obowiązują dotychczasowe reguły (zapisany status, Pominięte dla mini
   `UpdateRecurringTaskRequest` przyjmują `ref?: { kind, id } | null`; `null` usuwa
   Odwołanie, brak pola go nie zmienia. Obiekt musi być widoczny dla użytkownika (dla rutyny:
   wspólny szablon albo własna, niezarchiwizowana) — inaczej 404; zły kształt — 400.
+
+## Przypomnienia (#126)
+
+Poranny przegląd i Wieczorne planowanie to reguły `NotificationRule` (`kind=morning-review` /
+`evening-planning`) — model, domyślne reguły i API w [notifications.md](notifications.md). Treść
+liczy scheduler (`apps/scheduler`), który czyta tabele Planu dnia bezpośrednio przez Prismę
+(`DayPlanReader` w `apps/scheduler/src/app/notifications/content/`) — bez API między usługami i
+**bez zapisu**: wystąpienia, które dopiero powstaną, są liczone, nie materializowane.
+
+- **Do zrobienia dziś** — `tasksToDo` (`day-plan.ts`): zapisane Zadania dnia, które czytają się
+  `todo` (`effectiveTaskStatus`, z Odwołaniem), w kolejności planu, a po nich wystąpienia
+  szablonów, które odczyt dnia by dopisał (`templatesDueOn`, w kolejności szablonów), bez tych,
+  których Odwołanie zostało już zrobione. Ta sama reguła co `summarizeDay` osi dni (wspólne
+  funkcje pomocnicze), więc push zgadza się z tym, co pokaże ekran.
+- **Ułożony jutro** — `DayPlan.plannedAt` jutrzejszego planu; ustawiony → brak pusha.
+- **Nadrobienie** — liczba z `catchUpSuggestions` dla jutra (ostatni Ułożony plan przed jutrem,
+  dziś = dzień reguły), tak jak `GET days/:date/catch-up`.
+- **Odwołanie w schedulerze** — `routine` zrobiona w dniu D, gdy jest pełna sesja tej rutyny
+  rozpoczęta w D: czysta część rozwiązywacza rutyny przeszła do `@lifehub/domain`
+  (`routineCompletionDays`, `libs/domain/src/lib/training/routine-completion.ts`), używają jej
+  `RoutineTaskRefResolver` w API i `DayPlanReader`. Zapytanie (sesje użytkownika z dnia dla rutyn
+  z Odwołań, rutyna niezarchiwizowana) scheduler robi sam. Odczyt kolumn Odwołania to
+  `storedTaskRef` (`task-ref.ts`), a mapowanie kolumn Planu dnia (dzień `@db.Date`, statusy,
+  kolejność Zadań) — `libs/database/src/lib/day-plan-columns.ts`, wspólne dla API i schedulera.

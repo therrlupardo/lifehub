@@ -1,3 +1,4 @@
+import { countWithNoun, type PolishNounForms } from '../polish-plural';
 import type { RoutineItem } from './types';
 
 /** The dose fields a routine summary is computed from. */
@@ -45,15 +46,6 @@ export function routineSummary(
 
 // region Polish wording
 
-const POLISH_PLURAL = new Intl.PluralRules('pl-PL');
-
-/** Polish noun forms for 1, for 2–4 (and 22–24…), and for the rest. */
-interface PolishNounForms {
-  one: string;
-  few: string;
-  many: string;
-}
-
 const EXERCISE_FORMS: PolishNounForms = {
   one: 'ćwiczenie',
   few: 'ćwiczenia',
@@ -69,18 +61,6 @@ const MINUTE_FORMS: PolishNounForms = {
   few: 'minuty',
   many: 'minut',
 };
-
-/** `count` followed by its correctly declined Polish noun, e.g. "2 serie". */
-function countWithNoun(count: number, forms: PolishNounForms): string {
-  switch (POLISH_PLURAL.select(count)) {
-    case 'one':
-      return `${count} ${forms.one}`;
-    case 'few':
-      return `${count} ${forms.few}`;
-    default:
-      return `${count} ${forms.many}`;
-  }
-}
 
 /** Summary line of a routine, e.g. "6 ćwiczeń, 10 serii, ~10 minut". */
 export function formatRoutineSummary(summary: RoutineSummary): string {

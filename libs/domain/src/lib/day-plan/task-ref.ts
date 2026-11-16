@@ -31,3 +31,18 @@ export function isTaskRefDone(
 ): boolean {
   return ref !== null && doneRefKeys.has(taskRefKey(ref));
 }
+
+/** The two Odwołanie columns of a stored Zadanie or Zadanie cykliczne. */
+export interface TaskRefColumns {
+  refKind: string | null;
+  refId: string | null;
+}
+
+/**
+ * The Odwołanie a row stores; `null` without one — and for a kind this
+ * version does not know, which the caller should log.
+ */
+export function storedTaskRef(row: TaskRefColumns): TaskRef | null {
+  if (!row.refKind || !row.refId || !isTaskRefKind(row.refKind)) return null;
+  return { kind: row.refKind, id: row.refId };
+}

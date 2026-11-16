@@ -67,5 +67,19 @@
       }
       <i class="pi pi-angle-right" aria-hidden="true"></i>
     </a>
+    <a
+      class="lh-notifications__shortcut"
+      routerLink="/day-plan"
+      data-testid="module-day-plan"
+    >
+      <i class="pi pi-list-check" aria-hidden="true"></i>
+      <span class="lh-notifications__shortcut-text"
+        >Plan dnia · poranek i wieczór</span
+      >
+      @if (dayPlanRuleCount(); as count) {
+      <span class="lh-notifications__count">{{ count }}</span>
+      }
+      <i class="pi pi-angle-right" aria-hidden="true"></i>
+    </a>
   </section>
 </div>

@@ -123,7 +123,9 @@
             >{{ notification.title }}</b
           >
           @if (notification.body) {
-          <span>{{ notification.body }}</span>
+          <span class="lh-reminder-form__preview-body"
+            >{{ notification.body }}</span
+          >
           }
           <span class="lh-reminder-form__hint">
             <i class="pi pi-arrow-right" aria-hidden="true"></i>
@@ -131,6 +133,14 @@
           </span>
         </div>
       </div>
+      @if (notification.sample) {
+      <p class="lh-reminder-form__hint" data-testid="reminder-preview-sample">
+        Przykładowa treść — prawdziwą układa Plan dnia w chwili wysyłki. @switch
+        (kind()) { @case ('morning-review') { Gdy na dziś nie ma nic do
+        zrobienia, powiadomienie nie przychodzi. } @case ('evening-planning') {
+        Gdy plan na jutro jest już Ułożony, powiadomienie nie przychodzi. } }
+      </p>
+      }
     </div>
 
     @if (apiError(); as message) {

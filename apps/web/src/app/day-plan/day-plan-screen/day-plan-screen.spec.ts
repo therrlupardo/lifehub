@@ -93,6 +93,19 @@ describe('DayPlanScreen', () => {
       }),
       makeSummary({ date: '2026-11-15', exists: true, taskCount: 1 }),
     ]);
+    // The Plan dnia reminders in the settings (#126).
+    (
+      await awaitRequest(httpMock, '/api/notifications/defaults/day-plan')
+    ).flush(null);
+    (await awaitRequest(httpMock, '/api/notifications/rules')).flush([
+      {
+        id: 'morning-1',
+        kind: 'morning-review',
+        rhythm: { type: 'daily' },
+        time: '07:00',
+        enabled: true,
+      },
+    ]);
     await settle(fixture);
     return fixture;
   }
@@ -154,6 +167,9 @@ describe('DayPlanScreen', () => {
     expect(
       byTestId(fixture, 'day-plan-recurring-link')?.getAttribute('href'),
     ).toBe('/day-plan/recurring');
+    expect(byTestId(fixture, 'day-plan-settings')?.textContent).toContain(
+      'Poranny przegląd',
+    );
   });
 
   it('shows the day axis around the selected day with dots and the all-done check', async () => {

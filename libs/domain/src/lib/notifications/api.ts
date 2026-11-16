@@ -10,10 +10,15 @@ import type { Rhythm } from './rhythm';
 
 /**
  * Kinds of Przypomnienie, each with its own content provider in the
- * scheduler. `morning-review` / `evening-planning` (#126) join this list with
- * their providers.
+ * scheduler: a routine reminder, a Własne Przypomnienie (#120) and the two
+ * Plan dnia moments (#126) — Poranny przegląd and Wieczorne planowanie.
  */
-export const NOTIFICATION_KINDS = ['routine', 'custom'] as const;
+export const NOTIFICATION_KINDS = [
+  'routine',
+  'custom',
+  'morning-review',
+  'evening-planning',
+] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -47,14 +52,41 @@ export interface CustomNotificationRuleRequest extends NotificationRuleTiming {
   target: NotificationTarget;
 }
 
+/** The Plan dnia kinds (#126) — edited on the Plan dnia screen. */
+export const DAY_PLAN_NOTIFICATION_KINDS = [
+  'morning-review',
+  'evening-planning',
+] as const;
+
+export type DayPlanNotificationKind =
+  (typeof DAY_PLAN_NOTIFICATION_KINDS)[number];
+
+/** True for Poranny przegląd or Wieczorne planowanie. */
+export function isDayPlanNotificationKind(
+  value: unknown,
+): value is DayPlanNotificationKind {
+  return (DAY_PLAN_NOTIFICATION_KINDS as readonly unknown[]).includes(value);
+}
+
+/**
+ * Poranny przegląd or Wieczorne planowanie (#126) — only the timing: the
+ * text is built from the Plan dnia when the push goes out.
+ */
+export interface DayPlanNotificationRuleRequest extends NotificationRuleTiming {
+  kind: DayPlanNotificationKind;
+}
+
 /** Body of `POST /api/notifications/rules` — one shape per kind. */
 export type NotificationRuleRequest =
-  RoutineNotificationRuleRequest | CustomNotificationRuleRequest;
+  | RoutineNotificationRuleRequest
+  | CustomNotificationRuleRequest
+  | DayPlanNotificationRuleRequest;
 
 /**
  * Body of `PATCH /api/notifications/rules/:id` — any subset of the timing
  * fields plus the stored kind's own fields (a routine rule takes `routineId`,
- * a custom one `title` / `body` / `target`). The kind itself never changes.
+ * a custom one `title` / `body` / `target`, the Plan dnia kinds only timing).
+ * The kind itself never changes.
  */
 export type UpdateNotificationRuleRequest = Partial<
   NotificationRuleTiming & {
@@ -76,9 +108,61 @@ export interface CustomNotificationRuleView extends CustomNotificationRuleReques
   id: string;
 }
 
+/** A Poranny przegląd / Wieczorne planowanie rule as listed by the API. */
+export interface DayPlanNotificationRuleView extends DayPlanNotificationRuleRequest {
+  id: string;
+}
+
 /** A rule as listed by `GET /api/notifications/rules[?kind=…]`. */
 export type NotificationRuleView =
-  RoutineNotificationRuleView | CustomNotificationRuleView;
+  | RoutineNotificationRuleView
+  | CustomNotificationRuleView
+  | DayPlanNotificationRuleView;
+
+// endregion
+
+// region default rules
+
+/**
+ * Modules that give a user default rules once (#126): `POST
+ * /api/notifications/defaults/:module` creates them the first time and never
+ * again — not even after the user deleted them.
+ */
+export const NOTIFICATION_DEFAULTS_MODULES = ['day-plan'] as const;
+
+export type NotificationDefaultsModule =
+  (typeof NOTIFICATION_DEFAULTS_MODULES)[number];
+
+/** True for a module that has default rules. */
+export function isNotificationDefaultsModule(
+  value: unknown,
+): value is NotificationDefaultsModule {
+  return (NOTIFICATION_DEFAULTS_MODULES as readonly unknown[]).includes(value);
+}
+
+/**
+ * The default rules of each module. Plan dnia: Poranny przegląd at 7:00 and
+ * Wieczorne planowanie at 21:00, every day (decision #105).
+ */
+export const NOTIFICATION_DEFAULT_RULES: Record<
+  NotificationDefaultsModule,
+  readonly NotificationRuleRequest[]
+> = {
+  'day-plan': [
+    {
+      kind: 'morning-review',
+      rhythm: { type: 'daily' },
+      time: '07:00',
+      enabled: true,
+    },
+    {
+      kind: 'evening-planning',
+      rhythm: { type: 'daily' },
+      time: '21:00',
+      enabled: true,
+    },
+  ],
+};
 
 // endregion
 
