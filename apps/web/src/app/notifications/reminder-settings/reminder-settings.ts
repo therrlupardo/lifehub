@@ -11,36 +11,38 @@ import type {
   RoutineNotificationRuleView,
   VapidPublicKeyView,
 } from '@lifehub/domain';
+import { RouterLink } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmPopup } from 'primeng/confirmpopup';
-import { Dialog } from 'primeng/dialog';
 import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { BackLink } from '../../shared/back-link/back-link';
 import { Icon } from '../../shared/icon/icon';
+import { RhythmLabelPipe } from '../../shared/rhythm-label/rhythm-label.pipe';
 import type { RoutineDto } from '../../training/training.service';
 import { NotificationsService } from '../notifications.service';
 import { PushDevice } from '../push-device.service';
-import { formatRhythm } from '../reminder-labels';
-import { ReminderForm } from '../reminder-form/reminder-form';
 
 /** What the "this device" card shows. */
 type DeviceState =
   'unsupported' | 'unconfigured' | 'denied' | 'lost' | 'on' | 'off';
 
-type ReminderDialog =
-  | { mode: 'closed' }
-  | { mode: 'add' }
-  | { mode: 'edit'; rule: RoutineNotificationRuleView };
-
 /**
  * Reminder settings (ticket 006 / #20, #118): enable Web Push on this device
- * and manage the routine `NotificationRule`s — routine × Rytm × time. A reminder is an
+ * and manage the routine `NotificationRule`s — routine × Rytm × time; adding
+ * and editing go to the shared reminder form (`RoutineReminderEditor`, #119). A reminder is an
  * alarm only: ignoring it has no effect on streaks or goals.
  */
 @Component({
   selector: 'lh-reminder-settings',
-  imports: [BackLink, ButtonModule, ConfirmPopup, Dialog, Icon, ReminderForm],
+  imports: [
+    BackLink,
+    ButtonModule,
+    ConfirmPopup,
+    Icon,
+    RhythmLabelPipe,
+    RouterLink,
+  ],
   providers: [ConfirmationService],
   templateUrl: './reminder-settings.html',
   styleUrl: './reminder-settings.scss',
@@ -98,26 +100,10 @@ export class ReminderSettings {
     }
   }
 
-  /** Rules with their display labels. */
-  protected readonly rows = computed(() =>
-    this.reminders.value().map((rule) => ({
-      rule,
-      days: formatRhythm(rule.rhythm),
-    })),
-  );
-
   protected readonly deviceBusy = signal(false);
   protected readonly deviceError = signal<string | null>(null);
   protected readonly listError = signal<string | null>(null);
 
-  protected readonly dialog = signal<ReminderDialog>({ mode: 'closed' });
-  protected readonly dialogOpen = computed(
-    () => this.dialog().mode !== 'closed',
-  );
-  protected readonly editedRule = computed(() => {
-    const dialog = this.dialog();
-    return dialog.mode === 'edit' ? dialog.rule : null;
-  });
   // endregion
 
   // region device
@@ -164,25 +150,6 @@ export class ReminderSettings {
   // endregion
 
   // region rules
-  protected openAdd(): void {
-    this.listError.set(null);
-    this.dialog.set({ mode: 'add' });
-  }
-
-  protected openEdit(rule: RoutineNotificationRuleView): void {
-    this.listError.set(null);
-    this.dialog.set({ mode: 'edit', rule });
-  }
-
-  protected closeDialog(): void {
-    this.dialog.set({ mode: 'closed' });
-  }
-
-  protected onSaved(): void {
-    this.closeDialog();
-    this.reminders.reload();
-  }
-
   protected toggleEnabled(rule: RoutineNotificationRuleView): void {
     this.listError.set(null);
     this.api.updateRule(rule.id, { enabled: !rule.enabled }).subscribe({

@@ -85,6 +85,17 @@ describe('ReminderSettings', () => {
     expect(row?.textContent).toContain('Codziennie');
   });
 
+  it('links adding and editing to the shared reminder form', async () => {
+    const fixture = await render();
+
+    expect(el(fixture, 'reminder-add')?.getAttribute('href')).toBe(
+      '/training/reminders/new',
+    );
+    expect(el(fixture, 'reminder-edit')?.getAttribute('href')).toBe(
+      '/training/reminders/rule-1/edit',
+    );
+  });
+
   it('enables push on this device with the server key', async () => {
     const fixture = await render();
 

@@ -6,23 +6,87 @@
   flex-direction: column;
   gap: 1rem;
 
+  &__fields {
+    display: flex;
+    flex-direction: column;
+    gap: 1.125rem;
+  }
+
   &__field {
     @include field;
-
-    // Seven weekday toggles must fit a phone screen.
-    .p-selectbutton {
-      display: flex;
-      flex-wrap: wrap;
-    }
   }
 
   &__label {
     @include caption;
   }
 
-  &__actions {
-    display: flex;
-    justify-content: flex-end;
+  &__time {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
     gap: 0.5rem;
+  }
+
+  &__colon {
+    @include numeric;
+
+    font-weight: 700;
+  }
+
+  &__hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+
+    .pi {
+      font-size: 0.625rem;
+    }
+  }
+
+  &__preview {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: var(--lh-radius-sm);
+    background: var(--lh-nav-hover);
+    font-size: 0.8125rem;
+  }
+
+  &__preview-icon {
+    margin-top: 0.15rem;
+    color: var(--p-primary-color);
+  }
+
+  &__preview-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__preview-title {
+    font-size: 0.875rem;
+  }
+
+  // Pinned to the bottom of the viewport (above the phone tab-bar) while the
+  // fields scroll — the prototype's sticky footer.
+  &__footer {
+    position: sticky;
+    bottom: var(--lh-tabbar-h);
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--p-content-border-color);
+    background: var(--p-content-background);
+  }
+
+  &__submit {
+    flex: 1;
   }
 }

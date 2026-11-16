@@ -1,4 +1,4 @@
-import { formatRhythm } from './reminder-labels';
+import { formatRhythm } from './rhythm-labels';
 
 describe('formatRhythm', () => {
   it('names daily and the common weekday sets', () => {
