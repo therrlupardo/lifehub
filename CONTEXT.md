@@ -229,16 +229,34 @@ Moduł dziennej listy rzeczy do zrobienia z porannym i wieczornym powiadomieniem
 Lista Zadań na jeden konkretny dzień kalendarzowy (czas polski).
 _Avoid_: todolista, lista todo (poza rozmową).
 
+**Ułożony plan**:
+Plan dnia, który użytkownik zatwierdził w Wieczornym planowaniu. Plan, w którym są Zadania, ale nie został zatwierdzony, nie jest ułożony.
+
 **Zadanie**:
-Jedna pozycja Planu dnia, która ma stan (do zrobienia / zrobione). Może być jednorazowe albo cykliczne — Zadanie cykliczne samo pojawia się w planie dnia, na który wypada.
+Jedna pozycja Planu dnia, która ma stan: do zrobienia, zrobione albo pominięte. Jest jednorazowe albo jest wystąpieniem Zadania cyklicznego.
 _Avoid_: todo, task, cel (to cel roczny).
+
+**Zadanie cykliczne**:
+Szablon z rytmem, z którego w każdym pasującym dniu powstaje Zadanie w Planie dnia. Zmiana wystąpienia (odhaczenie, pominięcie) nie zmienia szablonu.
+
+**Pominięte** (Zadanie):
+Zadanie, którego nie zrobiono w jego dniu: odpuszczone świadomie albo niewykonane do końca dnia. Nigdy nie przechodzi samo na kolejny dzień.
+
+**Nadrobienie**:
+Podpowiedź w Wieczornym planowaniu, żeby dodać do planu na jutro kopię jednorazowego Zadania pominiętego w ostatnim Ułożonym planie (w dniu planowania także niezrobionego dzisiaj). Oryginał zostaje pominięty. Odrzucona albo przyjęta nie wraca. Zadania cykliczne nie są nadrabiane.
+
+**Rytm**:
+Reguła, w które dni coś wypada: codziennie, wybrane dni tygodnia albo wybrane dni miesiąca (także ostatni; dzień, którego miesiąc nie ma, wypada w jego ostatni dzień). Wspólna dla Zadań cyklicznych i Przypomnień.
 
 **Przypomnienie**:
 Budzik: powiadomienie wysyłane o ustalonej porze według rytmu, bez stanu „zrobione”. Nie jest Zadaniem i nie wpływa na streak ani cele. Może dotyczyć rutyny treningowej, Planu dnia albo być własnym Przypomnieniem użytkownika (np. „raz w miesiącu wpisz finanse”).
 _Avoid_: alert, notyfikacja.
 
+**Odwołanie** (Zadania):
+Powiązanie Zadania z obiektem innego modułu (np. rutyną treningową), który rozstrzyga, czy Zadanie zostało zrobione tego dnia i dokąd prowadzi jego kliknięcie.
+
 **Poranny przegląd**:
-Poranne powiadomienie z tym, co jest w Planie dnia na dziś.
+Przypomnienie z tym, co jest w Planie dnia na dziś; nie przychodzi, gdy na dziś nic nie ma.
 
 **Wieczorne planowanie**:
-Wieczorne powiadomienie i przepływ, w którym użytkownik układa Plan dnia na jutro.
+Wieczorne Przypomnienie i przepływ, w którym użytkownik układa Plan dnia na jutro; nie przychodzi, gdy plan na jutro jest już Ułożony.

@@ -3,7 +3,35 @@
 Decyzje: [ticket 006](../wayfinder/tickets/006-powiadomienia.md). Przypomnienie to budzik, nie
 kontrakt — nie wpływa na streak ani cele.
 
-## Jak to działa
+## Docelowy model — uogólnione powiadomienia (Etap 3)
+
+Rozstrzygnięty na mapie [#100](https://github.com/therrlupardo/lifehub/issues/100) (#104, #105,
+#107), do zbudowania w Etapie 3 [roadmapy](roadmap.md). Do tego czasu obowiązuje stan opisany w
+„Jak to działa (dziś)".
+
+- **`NotificationRule { userId, kind, rhythm, time, enabled }`** zastępuje `ReminderRule`.
+  Godzina z minutami co 15 min, scheduler tyka co kwadrans. **Rytm** wspólny z Zadaniami
+  cyklicznymi: codziennie / wybrane dni tygodnia / wybrane dni miesiąca (także „ostatni"; dzień,
+  którego miesiąc nie ma, wypada w jego ostatni dzień).
+- **Rodzaje (`kind`) i dostawcy treści.** `routine`, `morning-review`, `evening-planning`,
+  `custom`, później np. `finance-monthly`, `weigh-in`. Dostawca w `apps/scheduler` (plik na
+  rodzaj) dostaje regułę i datę, zwraca `{ title, body, url }` albo `null` — `null` tłumi push
+  (np. Poranny przegląd przy pustym planie, Wieczorne planowanie przy Ułożonym planie na jutro).
+  Nowy moduł = nowy `kind` + dostawca.
+- **Granice.** Rytm i „czy reguła odpala w slocie" → `libs/domain/notifications`; CRUD →
+  `apps/api` (`/api/notifications/*`); dostawcy → `apps/scheduler`, bez API między usługami.
+- **Bez akcji w powiadomieniu** — tylko tap → `url`. **TTL per rodzaj:** Poranny przegląd do
+  12:00, Wieczorne planowanie do północy, pozostałe 6 h. **`tag` = rodzaj** (rutyna:
+  `routine:<id>`), nowe zastępuje stare.
+- **Gdzie się edytuje (wariant C z #107).** Reguły żyją w modułach: Poranny przegląd i Wieczorne
+  planowanie na ekranie Planu dnia (domyślnie 7:00 i 21:00 codziennie, tworzone przy pierwszym
+  wejściu; można je usuwać i dodawać kolejne pory), rutyny w `/training/reminders`. Centralny
+  ekran **„Powiadomienia"** (zębatka w Kokpicie): stan urządzenia + Własne Przypomnienia. Jeden
+  wspólny formularz dla wszystkich rodzajów.
+- **Migracja.** Migracja Prisma kopiuje każdą `ReminderRule` jako `kind=routine` (maska dni →
+  Rytm, `hour` → `hour:00`) i usuwa starą tabelę. Zmiana czasu bez zmian względem dziś.
+
+## Jak to działa (dziś)
 
 - **`ReminderRule`** (rutyna × maska dni tygodnia × pełna godzina, czas polski) i
   **`PushSubscription`** (jedno urządzenie) w bazie; CRUD w API pod `/api/notifications/*`,
