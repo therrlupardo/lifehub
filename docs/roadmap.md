@@ -90,9 +90,36 @@ osiągnięte: oba nawyki (wspinaczka, rozciąganie) na lifehub, Notion i Bend po
 
 Kolejność dobrana od najtańszego i najlepiej wpiętego w cele do najdroższego i najluźniejszego.
 Modele wszystkich tych modułów są już rozstrzygnięte na mapie — to sekwencja implementacji, nie
-otwarte decyzje projektowe.
+otwarte decyzje projektowe. Wyjątkiem jest Etap 3 (Plan dnia): nie karmi celów, ale idzie
+pierwszy z wyboru — jako codzienne narzędzie i fundament powiadomień dla kolejnych modułów.
 
-### Etap 3 — Książki
+### Etap 3 — Plan dnia + uogólnione powiadomienia
+
+Następny do realizacji. Dzienna lista Zadań z porannym i wieczornym pushem oraz jeden mechanizm
+powiadomień dla wszystkich modułów. Decyzje: mapa
+[#100](https://github.com/therrlupardo/lifehub/issues/100) (tickety #101–#108), słownik w
+`CONTEXT.md`.
+
+Zakres (kolejność = kolejność issues):
+- **Uogólnione powiadomienia:** `NotificationRule` (rodzaj × Rytm × godzina co 15 min) zastępuje
+  `ReminderRule` z migracją reguł treningu; scheduler co kwadrans; rejestr dostawców treści per
+  rodzaj. Wspólny formularz Przypomnienia z edytorem Rytmu; `/training/reminders` na nowym
+  modelu; ekran „Powiadomienia" (karta urządzenia + Własne Przypomnienia).
+- **Plan dnia:** Plan, Zadanie, Zadanie cykliczne, Pominięte, Nadrobienie; kafel i baner w
+  Kokpicie, ekran planu z osią dni, kreator Wieczornego planowania
+  ([prototyp #106](https://github.com/therrlupardo/lifehub/issues/106)), zarządzanie Zadaniami
+  cyklicznymi.
+- **Odwołanie do rutyny:** Zadanie wskazujące rutynę odhacza się samo po treningu tego dnia.
+- **Poranny przegląd i Wieczorne planowanie** jako zwykłe Przypomnienia (domyślnie 7:00 i 21:00),
+  ustawiane na ekranie Planu dnia ([prototyp #107](https://github.com/therrlupardo/lifehub/issues/107)).
+
+Plan dnia niczego nie zastępuje — to nowy nawyk, więc kryterium nie jest porzucenie narzędzia.
+
+**Skończone, gdy:** przez 2 tygodnie z rzędu każdy dzień ma Ułożony plan, Poranny przegląd i
+Wieczorne planowanie przychodzą o swoich porach, a przypomnienia o rutynach działają na nowym
+mechanizmie.
+
+### Etap 4 — Książki
 
 Najtańszy moduł: model gotowy ([007](../wayfinder/tickets/007-model-ksiazek.md)), treść z kaskady
 API (Google Books → Biblioteka Narodowa → Open Library, PL+EN), cel roczny „N książek"
@@ -102,7 +129,7 @@ celów rocznych: wspinaczka + rozciąganie + czytanie.
 **Skończone, gdy:** dodajesz książkę po ISBN z autouzupełnieniem, planer priorytetów działa, a cel
 roczny czytania liczy się obok pozostałych.
 
-### Etap 4 — Kalorie + waga
+### Etap 5 — Kalorie + waga
 
 Największy i najdroższy w treści blok, świadomie odłożony — najsłabiej połączony z celami (wchodzi
 jako narzędzie, nie przez kręgosłup).
@@ -111,12 +138,13 @@ jako narzędzie, nie przez kręgosłup).
   `DiaryEntry` (produkt OFF / porcja przepisu / szybki wpis), baza przepisów z kcal, porcje z
   mnożnikiem; skan barcode → Open Food Facts (live query + cache).
 - Mini-log wagi ([018](../wayfinder/tickets/018-mini-log-wagi.md)): `BodyMeasurement`,
-  przypomnienie o ważeniu przez `ReminderRule` `kind: WEIGH_IN`.
+  przypomnienie o ważeniu jako `NotificationRule` z własnym `kind` (np. `weigh-in`) i dostawcą treści
+  ([mechanizm powiadomień](notifications.md)).
 
 **Skończone, gdy:** logujesz posiłek szybciej niż w MyFitnessPal (barcode → OFF), waga od dietetyka
 trafia do mini-logu, a przypomnienie o ważeniu chodzi.
 
-### Etap 5 — Aktywności nie-wspinaczkowe
+### Etap 6 — Aktywności nie-wspinaczkowe
 
 Chudy byt `Activity` z workiem `metrics`
 ([013](../wayfinder/tickets/013-model-treningow-nie-wspinaczkowych.md)); wchodzi przez chęć
@@ -125,7 +153,7 @@ statystyk (mecze piłki, bieg, rower), nie przez cele. Strategie `activities.cou
 
 **Skończone, gdy:** rejestrujesz mecz/bieg ręcznie i widzisz statystyki sportu.
 
-### Etap 6 — Strava (odłożona)
+### Etap 7 — Strava (odłożona)
 
 Integracja odblokowana dopiero po MVP ([015](../wayfinder/tickets/015-integracja-strava-api.md)),
 realnie na końcu kolejki: wymaga backendu z rotacją tokenów i **subskrypcji Strava, której Mateusz
@@ -139,7 +167,8 @@ metadane treningów wchodzą ręcznie (jak dziś w Notion).
 | 0 | Szkielet chodzący (infra, auth, PWA, pipeline) | Logowanie z ekranu domowego do pustej apki na Pi |
 | 1 | Cele + wspinaczka + migracja 272 sesji | Notion porzucony, cel wspinaczkowy liczy się na żywo |
 | 2 | Rozciąganie (streak, odtwarzacz, push) | **Bend porzucony → MVP** |
-| 3 | Książki | Triada celów rocznych kompletna |
-| 4 | Kalorie + waga | MyFitnessPal porzucony |
-| 5 | Aktywności nie-wspinaczkowe | Statystyki mecze/bieg |
-| 6 | Strava (odłożona) | Warunkowo, po zmianie koszt/wartość |
+| 3 | Plan dnia + uogólnione powiadomienia | Codzienny Ułożony plan, jeden mechanizm pushy |
+| 4 | Książki | Triada celów rocznych kompletna |
+| 5 | Kalorie + waga | MyFitnessPal porzucony |
+| 6 | Aktywności nie-wspinaczkowe | Statystyki mecze/bieg |
+| 7 | Strava (odłożona) | Warunkowo, po zmianie koszt/wartość |
