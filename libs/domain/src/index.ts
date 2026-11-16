@@ -23,4 +23,6 @@ export {
   polishCalendarDate,
   polishCalendarDay,
   polishDayRange,
+  polishWallClock,
+  shiftCalendarDay,
 } from './lib/polish-calendar';
