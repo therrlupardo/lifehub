@@ -12,10 +12,13 @@ export * from './lib/training/routine-editing';
 export * from './lib/notifications/api';
 export * from './lib/notifications/rhythm';
 export * from './lib/notifications/notification-schedule';
+export * from './lib/day-plan/api';
+export * from './lib/day-plan/day-plan';
 export * from './lib/climbing/grade-chart';
 export { matchesSearch } from './lib/text-search';
 export {
   daysInCalendarYear,
+  calendarDaysBetween,
   isCalendarDay,
   polishCalendarDate,
   polishCalendarDay,

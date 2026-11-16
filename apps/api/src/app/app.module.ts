@@ -8,6 +8,7 @@ import { GoalsModule } from './goals/goals.module';
 import { ClimbingModule } from './climbing/climbing.module';
 import { TrainingModule } from './training/training.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { DayPlanModule } from './day-plan/day-plan.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     ClimbingModule,
     TrainingModule,
     NotificationsModule,
+    DayPlanModule,
   ],
   controllers: [AppController],
   providers: [AppService],

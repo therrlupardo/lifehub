@@ -35,6 +35,8 @@ model User {
   trainingSessions  TrainingSession[]
   notificationRules NotificationRule[]
   pushSubscriptions PushSubscription[]
+  dayPlans          DayPlan[]
+  recurringTasks    RecurringTask[]
 }
 
 /// Kształt celu — pokrywa sumy/liczniki (CUMULATIVE) i progi (THRESHOLD).
@@ -348,6 +350,85 @@ model PushSubscription {
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+/// Do zrobienia / zrobione / pominięte (CONTEXT.md → Zadanie). A stored TODO
+/// of a past day reads as SKIPPED — derived on read, never written by a job.
+enum TaskStatus {
+  TODO
+  DONE
+  SKIPPED
+}
+
+/// What became of a Nadrobienie suggestion; once set it never returns.
+enum CatchUpOutcome {
+  ACCEPTED
+  DISMISSED
+}
+
+/// Plan dnia (#121): the Zadania of one Polish calendar day. Its existence is
+/// meaningful — "no plan" ≠ "plan not Ułożony" ≠ "empty plan". `plannedAt`
+/// marks it Ułożony (Wieczorne planowanie). Owned per-user. Model:
+/// docs/day-plan.md.
+model DayPlan {
+  id        String    @id @default(uuid())
+  userId    String
+  date      DateTime  @db.Date // Polish calendar day (Europe/Warsaw)
+  plannedAt DateTime? // set = Ułożony plan
+  createdAt DateTime  @default(now())
+
+  user  User          @relation(fields: [userId], references: [id])
+  tasks DayPlanTask[]
+
+  @@unique([userId, date])
+}
+
+/// Zadanie of a Plan dnia: one-off, or an occurrence of a Zadanie cykliczne
+/// (`recurringTaskId`), materialized once per (template, day) — unique by
+/// (`recurringTaskId`, `dayPlanId`), the plan standing for the day. Deleting
+/// an occurrence only sets `deletedAt`, so it is not materialized again; a
+/// one-off is deleted outright. A Nadrobienie copy points at its original via
+/// `copiedFromId`; the original carries the `catchUpOutcome`.
+model DayPlanTask {
+  id              String          @id @default(uuid())
+  dayPlanId       String
+  title           String
+  note            String?
+  status          TaskStatus      @default(TODO)
+  completedAt     DateTime? // set iff status = DONE; not shown in the UI
+  position        Int // manual order within the plan, ascending
+  recurringTaskId String?
+  copiedFromId    String?         @unique
+  catchUpOutcome  CatchUpOutcome?
+  deletedAt       DateTime? // occurrences only
+  createdAt       DateTime        @default(now())
+
+  dayPlan       DayPlan        @relation(fields: [dayPlanId], references: [id], onDelete: Cascade)
+  recurringTask RecurringTask? @relation(fields: [recurringTaskId], references: [id], onDelete: Restrict)
+  copiedFrom    DayPlanTask?   @relation("CatchUp", fields: [copiedFromId], references: [id], onDelete: SetNull)
+  copy          DayPlanTask?   @relation("CatchUp")
+
+  @@unique([recurringTaskId, dayPlanId])
+  @@index([dayPlanId, position])
+}
+
+/// Zadanie cykliczne: a template with a Rytm. Edits reach only days without
+/// an occurrence yet; `active = false` pauses it, `deletedAt` retires it — in
+/// both cases existing occurrences stay. Never hard-deleted. Owned per-user.
+model RecurringTask {
+  id        String    @id @default(uuid())
+  userId    String
+  title     String
+  note      String?
+  rhythm    Json // Rhythm in @lifehub/domain: { type: 'daily' | 'weekdays' | 'monthDays', … }
+  active    Boolean   @default(true)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user        User          @relation(fields: [userId], references: [id])
+  occurrences DayPlanTask[]
 
   @@index([userId])
 }

@@ -1,0 +1,84 @@
+# Plan dnia — model i API
+
+Model Planu dnia (#121, decyzje z mapy #100: #102 model, #103 Odwołanie). Pojęcia (Plan dnia,
+Ułożony plan, Zadanie, Zadanie cykliczne, Pominięte, Nadrobienie, Rytm) definiuje `CONTEXT.md`;
+tu jest tylko to, jak są zapisane i liczone.
+
+## Tabele
+
+| Tabela          | Co trzyma                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `DayPlan`       | Plan jednego dnia użytkownika: `date` (`@db.Date`, dzień kalendarzowy czasu polskiego), unikalne `(userId, date)`; `plannedAt` ≠ null = Ułożony. |
+| `DayPlanTask`   | Zadanie: tytuł, notatka, `status` (`TODO`/`DONE`/`SKIPPED`), `completedAt` (tylko przy `DONE`), `position` (ręczna kolejność). |
+| `RecurringTask` | Zadanie cykliczne (szablon): tytuł, notatka, `rhythm` (JSON `Rhythm` z `@lifehub/domain`), `active`, `deletedAt`. |
+
+Trzy stany dnia są rozróżnialne: **brak planu** (brak wiersza `DayPlan`), **plan nieułożony**
+(wiersz bez `plannedAt`, także pusty) i **Ułożony plan**.
+
+Zadanie jest jednym z trzech rodzajów:
+
+- **jednorazowe** — `recurringTaskId` i `copiedFromId` puste;
+- **wystąpienie Zadania cyklicznego** — `recurringTaskId` ustawione; unikalne
+  `(recurringTaskId, dayPlanId)`, czyli jedno wystąpienie na szablon i dzień (plan jest
+  jednoznaczny dla użytkownika i daty);
+- **kopia z Nadrobienia** — jednorazowe z `copiedFromId` (unikalne) wskazującym oryginał.
+  Oryginał ma `catchUpOutcome` (`ACCEPTED`/`DISMISSED`); ustawione raz, podpowiedź nie wraca.
+
+Ograniczenia CHECK w migracji: `completedAt` ⇔ `DONE`; tylko jednorazowe mają kopię/wynik
+Nadrobienia; `deletedAt` tylko na wystąpieniach; Rytm szablonu to obiekt ze znanym `type`.
+
+## Reguły
+
+Czyste funkcje w `libs/domain/src/lib/day-plan/day-plan.ts`, API tylko czyta dane i je woła.
+
+- **Pominięte** — `effectiveTaskStatus`: zapisane `TODO` dnia, który minął, czyta się jako
+  `skipped`. Zapis `SKIPPED` następuje tylko przy decyzji użytkownika (albo przy przyjęciu
+  Nadrobienia). Bez joba o północy; nic nie przechodzi samo na kolejny dzień.
+- **Materializacja wystąpień** — przy odczycie lub zapisie dnia **D ≥ dziś** (czas polski)
+  API dopisuje na koniec planu wystąpienia szablonów aktywnych, nieusuniętych, których Rytm
+  obejmuje D i które nie mają jeszcze wystąpienia w D (`templatesDueOn`). Zapis to
+  `createMany … skipDuplicates` po kluczu `(recurringTaskId, dayPlanId)` — równoległy odczyt
+  nic nie zdubluje. Plan powstaje tylko wtedy, gdy jest co na nim położyć.
+  - **Dni przeszłe nie są materializowane** — dzień, którego nikt nie otworzył, nie dostaje
+    po fakcie wystąpień z dzisiejszej wersji szablonu.
+  - **Przyszłość tylko na żądanie** — powstaje wyłącznie dzień, który odczytano (np. jutro w
+    Wieczornym planowaniu). Oś dni (`GET days?from&to`) nic nie zapisuje: liczy wystąpienia,
+    które dopiero powstaną (`summarizeDay`), żeby liczby zgadzały się z widokiem dnia.
+  - Edycja, wstrzymanie (`active = false`) albo usunięcie szablonu dotyczy więc tylko dni bez
+    wystąpienia; istniejące zostają. Szablonu nie usuwa się fizycznie (`deletedAt`).
+  - Usunięte wystąpienie zostaje jako nagrobek (`deletedAt`), żeby nie wróciło przy kolejnym
+    odczycie. Jednorazowe usuwa się na stałe.
+- **Nadrobienie** — `catchUpSuggestions`: dla planowanego dnia D źródłem jest **ostatni Ułożony
+  plan przed D**; podpowiada jego jednorazowe Zadania bez decyzji Nadrobienia, które są
+  Pominięte, a gdy źródłem jest dzisiejszy plan — także jeszcze niezrobione. Plany nieułożone
+  nie dają podpowiedzi. Przyjęcie tworzy kopię na końcu planu D i oznacza oryginał jako
+  `SKIPPED` + `ACCEPTED`; odrzucenie ustawia `DISMISSED`.
+
+## API (`/api/day-plan`)
+
+Typy kontraktu: `libs/domain/src/lib/day-plan/api.ts`. Dni jako `YYYY-MM-DD`.
+
+| Metoda i ścieżka                                 | Body                                   | Odpowiedź                    |
+| ------------------------------------------------ | -------------------------------------- | ---------------------------- |
+| `GET days?from=&to=` (≤ 62 dni)                  | —                                      | `DaySummaryView[]`           |
+| `GET days/:date`                                 | —                                      | `DayPlanView`                |
+| `POST days/:date/approve`                        | —                                      | `DayPlanView` (Ułożony)      |
+| `POST days/:date/tasks`                          | `CreateTaskRequest`                    | `TaskView`                   |
+| `PUT days/:date/order`                           | `ReorderTasksRequest` (wszystkie id)   | `DayPlanView`                |
+| `PATCH tasks/:id`                                | `UpdateTaskRequest`                    | `TaskView`                   |
+| `DELETE tasks/:id`                               | —                                      | 204                          |
+| `GET days/:date/catch-up`                        | —                                      | `CatchUpSuggestionView[]`    |
+| `POST days/:date/catch-up/:taskId/accept`        | —                                      | `TaskView` (kopia)           |
+| `POST days/:date/catch-up/:taskId/dismiss`       | —                                      | 204                          |
+| `GET recurring-tasks`                            | —                                      | `RecurringTaskView[]`        |
+| `POST recurring-tasks`                           | `RecurringTaskRequest`                 | `RecurringTaskView`          |
+| `PATCH recurring-tasks/:id`                      | `UpdateRecurringTaskRequest`           | `RecurringTaskView`          |
+| `DELETE recurring-tasks/:id`                     | —                                      | 204                          |
+
+## Odwołanie (#125)
+
+Odwołanie (`ref: { kind, id }`) dojdzie jako para nullable kolumn na `DayPlanTask` i
+`RecurringTask` (wystąpienie kopiuje je z szablonu przy materializacji) oraz pole `ref` w
+`TaskView`/`RecurringTaskView`. Stan „zrobione” Zadania z Odwołaniem będzie liczony przy
+odczycie przez rozwiązywacz danego `kind` — w miejscu, w którym dziś działa
+`effectiveTaskStatus`.
