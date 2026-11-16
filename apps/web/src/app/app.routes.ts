@@ -164,15 +164,14 @@ export const appRoutes: Route[] = [
           ),
       },
       {
-        // Placeholder until the Wieczorne planowanie wizard (#123) replaces
-        // this entry; the Kokpit banner already links here.
+        // Wieczorne planowanie (#123): the 3-step wizard that makes tomorrow
+        // Ułożony. Linked from the Kokpit banner; the tap target of the
+        // evening planning push (#126).
         path: 'day-plan/evening',
-        component: ErrorPage,
-        data: {
-          icon: 'pi pi-moon',
-          title: 'Wieczorne planowanie',
-          message: 'Ten ekran jest w przygotowaniu.',
-        } satisfies ErrorPageData,
+        loadComponent: () =>
+          import('./day-plan/evening-planning/evening-planning').then(
+            (m) => m.EveningPlanning,
+          ),
       },
       {
         // Placeholder until the Zadania cykliczne screen (#124) replaces this
