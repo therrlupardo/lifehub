@@ -10,7 +10,8 @@ export * from './lib/training/api';
 export * from './lib/training/routine-summary';
 export * from './lib/training/routine-editing';
 export * from './lib/notifications/api';
-export * from './lib/notifications/reminder-schedule';
+export * from './lib/notifications/rhythm';
+export * from './lib/notifications/notification-schedule';
 export * from './lib/climbing/grade-chart';
 export { matchesSearch } from './lib/text-search';
 export {

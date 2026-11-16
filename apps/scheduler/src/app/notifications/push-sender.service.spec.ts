@@ -90,13 +90,17 @@ describe('PushSender', () => {
   it('sends the payload with a TTL and high urgency', async () => {
     jest.mocked(sendNotification).mockResolvedValue({} as never);
 
-    const outcome = await new PushSender().send(TARGET, '{"notification":{}}');
+    const outcome = await new PushSender().send(
+      TARGET,
+      '{"notification":{}}',
+      21_600,
+    );
 
     expect(outcome).toBe('sent');
     expect(sendNotification).toHaveBeenCalledWith(
       { endpoint: TARGET.endpoint, keys: { p256dh: 'p', auth: 'a' } },
       '{"notification":{}}',
-      { TTL: 3600, urgency: 'high' },
+      { TTL: 21_600, urgency: 'high' },
     );
   });
 
@@ -105,14 +109,18 @@ describe('PushSender', () => {
     async (code) => {
       jest.mocked(sendNotification).mockRejectedValue(webPushError(code));
 
-      await expect(new PushSender().send(TARGET, '{}')).resolves.toBe('gone');
+      await expect(new PushSender().send(TARGET, '{}', 60)).resolves.toBe(
+        'gone',
+      );
     },
   );
 
   it('logs any other failure and reports it', async () => {
     jest.mocked(sendNotification).mockRejectedValue(webPushError(500));
 
-    await expect(new PushSender().send(TARGET, '{}')).resolves.toBe('failed');
+    await expect(new PushSender().send(TARGET, '{}', 60)).resolves.toBe(
+      'failed',
+    );
     expect(Logger.prototype.error).toHaveBeenCalledWith(
       expect.stringContaining('fcm.googleapis.com failed (HTTP 500)'),
     );

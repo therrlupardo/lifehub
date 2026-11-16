@@ -78,7 +78,7 @@ export const appRoutes: Route[] = [
           ),
       },
       {
-        // Web Push reminders (#20): this device + ReminderRule CRUD. Declared
+        // Web Push reminders (#20, #118): this device + routine NotificationRule CRUD. Declared
         // before `training/routines/:id` only for readability — paths differ.
         path: 'training/reminders',
         loadComponent: () =>

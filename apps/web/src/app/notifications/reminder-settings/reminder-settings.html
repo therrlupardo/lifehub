@@ -3,8 +3,8 @@
   <header class="lh-reminders__head">
     <h1 class="lh-reminders__title">Przypomnienia</h1>
     <p class="lh-reminders__lead">
-      Powiadomienie o wybranej pełnej godzinie (czas polski). Dotknięcie otwiera
-      rutynę gotową do startu.
+      Powiadomienie o wybranej porze (co 15 minut, czas polski). Dotknięcie
+      otwiera rutynę gotową do startu.
     </p>
   </header>
 
@@ -133,7 +133,7 @@
         [class.lh-reminders__item--off]="!row.rule.enabled"
         [attr.data-testid]="'reminder-' + row.rule.id"
       >
-        <b class="lh-reminders__hour">{{ row.hour }}</b>
+        <b class="lh-reminders__hour">{{ row.rule.time }}</b>
         <span class="lh-reminders__main">
           <span class="lh-reminders__routine">{{ row.rule.routineName }}</span>
           <span class="lh-reminders__days">{{ row.days }}</span>

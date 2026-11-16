@@ -33,7 +33,7 @@ model User {
   climbingSessions  ClimbingSession[]
   routines          Routine[]
   trainingSessions  TrainingSession[]
-  reminderRules     ReminderRule[]
+  notificationRules NotificationRule[]
   pushSubscriptions PushSubscription[]
 }
 
@@ -226,20 +226,20 @@ enum TrainingType {
 /// owned per-user: exercises are shared reference data, only routines/sessions
 /// carry `userId` (ADR 0001).
 model Exercise {
-  id          String   @id @default(uuid())
-  name        String
-  description String
+  id            String   @id @default(uuid())
+  name          String
+  description   String
   /// Legacy photo URLs — no longer seeded nor shown by the app; kept so no
   /// data is dropped.
-  media       String[]
+  media         String[]
   /// Optional external page explaining the exercise (video, article); the
   /// help view links it only when set — no generated links.
-  helpUrl     String?
+  helpUrl       String?
   /// Body-part keys (`BODY_PARTS` in @lifehub/domain) — picker filter.
   bodyParts     String[] @default([])
   /// TrainingType keys of the routines the exercise is offered to.
   trainingTypes String[] @default([])
-  createdAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
 
   routineItems RoutineItem[]
 }
@@ -259,10 +259,10 @@ model Routine {
   createdAt  DateTime     @default(now())
   archivedAt DateTime?
 
-  user          User?             @relation(fields: [userId], references: [id])
-  items         RoutineItem[]
-  sessions      TrainingSession[]
-  reminderRules ReminderRule[]
+  user              User?              @relation(fields: [userId], references: [id])
+  items             RoutineItem[]
+  sessions          TrainingSession[]
+  notificationRules NotificationRule[]
 
   @@index([userId])
 }
@@ -309,24 +309,30 @@ model TrainingSession {
   @@index([userId, startedAt])
 }
 
-/// A reminder alarm for one routine (ticket 006) — a purely notification-level
-/// entity: an ignored reminder has no domain effect (no streak, no "skipped
-/// session"). The hourly scheduler sends a Web Push for every enabled rule
-/// whose weekday bit and hour match the current Polish time. Owned per-user.
-model ReminderRule {
-  id         String   @id @default(uuid())
-  userId     String
-  routineId  String
-  daysOfWeek Int // bit mask, bit 0 = Monday … bit 6 = Sunday (127 = every day)
-  hour       Int // full local hour 0–23, Europe/Warsaw — no minutes by design
-  enabled    Boolean  @default(true)
-  createdAt  DateTime @default(now())
+/// A Przypomnienie (#104 / #118) — a purely notification-level alarm: an
+/// ignored one has no domain effect (no streak, no "skipped session"). It fires
+/// at `time` (Polish wall clock, 15-minute grid) on the days of its `rhythm`;
+/// the quarter-hourly scheduler asks the content provider of its `kind` for
+/// the text, and a provider returning nothing suppresses the push.
+/// Kind-specific references are nullable columns: `routine` rules point at a
+/// routine (deleting it deletes them); `custom` (#120) will add its own text.
+/// Owned per-user.
+model NotificationRule {
+  id        String   @id @default(uuid())
+  userId    String
+  kind      String // NotificationKind in @lifehub/domain: 'routine', …
+  rhythm    Json // Rhythm in @lifehub/domain: { type: 'daily' | 'weekdays' | 'monthDays', … }
+  time      String // 'HH:MM', Europe/Warsaw, minutes 00/15/30/45
+  enabled   Boolean  @default(true)
+  routineId String? // set iff kind = 'routine'
+  createdAt DateTime @default(now())
 
-  user    User    @relation(fields: [userId], references: [id])
-  routine Routine @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id])
+  routine Routine? @relation(fields: [routineId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
-  @@index([hour, enabled])
+  @@index([userId, kind])
+  @@index([time, enabled])
+  @@index([routineId])
 }
 
 /// One device's Web Push subscription (ticket 006): the push-service endpoint

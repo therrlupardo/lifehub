@@ -10,11 +10,10 @@ import {
 } from '@angular/core';
 import { form, FormField, validate } from '@angular/forms/signals';
 import {
-  EVERY_DAY_MASK,
-  maskOfWeekdays,
-  type ReminderRuleRequest,
-  type ReminderRuleView,
-  weekdaysOfMask,
+  NOTIFICATION_TIMES,
+  type Rhythm,
+  type RoutineNotificationRuleRequest,
+  type RoutineNotificationRuleView,
 } from '@lifehub/domain';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
@@ -22,22 +21,39 @@ import { SelectButtonModule } from 'primeng/selectbutton';
 import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import type { RoutineDto } from '../../training/training.service';
 import { NotificationsService } from '../notifications.service';
-import { formatReminderHour, WEEKDAY_SHORT_LABELS } from '../reminder-labels';
+import { ALL_WEEKDAYS, WEEKDAY_SHORT_LABELS } from '../reminder-labels';
 
 /** A morning default — the reason reminders exist (ticket 006). */
-const DEFAULT_HOUR = 8;
+const DEFAULT_TIME = '08:00';
 
-/** Form model of one reminder rule. */
+/** Form model of one routine reminder rule. */
 interface ReminderFormModel {
   routineId: string | null;
   weekdays: number[];
-  hour: number;
+  time: string;
 }
 
 /**
- * Add / edit form of a reminder rule (#20): which routine, on which weekdays,
- * at which full hour (Polish time). Saves through `NotificationsService` and
- * shows API rejections inline; the host closes it on `saved` / `cancelled`.
+ * The weekdays the form edits for a stored Rytm. This interim form (until the
+ * shared one of #119) edits weekdays only: a month-days Rytm starts empty and
+ * must be re-picked as weekdays to be saved.
+ */
+function weekdaysOfRhythm(rhythm: Rhythm): number[] {
+  switch (rhythm.type) {
+    case 'daily':
+      return [...ALL_WEEKDAYS];
+    case 'weekdays':
+      return [...rhythm.weekdays];
+    case 'monthDays':
+      return [];
+  }
+}
+
+/**
+ * Add / edit form of a routine reminder (#20, #118): which routine, on which
+ * weekdays, at which time (15-minute steps, Polish time). Saves through
+ * `NotificationsService` and shows API rejections inline; the host closes it
+ * on `saved` / `cancelled`.
  */
 @Component({
   selector: 'lh-reminder-form',
@@ -51,7 +67,7 @@ export class ReminderForm {
 
   readonly routines = input.required<RoutineDto[]>();
   /** The rule being edited, or `null` to add a new one. */
-  readonly rule = input<ReminderRuleView | null>(null);
+  readonly rule = input<RoutineNotificationRuleView | null>(null);
 
   readonly saved = output<void>();
   readonly cancelled = output<void>();
@@ -60,9 +76,9 @@ export class ReminderForm {
   protected readonly weekdayOptions = WEEKDAY_SHORT_LABELS.map(
     (label, weekday) => ({ label, value: weekday }),
   );
-  protected readonly hourOptions = Array.from({ length: 24 }, (_, hour) => ({
-    label: formatReminderHour(hour),
-    value: hour,
+  protected readonly timeOptions = NOTIFICATION_TIMES.map((time) => ({
+    label: time,
+    value: time,
   }));
 
   /** Reset from the inputs, so the form follows the rule it edits. */
@@ -71,13 +87,13 @@ export class ReminderForm {
     return rule
       ? {
           routineId: rule.routineId,
-          weekdays: weekdaysOfMask(rule.daysOfWeek),
-          hour: rule.hour,
+          weekdays: weekdaysOfRhythm(rule.rhythm),
+          time: rule.time,
         }
       : {
           routineId: null,
-          weekdays: weekdaysOfMask(EVERY_DAY_MASK),
-          hour: DEFAULT_HOUR,
+          weekdays: [...ALL_WEEKDAYS],
+          time: DEFAULT_TIME,
         };
   });
 
@@ -106,17 +122,26 @@ export class ReminderForm {
       state.markAsTouched();
       return;
     }
-    const { routineId, weekdays, hour } = this.model();
-    const request: ReminderRuleRequest = {
+    const { routineId, weekdays, time } = this.model();
+    const request: RoutineNotificationRuleRequest = {
+      kind: 'routine',
       routineId: routineId as string,
-      daysOfWeek: maskOfWeekdays(weekdays),
-      hour,
+      rhythm: {
+        type: 'weekdays',
+        weekdays: [...weekdays].sort((left, right) => left - right),
+      },
+      time,
       enabled: this.rule()?.enabled ?? true,
     };
     const rule = this.rule();
     const save$ = rule
-      ? this.api.updateReminder(rule.id, request)
-      : this.api.createReminder(request);
+      ? this.api.updateRule(rule.id, {
+          routineId: request.routineId,
+          rhythm: request.rhythm,
+          time: request.time,
+          enabled: request.enabled,
+        })
+      : this.api.createRule(request);
 
     this.saving.set(true);
     this.apiError.set(null);

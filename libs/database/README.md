@@ -19,7 +19,7 @@ są **per-user** (`userId` NOT NULL, wskazujące `User.id`).
 `Recipe`, produkty OFF.
 
 **Per-user** (`userId` NOT NULL): `Goal`, `ClimbingSession`/`SessionEntry`/`CompetitionEntry`,
-sesja rozciągania, `Reading`, `DiaryEntry`, `BodyMeasurement`, `Activity`, `ReminderRule`,
+sesja rozciągania, `Reading`, `DiaryEntry`, `BodyMeasurement`, `Activity`, `NotificationRule`,
 `manual_entries`.
 
 Wzorzec repo: repozytoria modeli per-user filtrują zawsze `where: { userId }`, a `userId`

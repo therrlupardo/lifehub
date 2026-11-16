@@ -7,17 +7,18 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import type { ReminderRuleView } from '@lifehub/domain';
+import type { RoutineNotificationRuleView } from '@lifehub/domain';
 import { awaitRequest } from '../../goals/goal-details/http-testing';
 import { PushDevice } from '../push-device.service';
 import { ReminderSettings } from './reminder-settings';
 
-const RULE: ReminderRuleView = {
+const RULE: RoutineNotificationRuleView = {
   id: 'rule-1',
+  kind: 'routine',
   routineId: 'r1',
   routineName: 'Poranne rozciąganie',
-  daysOfWeek: 127,
-  hour: 8,
+  rhythm: { type: 'weekdays', weekdays: [0, 1, 2, 3, 4, 5, 6] },
+  time: '08:15',
   enabled: true,
 };
 
@@ -60,9 +61,9 @@ describe('ReminderSettings', () => {
     (await awaitRequest(httpMock, '/api/training/routines')).flush([
       { id: 'r1', name: 'Poranne rozciąganie', type: 'stretching', items: [] },
     ]);
-    (await awaitRequest(httpMock, '/api/notifications/reminders')).flush([
-      RULE,
-    ]);
+    (
+      await awaitRequest(httpMock, '/api/notifications/rules?kind=routine')
+    ).flush([RULE]);
     await fixture.whenStable();
     return fixture;
   }
@@ -75,11 +76,11 @@ describe('ReminderSettings', () => {
 
   afterEach(() => httpMock.verify());
 
-  it('lists the rules with their hour and weekdays', async () => {
+  it('lists the routine rules with their time and Rytm', async () => {
     const fixture = await render();
 
     const row = el(fixture, 'reminder-rule-1');
-    expect(row?.textContent).toContain('08:00');
+    expect(row?.textContent).toContain('08:15');
     expect(row?.textContent).toContain('Poranne rozciąganie');
     expect(row?.textContent).toContain('Codziennie');
   });
@@ -108,15 +109,15 @@ describe('ReminderSettings', () => {
     el(fixture, 'reminder-toggle')?.querySelector('button')?.click();
     const patch = await awaitRequest(
       httpMock,
-      '/api/notifications/reminders/rule-1',
+      '/api/notifications/rules/rule-1',
     );
     expect(patch.request.method).toBe('PATCH');
     expect(patch.request.body).toEqual({ enabled: false });
     patch.flush({ ...RULE, enabled: false });
 
-    (await awaitRequest(httpMock, '/api/notifications/reminders')).flush([
-      { ...RULE, enabled: false },
-    ]);
+    (
+      await awaitRequest(httpMock, '/api/notifications/rules?kind=routine')
+    ).flush([{ ...RULE, enabled: false }]);
     await fixture.whenStable();
     expect(
       el(fixture, 'reminder-rule-1')?.classList.contains(

@@ -7,28 +7,34 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
-import type { ReminderRuleView, VapidPublicKeyView } from '@lifehub/domain';
+import type {
+  NotificationKind,
+  NotificationRuleView,
+  VapidPublicKeyView,
+} from '@lifehub/domain';
 import { CurrentUser } from '../auth/current-user.decorator';
+import { NotificationRulesService } from './notification-rules.service';
 import {
-  type CreateReminderRuleDto,
+  type CreateNotificationRuleDto,
   type PushSubscriptionDto,
   type PushUnsubscribeDto,
-  type UpdateReminderRuleDto,
-  validateCreateReminderRule,
+  type UpdateNotificationRuleDto,
+  validateCreateNotificationRule,
+  validateNotificationKindFilter,
   validatePushSubscription,
   validatePushUnsubscribe,
-  validateUpdateReminderRule,
+  validateUpdateNotificationRule,
 } from './notifications.dto';
 import { PushSubscriptionsService } from './push-subscriptions.service';
-import { ReminderRulesService } from './reminder-rules.service';
 
-/** Web Push reminders (ticket 006 / #20): device registration and rule CRUD. */
+/** Web Push Przypomnienia (#20, #118): device registration and rule CRUD. */
 @Controller('notifications')
 export class NotificationsController {
   constructor(
     private readonly subscriptions: PushSubscriptionsService,
-    private readonly rules: ReminderRulesService,
+    private readonly rules: NotificationRulesService,
   ) {}
 
   // region push subscriptions
@@ -63,37 +69,40 @@ export class NotificationsController {
 
   // endregion
 
-  // region reminder rules
+  // region notification rules
 
-  @Get('reminders')
-  async listReminders(
+  /** The caller's rules; `?kind=routine` narrows them to one kind. */
+  @Get('rules')
+  async listRules(
     @CurrentUser() userId: string,
-  ): Promise<ReminderRuleView[]> {
-    return this.rules.list(userId);
+    @Query('kind') kind?: NotificationKind,
+  ): Promise<NotificationRuleView[]> {
+    validateNotificationKindFilter(kind);
+    return this.rules.list(userId, kind);
   }
 
-  @Post('reminders')
-  async createReminder(
+  @Post('rules')
+  async createRule(
     @CurrentUser() userId: string,
-    @Body() dto: CreateReminderRuleDto,
-  ): Promise<ReminderRuleView> {
-    validateCreateReminderRule(dto);
+    @Body() dto: CreateNotificationRuleDto,
+  ): Promise<NotificationRuleView> {
+    validateCreateNotificationRule(dto);
     return this.rules.create(userId, dto);
   }
 
-  @Patch('reminders/:id')
-  async updateReminder(
+  @Patch('rules/:id')
+  async updateRule(
     @CurrentUser() userId: string,
     @Param('id') id: string,
-    @Body() dto: UpdateReminderRuleDto,
-  ): Promise<ReminderRuleView> {
-    validateUpdateReminderRule(dto);
+    @Body() dto: UpdateNotificationRuleDto,
+  ): Promise<NotificationRuleView> {
+    validateUpdateNotificationRule(dto);
     return this.rules.update(userId, id, dto);
   }
 
-  @Delete('reminders/:id')
+  @Delete('rules/:id')
   @HttpCode(204)
-  async removeReminder(
+  async removeRule(
     @CurrentUser() userId: string,
     @Param('id') id: string,
   ): Promise<void> {

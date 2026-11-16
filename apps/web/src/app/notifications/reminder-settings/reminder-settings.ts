@@ -7,7 +7,10 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
-import type { ReminderRuleView, VapidPublicKeyView } from '@lifehub/domain';
+import type {
+  RoutineNotificationRuleView,
+  VapidPublicKeyView,
+} from '@lifehub/domain';
 import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmPopup } from 'primeng/confirmpopup';
@@ -18,7 +21,7 @@ import { Icon } from '../../shared/icon/icon';
 import type { RoutineDto } from '../../training/training.service';
 import { NotificationsService } from '../notifications.service';
 import { PushDevice } from '../push-device.service';
-import { formatReminderDays, formatReminderHour } from '../reminder-labels';
+import { formatRhythm } from '../reminder-labels';
 import { ReminderForm } from '../reminder-form/reminder-form';
 
 /** What the "this device" card shows. */
@@ -28,11 +31,11 @@ type DeviceState =
 type ReminderDialog =
   | { mode: 'closed' }
   | { mode: 'add' }
-  | { mode: 'edit'; rule: ReminderRuleView };
+  | { mode: 'edit'; rule: RoutineNotificationRuleView };
 
 /**
- * Reminder settings (ticket 006 / #20): enable Web Push on this device and
- * manage `ReminderRule`s — routine × weekdays × full hour. A reminder is an
+ * Reminder settings (ticket 006 / #20, #118): enable Web Push on this device
+ * and manage the routine `NotificationRule`s — routine × Rytm × time. A reminder is an
  * alarm only: ignoring it has no effect on streaks or goals.
  */
 @Component({
@@ -56,8 +59,9 @@ export class ReminderSettings {
     () => '/api/training/routines',
     { defaultValue: [] },
   );
-  protected readonly reminders = httpResource<ReminderRuleView[]>(
-    () => '/api/notifications/reminders',
+  /** Routine rules only — this screen is the training view of the rules. */
+  protected readonly reminders = httpResource<RoutineNotificationRuleView[]>(
+    () => '/api/notifications/rules?kind=routine',
     { defaultValue: [] },
   );
 
@@ -98,8 +102,7 @@ export class ReminderSettings {
   protected readonly rows = computed(() =>
     this.reminders.value().map((rule) => ({
       rule,
-      days: formatReminderDays(rule.daysOfWeek),
-      hour: formatReminderHour(rule.hour),
+      days: formatRhythm(rule.rhythm),
     })),
   );
 
@@ -166,7 +169,7 @@ export class ReminderSettings {
     this.dialog.set({ mode: 'add' });
   }
 
-  protected openEdit(rule: ReminderRuleView): void {
+  protected openEdit(rule: RoutineNotificationRuleView): void {
     this.listError.set(null);
     this.dialog.set({ mode: 'edit', rule });
   }
@@ -180,9 +183,9 @@ export class ReminderSettings {
     this.reminders.reload();
   }
 
-  protected toggleEnabled(rule: ReminderRuleView): void {
+  protected toggleEnabled(rule: RoutineNotificationRuleView): void {
     this.listError.set(null);
-    this.api.updateReminder(rule.id, { enabled: !rule.enabled }).subscribe({
+    this.api.updateRule(rule.id, { enabled: !rule.enabled }).subscribe({
       next: () => this.reminders.reload(),
       error: (error: unknown) => {
         console.warn('[reminders] toggling the reminder failed', error);
@@ -196,7 +199,10 @@ export class ReminderSettings {
     });
   }
 
-  protected confirmDelete(event: Event, rule: ReminderRuleView): void {
+  protected confirmDelete(
+    event: Event,
+    rule: RoutineNotificationRuleView,
+  ): void {
     this.confirmation.confirm({
       target: event.currentTarget as EventTarget,
       message: 'Usunąć to przypomnienie?',
@@ -210,9 +216,9 @@ export class ReminderSettings {
   }
   // endregion
 
-  private delete(rule: ReminderRuleView): void {
+  private delete(rule: RoutineNotificationRuleView): void {
     this.listError.set(null);
-    this.api.removeReminder(rule.id).subscribe({
+    this.api.removeRule(rule.id).subscribe({
       next: () => this.reminders.reload(),
       error: (error: unknown) => {
         console.warn('[reminders] deleting the reminder failed', error);

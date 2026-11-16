@@ -12,9 +12,6 @@ interface PushTarget {
   auth: string;
 }
 
-/** A reminder older than this is stale — the push service may drop it. */
-const TIME_TO_LIVE_SECONDS = 60 * 60;
-
 /**
  * Sends Web Push messages signed with the VAPID key pair from the environment
  * (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). Missing or
@@ -35,9 +32,12 @@ export class PushSender {
     return this.configured;
   }
 
+  /** Sends `payload`; the push service drops it after `timeToLiveSeconds`
+   * (per notification kind) if the device stays unreachable. */
   async send(
     target: PushTarget,
     payload: string,
+    timeToLiveSeconds: number,
   ): Promise<PushDeliveryOutcome> {
     try {
       await sendNotification(
@@ -46,7 +46,7 @@ export class PushSender {
           keys: { p256dh: target.p256dh, auth: target.auth },
         },
         payload,
-        { TTL: TIME_TO_LIVE_SECONDS, urgency: 'high' },
+        { TTL: timeToLiveSeconds, urgency: 'high' },
       );
       return 'sent';
     } catch (error) {

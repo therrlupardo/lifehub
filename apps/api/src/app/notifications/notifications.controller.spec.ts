@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { NotificationsController } from './notifications.controller';
 import type { PushSubscriptionsService } from './push-subscriptions.service';
-import type { ReminderRulesService } from './reminder-rules.service';
+import type { NotificationRulesService } from './notification-rules.service';
 
 const buildController = (publicKey: string | null = 'BPublicKey') => {
   const subscriptions = {
@@ -17,7 +17,7 @@ const buildController = (publicKey: string | null = 'BPublicKey') => {
   };
   const controller = new NotificationsController(
     subscriptions as unknown as PushSubscriptionsService,
-    rules as unknown as ReminderRulesService,
+    rules as unknown as NotificationRulesService,
   );
   return { controller, subscriptions, rules };
 };
@@ -56,34 +56,47 @@ describe('NotificationsController', () => {
     expect(subscriptions.register).not.toHaveBeenCalled();
   });
 
-  it('validates reminder rules before creating or updating', async () => {
+  it('lists the rules, optionally of one known kind', async () => {
     const { controller, rules } = buildController();
 
+    await controller.listRules('u1');
+    await controller.listRules('u1', 'routine');
+    expect(rules.list).toHaveBeenNthCalledWith(1, 'u1', undefined);
+    expect(rules.list).toHaveBeenNthCalledWith(2, 'u1', 'routine');
+
     await expect(
-      controller.createReminder('u1', {
-        routineId: 'r1',
-        daysOfWeek: 0,
-        hour: 8,
-        enabled: true,
-      }),
+      controller.listRules('u1', 'weigh-in' as unknown as 'routine'),
     ).rejects.toThrow(BadRequestException);
-    await expect(controller.updateReminder('u1', 'rule-1', {})).rejects.toThrow(
+  });
+
+  it('validates rule bodies before touching the service', async () => {
+    const { controller, rules } = buildController();
+    const valid = {
+      kind: 'routine' as const,
+      routineId: 'r1',
+      rhythm: { type: 'daily' as const },
+      time: '08:15',
+      enabled: true,
+    };
+
+    await expect(
+      controller.createRule('u1', { ...valid, time: '08:10' }),
+    ).rejects.toThrow(BadRequestException);
+    await expect(controller.updateRule('u1', 'rule-1', {})).rejects.toThrow(
       BadRequestException,
     );
     expect(rules.create).not.toHaveBeenCalled();
     expect(rules.update).not.toHaveBeenCalled();
 
-    await controller.createReminder('u1', {
-      routineId: 'r1',
-      daysOfWeek: 1,
-      hour: 8,
-      enabled: true,
+    await controller.createRule('u1', valid);
+    expect(rules.create).toHaveBeenCalledWith('u1', valid);
+
+    await controller.updateRule('u1', 'rule-1', { time: '09:30' });
+    expect(rules.update).toHaveBeenCalledWith('u1', 'rule-1', {
+      time: '09:30',
     });
-    expect(rules.create).toHaveBeenCalledWith('u1', {
-      routineId: 'r1',
-      daysOfWeek: 1,
-      hour: 8,
-      enabled: true,
-    });
+
+    await controller.removeRule('u1', 'rule-1');
+    expect(rules.remove).toHaveBeenCalledWith('u1', 'rule-1');
   });
 });

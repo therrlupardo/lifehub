@@ -6,8 +6,10 @@ kontrakt — nie wpływa na streak ani cele.
 ## Docelowy model — uogólnione powiadomienia (Etap 3)
 
 Rozstrzygnięty na mapie [#100](https://github.com/therrlupardo/lifehub/issues/100) (#104, #105,
-#107), do zbudowania w Etapie 3 [roadmapy](roadmap.md). Do tego czasu obowiązuje stan opisany w
-„Jak to działa (dziś)".
+#107), budowany w Etapie 3 [roadmapy](roadmap.md). Zbudowane już (#118): `NotificationRule`,
+Rytm, scheduler co kwadrans, rejestr dostawców z dostawcą `routine` i CRUD
+`/api/notifications/rules` — szczegóły w „Jak to działa (dziś)". Reszta (wspólny formularz,
+Poranny przegląd, Wieczorne planowanie, Własne Przypomnienia, ekran „Powiadomienia") jeszcze nie.
 
 - **`NotificationRule { userId, kind, rhythm, time, enabled }`** zastępuje `ReminderRule`.
   Godzina z minutami co 15 min, scheduler tyka co kwadrans. **Rytm** wspólny z Zadaniami
@@ -33,16 +35,29 @@ Rozstrzygnięty na mapie [#100](https://github.com/therrlupardo/lifehub/issues/1
 
 ## Jak to działa (dziś)
 
-- **`ReminderRule`** (rutyna × maska dni tygodnia × pełna godzina, czas polski) i
-  **`PushSubscription`** (jedno urządzenie) w bazie; CRUD w API pod `/api/notifications/*`,
-  ekran w aplikacji: **Trening → Przypomnienia** (`/training/reminders`).
-- **Scheduler** (`apps/scheduler`) co pełną godzinę UTC (= pełną godzinę polską) wysyła push
-  dla reguł pasujących do bieżącego dnia i godziny w Europe/Warsaw (`reminderSlotAt` w
-  `@lifehub/domain`). Zmiana czasu: przy przejściu na letni skok 02:00 jest wysyłany razem z
-  03:00, przy powrocie na zimowy powtórzona 02:00 nic nie wysyła — każda reguła odpala raz.
-  Bez tłumienia „już zrobiłem", bez ponowień; subskrypcje z odpowiedzią 404/410 są usuwane.
-- **Treść**: tytuł = nazwa rutyny, treść = podsumowanie („6 ćwiczeń, 10 serii, ~18 minut").
-  Payload w formacie service workera Angulara (`notification.data.onActionClick`) — tap
+- **`NotificationRule`** (`kind` × Rytm × godzina `HH:MM` co 15 min, czas polski, `routineId`
+  dla `kind=routine`) i **`PushSubscription`** (jedno urządzenie) w bazie. Rytm to JSON
+  `{ type: 'daily' }`, `{ type: 'weekdays', weekdays: [0–6] }` (0 = poniedziałek) albo
+  `{ type: 'monthDays', days: [1–31 | 'last'] }`; typ i walidacja w `@lifehub/domain`
+  (`Rhythm`, `isValidRhythm`, `rhythmIncludesDay`). Usunięcie (lub archiwizacja) rutyny usuwa jej
+  reguły. Migracja `20261116120000_notification_rules` przeniosła każdą dawną `ReminderRule`
+  jako `kind=routine` (maska dni → Rytm dni tygodnia, `hour` → `hour:00`) i usunęła starą tabelę.
+- **API**: `GET /api/notifications/rules[?kind=routine]`, `POST /api/notifications/rules`
+  (`{ kind, routineId, rhythm, time, enabled }`), `PATCH`/`DELETE /api/notifications/rules/:id`
+  (rodzaju nie da się zmienić). Ekran w aplikacji: **Trening → Przypomnienia**
+  (`/training/reminders`) — reguły `kind=routine`, na razie dni tygodnia i pora co 15 min (pełny
+  formularz Rytmu: #119).
+- **Scheduler** (`apps/scheduler`) co kwadrans UTC (= kwadrans polski) bierze włączone reguły,
+  których godzina i Rytm pasują do bieżącego slotu w Europe/Warsaw (`notificationSlotAt`,
+  `isNotificationRuleDue` w `@lifehub/domain`), i pyta **dostawcę treści** rodzaju reguły
+  (`apps/scheduler/.../notifications/content/`, plik na rodzaj, rejestr
+  `NotificationContentRegistry`) o `{ title, body, url }`; `null` = brak pusha. Dostawca podaje
+  też TTL i `tag` (rutyna: 6 h, `routine:<routineId>` — nowe zastępuje stare). Zmiana czasu:
+  przy przejściu na letni sloty 02:00–02:45 są wysyłane razem z 03:00, przy powrocie na zimowy
+  powtórzona godzina 02:00–02:45 nic nie wysyła — każda reguła odpala raz. Bez tłumienia „już
+  zrobiłem", bez ponowień; subskrypcje z odpowiedzią 404/410 są usuwane.
+- **Treść rutyny**: tytuł = nazwa rutyny, treść = podsumowanie („6 ćwiczeń, 10 serii, ~18
+  minut"). Payload w formacie service workera Angulara (`notification.data.onActionClick`) — tap
   otwiera `/training/routines/:id`, ekran startu rutyny (jedno dotknięcie „Rozpocznij" uruchamia
   odtwarzacz; gest jest potrzebny do odblokowania dźwięku).
 - Aplikacja przy otwarciu odświeża subskrypcję urządzenia i pokazuje ostrzeżenie, jeśli

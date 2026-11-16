@@ -1,21 +1,26 @@
-import { EVERY_DAY_MASK, maskOfWeekdays } from '@lifehub/domain';
-import { formatReminderDays, formatReminderHour } from './reminder-labels';
+import { formatRhythm } from './reminder-labels';
 
-describe('formatReminderDays', () => {
-  it('names the common masks', () => {
-    expect(formatReminderDays(EVERY_DAY_MASK)).toBe('Codziennie');
-    expect(formatReminderDays(maskOfWeekdays([0, 1, 2, 3, 4]))).toBe('Pn–Pt');
-    expect(formatReminderDays(maskOfWeekdays([5, 6]))).toBe('Weekend');
+describe('formatRhythm', () => {
+  it('names daily and the common weekday sets', () => {
+    expect(formatRhythm({ type: 'daily' })).toBe('Codziennie');
+    expect(
+      formatRhythm({ type: 'weekdays', weekdays: [0, 1, 2, 3, 4, 5, 6] }),
+    ).toBe('Codziennie');
+    expect(formatRhythm({ type: 'weekdays', weekdays: [4, 3, 2, 1, 0] })).toBe(
+      'Pn–Pt',
+    );
+    expect(formatRhythm({ type: 'weekdays', weekdays: [5, 6] })).toBe(
+      'Weekend',
+    );
   });
 
   it('lists any other set of weekdays in week order', () => {
-    expect(formatReminderDays(maskOfWeekdays([3, 1]))).toBe('Wt, Cz');
+    expect(formatRhythm({ type: 'weekdays', weekdays: [3, 1] })).toBe('Wt, Cz');
   });
-});
 
-describe('formatReminderHour', () => {
-  it('pads the hour to a clock face', () => {
-    expect(formatReminderHour(8)).toBe('08:00');
-    expect(formatReminderHour(20)).toBe('20:00');
+  it('lists month days in order, the last one at the end', () => {
+    expect(formatRhythm({ type: 'monthDays', days: ['last', 15, 1] })).toBe(
+      'Co miesiąc: 1., 15., ostatni',
+    );
   });
 });

@@ -67,12 +67,13 @@ function utcMidnightOf(day: string): number {
   return Date.UTC(year, month - 1, date);
 }
 
-/** Calendar date and full hour (0–23) of `moment` as seen in Polish time. */
-export function polishWallClockHour(moment: Date): {
+/** Calendar date and wall-clock hour (0–23) and minute of `moment` in Polish time. */
+export function polishWallClock(moment: Date): {
   year: number;
   month: number;
   day: number;
   hour: number;
+  minute: number;
 } {
   const parts = POLISH_WALL_CLOCK_FORMAT.formatToParts(moment);
   const read = (type: Intl.DateTimeFormatPartTypes): number =>
@@ -82,6 +83,7 @@ export function polishWallClockHour(moment: Date): {
     month: read('month'),
     day: read('day'),
     hour: read('hour'),
+    minute: read('minute'),
   };
 }
 

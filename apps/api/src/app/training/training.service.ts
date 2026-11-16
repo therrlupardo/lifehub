@@ -252,7 +252,7 @@ export class TrainingService {
   /**
    * Deletes a routine. One that already has sessions is ARCHIVED instead
    * (`archivedAt`) — the sessions keep their FK, history and streak — and its
-   * reminder rules are removed, since an archived routine can't be started.
+   * notification rules are removed, since an archived routine can't be started.
    */
   async deleteRoutine(userId: string, id: string): Promise<void> {
     const routine = await this.prisma.routine.findFirst({
@@ -263,13 +263,13 @@ export class TrainingService {
       throw new NotFoundException(`Routine ${id} not found`);
     }
     if (routine._count.sessions === 0) {
-      // Items and reminder rules cascade.
+      // Items and notification rules cascade.
       await this.prisma.routine.delete({ where: { id } });
       this.logger.log(`Deleted routine ${id}`);
       return;
     }
     await this.prisma.$transaction([
-      this.prisma.reminderRule.deleteMany({ where: { routineId: id } }),
+      this.prisma.notificationRule.deleteMany({ where: { routineId: id } }),
       this.prisma.routine.update({
         where: { id },
         data: { archivedAt: new Date() },

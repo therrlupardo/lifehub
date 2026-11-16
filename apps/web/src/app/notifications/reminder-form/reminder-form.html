@@ -43,15 +43,15 @@
   </div>
 
   <div class="lh-reminder-form__field">
-    <span class="lh-reminder-form__label">Godzina (czas polski)</span>
+    <span class="lh-reminder-form__label">Pora (czas polski)</span>
     <p-select
-      [options]="hourOptions"
+      [options]="timeOptions"
       optionLabel="label"
       optionValue="value"
-      [formField]="reminderForm.hour"
+      [formField]="$any(reminderForm.time)"
       [fluid]="true"
       appendTo="body"
-      data-testid="reminder-hour"
+      data-testid="reminder-time"
     />
   </div>
 

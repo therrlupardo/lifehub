@@ -680,8 +680,8 @@ describe('TrainingService routine editing', () => {
       delete: jest.fn(),
       update: jest.fn().mockResolvedValue({}),
     };
-    const reminderRule = { deleteMany: jest.fn().mockResolvedValue({}) };
-    const prisma = prismaWith({ routine, reminderRule });
+    const notificationRule = { deleteMany: jest.fn().mockResolvedValue({}) };
+    const prisma = prismaWith({ routine, notificationRule });
 
     await new TrainingService(prisma).deleteRoutine('u1', 'r1');
 
@@ -690,7 +690,7 @@ describe('TrainingService routine editing', () => {
       where: { id: 'r1' },
       data: { archivedAt: expect.any(Date) },
     });
-    expect(reminderRule.deleteMany).toHaveBeenCalledWith({
+    expect(notificationRule.deleteMany).toHaveBeenCalledWith({
       where: { routineId: 'r1' },
     });
   });
