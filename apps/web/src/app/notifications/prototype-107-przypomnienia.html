@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Przypomnienia — prototyp</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/primeicons@7.0.0/primeicons.css" />
+<!--
+  PROTOTYPE — throwaway (issue #107). Not production code.
+  Pytanie: jak ma wyglądać jedno miejsce na wszystkie Przypomnienia (trening,
+  Poranny przegląd / Wieczorne planowanie, własne, w przyszłości Finanse),
+  tworzenie własnego Przypomnienia, los ekranu Trening → Przypomnienia i stan
+  urządzenia. Trzy warianty (← → albo #a #b #c), ekrany: Lista, Formularz, Trening.
+  Model wg #104: reguła = kind × Rytm × godzina (co 15 min) × włączona;
+  Rytm jak w #106: codziennie / dni tygodnia / dni miesiąca (+ ostatni).
+  Kolory: skóra aurora (apps/web/src/app/theme.ts). Stan w pamięci.
+-->
+<style>
+  :root {
+    --bg: #f8fafc; --surface: #ffffff; --surface-2: #f1f5f9; --border: #e5e9f0;
+    --text: #2b303a; --muted: #7c8698; --primary: #059669; --primary-soft: #d1fae5;
+    --on-primary: #ffffff; --warn: #b45309; --warn-soft: #fef3c7; --danger: #dc2626; --danger-soft: #fee2e2;
+    --shadow: rgba(15, 18, 24, 0.12); --bar-bg: #1a1e26; --bar-fg: #ffffff;
+    --font: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --bg: #08090f; --surface: #14161f; --surface-2: #1b2130; --border: #2c3345;
+      --text: #e8ecf4; --muted: #818ba3; --primary: #34d399; --primary-soft: #0b2e22;
+      --on-primary: #08090f; --warn: #fbbf24; --warn-soft: #33260b; --danger: #f87171; --danger-soft: #3a1414;
+      --shadow: rgba(0, 0, 0, 0.5); --bar-bg: #e8ecf4; --bar-fg: #08090f; color-scheme: dark;
+    }
+  }
+  :root[data-theme='dark'] {
+    --bg: #08090f; --surface: #14161f; --surface-2: #1b2130; --border: #2c3345;
+    --text: #e8ecf4; --muted: #818ba3; --primary: #34d399; --primary-soft: #0b2e22;
+    --on-primary: #08090f; --warn: #fbbf24; --warn-soft: #33260b; --danger: #f87171; --danger-soft: #3a1414;
+    --shadow: rgba(0, 0, 0, 0.5); --bar-bg: #e8ecf4; --bar-fg: #08090f; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .app { max-width: 440px; margin: 0 auto; min-height: 100vh; padding: 16px 16px 170px; }
+  .h1 { font-size: 22px; font-weight: 700; margin: 4px 0 2px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+  .section-title { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 6px; display: flex; gap: 6px; align-items: center; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .row:last-child { border-bottom: 0; }
+  .time { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; width: 62px; flex: none; }
+  .time.off, .off .t { color: var(--muted); }
+  .title { flex: 1; min-width: 0; cursor: pointer; }
+  .title .t { font-size: 15px; }
+  .title .meta { font-size: 12px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+  .chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
+  .chip.k-plan { background: var(--primary-soft); color: var(--primary); }
+  .chip.k-routine { background: var(--warn-soft); color: var(--warn); }
+  .icon-btn { border: 0; background: transparent; color: var(--muted); padding: 6px; border-radius: 8px; }
+  .btn { border: 0; border-radius: 12px; padding: 12px 16px; font-weight: 600; background: var(--surface-2); }
+  .btn.primary { background: var(--primary); color: var(--on-primary); }
+  .btn.small { padding: 6px 10px; font-size: 13px; border-radius: 9px; }
+  .btn.block { width: 100%; }
+  .btn.danger-t { background: transparent; color: var(--danger); }
+  .switch { width: 42px; height: 24px; border-radius: 99px; border: 0; background: var(--border); position: relative; flex: none; padding: 0; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .switch.on { background: var(--primary); }
+  .switch.on::after { left: 21px; }
+  .device { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+  .device.lost { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+  .fab { position: fixed; right: max(16px, calc(50% - 204px)); bottom: 140px; width: 56px; height: 56px; border-radius: 18px; border: 0; background: var(--primary); color: var(--on-primary); font-size: 20px; box-shadow: 0 6px 18px var(--shadow); }
+  .filters { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
+  .filters button { flex: none; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .filters button.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+  .day-head { font-weight: 600; margin: 16px 0 6px; display: flex; justify-content: space-between; }
+  .day-head span { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 64px; display: flex; justify-content: center; }
+  .tabbar nav { width: min(440px, 100%); display: flex; background: var(--surface); border-top: 1px solid var(--border); }
+  .tabbar button { flex: 1; border: 0; background: transparent; padding: 8px 0 10px; font-size: 11px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .tabbar button i { font-size: 18px; }
+  .tabbar button.on { color: var(--primary); }
+  .topbar { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .topbar .h1 { flex: 1; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .input, select { width: 100%; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 10px 12px; font: inherit; }
+  .seg { display: flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 8px 2px; font-size: 12px; color: var(--muted); }
+  .seg button.on { background: var(--primary); color: var(--on-primary); }
+  .pills { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .pills button { flex: 1; min-width: 36px; border: 1px solid var(--border); background: transparent; border-radius: 9px; padding: 7px 0; font-size: 13px; }
+  .pills.grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .pills button.wide { grid-column: span 4; }
+  .pills button.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+  .times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .preview { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+  .preview b { display: block; font-size: 14px; }
+  .footer { position: fixed; left: 0; right: 0; bottom: 64px; z-index: 20; display: flex; justify-content: center; background: var(--surface); border-top: 1px solid var(--border); }
+  .footer-in { width: min(440px, 100%); display: flex; gap: 8px; padding: 10px 16px; }
+  .shortcut { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .proto-bar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 50; display: flex; gap: 6px; align-items: center; background: var(--bar-bg); color: var(--bar-fg); padding: 6px 8px; border-radius: 999px; box-shadow: 0 6px 24px var(--shadow); font-size: 12px; white-space: nowrap; max-width: calc(100% - 16px); overflow-x: auto; }
+  .proto-bar > *, .proto-bar #screens > * { flex: none; }
+  .proto-bar #screens { display: flex; }
+  .proto-bar button { background: transparent; border: 0; color: inherit; padding: 6px 9px; border-radius: 999px; }
+  .proto-bar button.on { background: color-mix(in srgb, var(--bar-fg), transparent 80%); }
+  .proto-bar .sep { width: 1px; height: 18px; background: color-mix(in srgb, var(--bar-fg), transparent 70%); }
+  .state { position: fixed; right: 10px; top: 10px; width: min(360px, calc(100% - 20px)); max-height: 70vh; overflow: auto; z-index: 60; background: var(--bar-bg); color: var(--bar-fg); border-radius: 12px; padding: 10px 12px; font: 11px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; box-shadow: 0 6px 24px var(--shadow); display: none; }
+  .state.open { display: block; }
+  .state button { font: 12px var(--font); border: 0; border-radius: 8px; padding: 6px 8px; margin: 0 6px 8px 0; background: color-mix(in srgb, var(--bar-fg), transparent 80%); color: inherit; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="tabbar"><nav id="tabbar"></nav></div>
+<pre class="state" id="state"></pre>
+<div class="proto-bar">
+  <button id="prev"><i class="pi pi-chevron-left"></i></button>
+  <span id="variant-label"></span>
+  <button id="next"><i class="pi pi-chevron-right"></i></button>
+  <span class="sep"></span>
+  <span id="screens"></span>
+  <span class="sep"></span>
+  <button id="toggle-state">Stan</button>
+  <button id="toggle-theme"><i class="pi pi-moon"></i></button>
+  <button id="reset"><i class="pi pi-refresh"></i></button>
+</div>
+<script>
+// region data
+const DAY_NAMES = ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'sb'];
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const KINDS = {
+  'morning-review': { name: 'Poranny przegląd', group: 'plan', icon: 'pi-sun', target: 'Plan dnia — dziś' },
+  'evening-planning': { name: 'Wieczorne planowanie', group: 'plan', icon: 'pi-moon', target: 'Wieczorne planowanie' },
+  routine: { name: 'Rutyna', group: 'routine', icon: 'pi-stopwatch', target: 'Start rutyny' },
+  custom: { name: 'Własne', group: 'custom', icon: 'pi-bell', target: null },
+};
+const GROUPS = { plan: 'Plan dnia', routine: 'Trening', custom: 'Własne' };
+const ROUTINES = [{ id: 'r-stretch', name: 'Rozciąganie poranne' }, { id: 'r-strength', name: 'Siłowy A' }];
+const TARGETS = [['/', 'Kokpit'], ['/plan', 'Plan dnia'], ['/training/routines', 'Trening'], ['/goals', 'Cele'], ['/finance', 'Finanse (w przyszłości)']];
+function seed() {
+  return {
+    device: 'on', // on | off | lost | denied | unsupported
+    rules: [
+      { id: 1, kind: 'morning-review', time: '07:00', rhythm: { type: 'weekdays', weekdays: [1, 2, 3, 4, 5] }, enabled: true },
+      { id: 2, kind: 'morning-review', time: '09:00', rhythm: { type: 'weekdays', weekdays: [6, 0] }, enabled: true },
+      { id: 3, kind: 'evening-planning', time: '21:00', rhythm: { type: 'daily' }, enabled: true },
+      { id: 4, kind: 'routine', routineId: 'r-stretch', time: '07:15', rhythm: { type: 'daily' }, enabled: true },
+      { id: 5, kind: 'routine', routineId: 'r-strength', time: '18:00', rhythm: { type: 'weekdays', weekdays: [1, 3, 5] }, enabled: false },
+      { id: 6, kind: 'custom', title: 'Wpisz finanse za poprzedni miesiąc', body: 'Wyciąg z mBanku + kreator miesiąca', target: '/finance', time: '19:00', rhythm: { type: 'monthly', monthDays: [1] }, enabled: true },
+      { id: 7, kind: 'custom', title: 'Odczyt licznika prądu', body: '', target: '/', time: '20:30', rhythm: { type: 'monthly', monthDays: ['last'] }, enabled: true },
+    ],
+    nextId: 100,
+  };
+}
+let state = seed();
+let editing = null; // draft rule
+let filter = 'all';
+let returnTo = 'list';
+// endregion
+
+// region domain
+function describeRhythm(rhythm) {
+  switch (rhythm.type) {
+    case 'daily': return 'codziennie';
+    case 'weekdays': return rhythm.weekdays.length === 7 ? 'codziennie' : WEEK_ORDER.filter((d) => rhythm.weekdays.includes(d)).map((d) => DAY_NAMES[d]).join(', ');
+    case 'monthly': return 'co miesiąc: ' + [...rhythm.monthDays].sort((a, b) => (a === 'last' ? 99 : a) - (b === 'last' ? 99 : b)).map((d) => (d === 'last' ? 'ostatni' : d + '.')).join(', ');
+  }
+}
+function matchesDate(rhythm, date) {
+  switch (rhythm.type) {
+    case 'daily': return true;
+    case 'weekdays': return rhythm.weekdays.includes(date.getDay());
+    case 'monthly': { const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate(); return rhythm.monthDays.some((d) => (d === 'last' ? date.getDate() === last : Math.min(d, last) === date.getDate())); }
+  }
+}
+function titleOf(rule) {
+  switch (rule.kind) {
+    case 'routine': return ROUTINES.find((r) => r.id === rule.routineId)?.name ?? 'Rutyna';
+    case 'custom': return rule.title;
+    default: return KINDS[rule.kind].name;
+  }
+}
+function targetOf(rule) { return rule.kind === 'custom' ? TARGETS.find(([path]) => path === rule.target)?.[1] : KINDS[rule.kind].target; }
+// endregion
+
+// region actions
+function act(fn) { fn(); render(); }
+function toggleRule(id) { act(() => { const rule = state.rules.find((r) => r.id === id); rule.enabled = !rule.enabled; }); }
+function edit(id, kind, from) {
+  returnTo = from ?? screen;
+  const rule = state.rules.find((r) => r.id === id);
+  editing = rule ? structuredClone(rule) : { id: null, kind: kind ?? 'custom', title: '', body: '', target: '/', routineId: 'r-stretch', time: '08:00', rhythm: { type: 'daily' }, enabled: true };
+  go('form');
+}
+function setRhythmType(type) { editing.rhythm = type === 'daily' ? { type } : type === 'weekdays' ? { type, weekdays: [1] } : { type, monthDays: [1] }; render(); }
+function toggleIn(key, value) { const list = editing.rhythm[key]; editing.rhythm[key] = list.includes(value) ? list.filter((v) => v !== value) : [...list, value]; render(); }
+function save() { act(() => { if (editing.id) Object.assign(state.rules.find((r) => r.id === editing.id), editing); else state.rules.push({ ...editing, id: state.nextId++ }); }); go(returnTo); }
+function remove() { act(() => (state.rules = state.rules.filter((r) => r.id !== editing.id))); go(returnTo); }
+// endregion
+
+// region shared pieces
+function escapeHtml(text) { return String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+function deviceCard() {
+  switch (state.device) {
+    case 'on': return `<div class="card device"><i class="pi pi-mobile"></i><span style="flex:1">Powiadomienia włączone na tym urządzeniu</span><button class="btn small">Wyłącz</button></div>`;
+    case 'off': return `<div class="card device"><i class="pi pi-mobile"></i><span style="flex:1">Wyłączone na tym urządzeniu</span><button class="btn small primary"><i class="pi pi-bell"></i> Włącz</button></div>`;
+    case 'lost': return `<div class="card device lost"><i class="pi pi-exclamation-triangle"></i><span style="flex:1">Powiadomienia przestały działać — nic nie dociera</span><button class="btn small primary">Włącz ponownie</button></div>`;
+    case 'denied': return `<div class="card device"><i class="pi pi-ban"></i><span style="flex:1">Zablokowane w ustawieniach przeglądarki</span></div>`;
+    default: return `<div class="card device"><i class="pi pi-info-circle"></i><span style="flex:1">Działa w aplikacji zainstalowanej na telefonie</span></div>`;
+  }
+}
+function ruleRow(rule, { showKind = false } = {}) {
+  const kind = KINDS[rule.kind];
+  return `<div class="row ${rule.enabled ? '' : 'off'}">
+    <div class="time ${rule.enabled ? '' : 'off'}">${rule.time}</div>
+    <div class="title" onclick="edit(${rule.id})"><div class="t">${escapeHtml(titleOf(rule))}</div>
+      <div class="meta"><span>${describeRhythm(rule.rhythm)}</span>${showKind ? `<span class="chip k-${kind.group}"><i class="pi ${kind.icon}" style="font-size:10px"></i>${GROUPS[kind.group]}</span>` : ''}</div></div>
+    <button class="switch ${rule.enabled ? 'on' : ''}" onclick="toggleRule(${rule.id})" aria-label="Włączone"></button>
+  </div>`;
+}
+function sortByTime(rules) { return [...rules].sort((a, b) => a.time.localeCompare(b.time)); }
+// endregion
+
+// region form (shared by all variants — the question here is the list/placement)
+function form() {
+  const rule = editing;
+  const kind = KINDS[rule.kind];
+  const hours = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'));
+  const [hour, minute] = rule.time.split(':');
+  const rhythm = rule.rhythm;
+  const types = [['daily', 'Codziennie'], ['weekdays', 'Dni tygodnia'], ['monthly', 'Dni miesiąca']];
+  const previewTitle = rule.kind === 'custom' ? rule.title || 'Treść przypomnienia' : rule.kind === 'routine' ? titleOf(rule) : rule.kind === 'morning-review' ? 'Dziś: 5 zadań' : 'Ułóż plan na jutro';
+  const previewBody = rule.kind === 'custom' ? rule.body : rule.kind === 'routine' ? '6 ćwiczeń, 10 serii, ~18 minut' : rule.kind === 'morning-review' ? 'Zadzwonić do mechanika\nPodlać kwiaty\n+3 więcej' : '+ 2 zadania do nadrobienia';
+  return `<div class="topbar"><button class="icon-btn" onclick="go(returnTo)"><i class="pi pi-arrow-left"></i></button><div class="h1">${rule.id ? 'Edytuj' : 'Nowe'} przypomnienie</div></div>
+    <div class="sub"><span class="chip k-${kind.group}"><i class="pi ${kind.icon}" style="font-size:10px"></i>${kind.name}</span></div>
+    ${rule.kind === 'custom' ? `
+      <div class="field"><label>Treść</label><input class="input" value="${escapeHtml(rule.title)}" oninput="editing.title=this.value" placeholder="np. Wpisz finanse za poprzedni miesiąc" /></div>
+      <div class="field"><label>Dopisek (opcjonalnie)</label><input class="input" value="${escapeHtml(rule.body)}" oninput="editing.body=this.value" /></div>
+      <div class="field"><label>Dotknięcie otwiera</label><select onchange="editing.target=this.value">${TARGETS.map(([path, name]) => `<option value="${path}" ${rule.target === path ? 'selected' : ''}>${name}</option>`).join('')}</select></div>` : ''}
+    ${rule.kind === 'routine' ? `<div class="field"><label>Rutyna</label><select onchange="editing.routineId=this.value; render()">${ROUTINES.map((r) => `<option value="${r.id}" ${rule.routineId === r.id ? 'selected' : ''}>${r.name}</option>`).join('')}</select></div>` : ''}
+    <div class="field"><label>Godzina</label><div class="times">
+      <select onchange="editing.time=this.value+':${minute}'; render()">${hours.map((h) => `<option ${h === hour ? 'selected' : ''}>${h}</option>`).join('')}</select>
+      <select onchange="editing.time='${hour}:'+this.value; render()">${['00', '15', '30', '45'].map((m) => `<option ${m === minute ? 'selected' : ''}>${m}</option>`).join('')}</select></div></div>
+    <div class="field"><label>Rytm</label><div class="seg">${types.map(([key, name]) => `<button class="${rhythm.type === key ? 'on' : ''}" onclick="setRhythmType('${key}')">${name}</button>`).join('')}</div>
+      ${rhythm.type === 'weekdays' ? `<div class="pills">${WEEK_ORDER.map((d) => `<button class="${rhythm.weekdays.includes(d) ? 'on' : ''}" onclick="toggleIn('weekdays', ${d})">${DAY_NAMES[d]}</button>`).join('')}</div>` : ''}
+      ${rhythm.type === 'monthly' ? `<div class="pills grid">${Array.from({ length: 31 }, (_, i) => i + 1).map((d) => `<button class="${rhythm.monthDays.includes(d) ? 'on' : ''}" onclick="toggleIn('monthDays', ${d})">${d}</button>`).join('')}<button class="wide ${rhythm.monthDays.includes('last') ? 'on' : ''}" onclick="toggleIn('monthDays', 'last')">ostatni</button></div>` : ''}
+      <div class="hint">${describeRhythm(rhythm)}, ${rule.time}</div></div>
+    <div class="field"><label>Podgląd powiadomienia</label><div class="preview"><b>${escapeHtml(previewTitle)}</b>${escapeHtml(previewBody).replace(/\n/g, '<br>')}<div class="hint"><i class="pi pi-arrow-right" style="font-size:10px"></i> ${escapeHtml(targetOf(rule) ?? 'Kokpit')}</div></div></div>
+    <div class="footer"><div class="footer-in">${rule.id ? '<button class="btn danger-t" onclick="remove()"><i class="pi pi-trash"></i></button>' : ''}<button class="btn" onclick="go(returnTo)">Anuluj</button><button class="btn primary" style="flex:1" onclick="save()">Zapisz</button></div></div>`;
+}
+// endregion
+
+// region Variant A — own tab, grouped by source
+const VariantA = {
+  name: 'Zakładka, grupy',
+  tabs: ['home', 'goals', 'climb', 'train', 'reminders'],
+  list() {
+    const groups = Object.entries(GROUPS).map(([group, name]) => {
+      const rules = sortByTime(state.rules.filter((r) => KINDS[r.kind].group === group));
+      const addKind = group === 'plan' ? 'morning-review' : group === 'routine' ? 'routine' : 'custom';
+      return `<div class="section-title">${name}<span style="flex:1"></span>${addKind ? `<button class="icon-btn" onclick="edit(null, '${addKind}')"><i class="pi pi-plus"></i></button>` : ''}</div>
+        <div class="card">${rules.map((r) => ruleRow(r)).join('') || '<div class="hint">Brak</div>'}</div>`;
+    }).join('');
+    return `<div class="h1">Przypomnienia</div><div class="sub">Jedno miejsce na wszystkie powiadomienia</div>${deviceCard()}${groups}`;
+  },
+  training() {
+    const count = state.rules.filter((r) => r.kind === 'routine').length;
+    return `<div class="h1">Trening</div><div class="sub">Rutyny</div>
+      <div class="card muted">… lista rutyn …</div>
+      <div class="card shortcut" onclick="filter='routine'; go('list')"><i class="pi pi-bell"></i><span style="flex:1">Przypomnienia o treningu · ${count}</span><i class="pi pi-angle-right"></i></div>
+      <div class="hint">/training/reminders znika — skrót prowadzi do zakładki Przypomnienia (grupa Trening).</div>`;
+  },
+};
+// endregion
+
+// region Variant B — agenda: week timeline, filters, reached from a bell in the header
+const VariantB = {
+  name: 'Agenda tygodnia',
+  tabs: ['home', 'goals', 'climb', 'train'],
+  list() {
+    const start = new Date('2026-11-16T12:00');
+    const visible = state.rules.filter((r) => filter === 'all' || KINDS[r.kind].group === filter);
+    const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
+    const agenda = days.map((d, i) => {
+      const rules = sortByTime(visible.filter((r) => matchesDate(r.rhythm, d)));
+      return `<div class="day-head">${i === 0 ? 'Dziś' : i === 1 ? 'Jutro' : DAY_NAMES[d.getDay()]} <span>${d.getDate()}.${d.getMonth() + 1}</span></div>
+        <div class="card">${rules.map((r) => ruleRow(r, { showKind: true })).join('') || '<div class="hint">Nic</div>'}</div>`;
+    }).join('');
+    const monthly = sortByTime(visible.filter((r) => r.rhythm.type === 'monthly'));
+    return `<div class="topbar"><button class="icon-btn" onclick="go('home')"><i class="pi pi-arrow-left"></i></button><div class="h1">Przypomnienia</div></div>
+      <div class="sub">Co przyjdzie w najbliższym tygodniu</div>${deviceCard()}
+      <div class="filters">${[['all', 'Wszystkie'], ...Object.entries(GROUPS)].map(([key, name]) => `<button class="${filter === key ? 'on' : ''}" onclick="filter='${key}'; render()">${name}</button>`).join('')}</div>
+      ${agenda}
+      ${monthly.length ? `<div class="section-title">Miesięczne</div><div class="card">${monthly.map((r) => ruleRow(r, { showKind: true })).join('')}</div>` : ''}
+      <button class="fab" onclick="edit(null, filter === 'routine' ? 'routine' : 'custom')"><i class="pi pi-plus"></i></button>`;
+  },
+  home() {
+    const next = sortByTime(state.rules.filter((r) => r.enabled && matchesDate(r.rhythm, new Date('2026-11-16T12:00')) && r.time > '12:00'))[0];
+    return `<div class="topbar"><div class="h1">Kokpit</div><button class="icon-btn" onclick="go('list')" title="Przypomnienia"><i class="pi pi-bell" style="font-size:18px"></i></button></div>
+      <div class="sub">Dzwonek w nagłówku → Przypomnienia</div>
+      ${next ? `<div class="card shortcut" onclick="go('list')"><i class="pi pi-clock"></i><span style="flex:1">Następne: <b>${next.time}</b> ${escapeHtml(titleOf(next))}</span><i class="pi pi-angle-right"></i></div>` : ''}
+      <div class="card muted">… kafle Kokpitu …</div>`;
+  },
+  training() {
+    filter = 'routine';
+    return `<div class="h1">Trening</div><div class="sub">Rutyny</div><div class="card muted">… lista rutyn …</div>
+      <div class="card shortcut" onclick="filter='routine'; go('list')"><i class="pi pi-bell"></i><span style="flex:1">Przypomnienia</span><i class="pi pi-angle-right"></i></div>
+      <div class="hint">Skrót otwiera agendę z filtrem „Trening”.</div>`;
+  },
+};
+// endregion
+
+// region Variant C — reminders live with their module; a thin central screen for the device + own ones
+const VariantC = {
+  name: 'W modułach',
+  tabs: ['home', 'goals', 'climb', 'train'],
+  list() {
+    const own = sortByTime(state.rules.filter((r) => r.kind === 'custom'));
+    const others = state.rules.filter((r) => r.kind !== 'custom');
+    return `<div class="topbar"><button class="icon-btn" onclick="go('home')"><i class="pi pi-arrow-left"></i></button><div class="h1">Powiadomienia</div></div>
+      <div class="sub">Urządzenie i własne Przypomnienia. Reszta ustawia się w swoim module.</div>${deviceCard()}
+      <div class="section-title">Własne</div><div class="card">${own.map((r) => ruleRow(r)).join('')}</div>
+      <div class="section-title">W modułach</div>
+      <div class="card shortcut" onclick="go('plan')"><i class="pi pi-list-check"></i><span style="flex:1">Plan dnia · ${others.filter((r) => KINDS[r.kind].group === 'plan').length}</span><i class="pi pi-angle-right"></i></div>
+      <div class="card shortcut" onclick="go('training')"><i class="pi pi-stopwatch"></i><span style="flex:1">Trening · ${others.filter((r) => r.kind === 'routine').length}</span><i class="pi pi-angle-right"></i></div>
+      <button class="fab" onclick="edit(null, 'custom')"><i class="pi pi-plus"></i></button>`;
+  },
+  home() { return `<div class="topbar"><div class="h1">Kokpit</div><button class="icon-btn" onclick="go('list')"><i class="pi pi-cog" style="font-size:18px"></i></button></div><div class="sub">Zębatka → Powiadomienia</div><div class="card muted">… kafle Kokpitu …</div>`; },
+  plan() {
+    return `<div class="topbar"><button class="icon-btn" onclick="go('list')"><i class="pi pi-arrow-left"></i></button><div class="h1">Plan dnia · powiadomienia</div></div>
+      <div class="card">${sortByTime(state.rules.filter((r) => KINDS[r.kind].group === 'plan')).map((r) => ruleRow(r)).join('')}</div>
+      <button class="btn block" onclick="edit(null, 'morning-review')"><i class="pi pi-plus"></i> Dodaj porę (np. weekend)</button>`;
+  },
+  training() {
+    return `<div class="h1">Trening · Przypomnienia</div><div class="sub">/training/reminders zostaje, tylko na nowym modelu</div>
+      <div class="card">${sortByTime(state.rules.filter((r) => r.kind === 'routine')).map((r) => ruleRow(r)).join('')}</div>
+      <button class="btn block" onclick="edit(null, 'routine')"><i class="pi pi-plus"></i> Dodaj</button>`;
+  },
+};
+// endregion
+
+// region switcher + chrome
+const VARIANTS = { a: VariantA, b: VariantB, c: VariantC };
+const KEYS = Object.keys(VARIANTS);
+const SCREENS = { home: 'Kokpit', list: 'Przypomnienia', training: 'Trening', form: 'Formularz' };
+let variant = (location.hash.slice(1) || 'a').toLowerCase();
+if (!VARIANTS[variant]) variant = 'a';
+let screen = 'list';
+function go(next) { if (next === 'form' && !editing) edit(null, 'custom'); screen = next; render(); window.scrollTo(0, 0); }
+function setVariant(key) { variant = key; location.hash = key; filter = 'all'; editing = null; screen = 'list'; render(); }
+function cycle(step) { setVariant(KEYS[(KEYS.indexOf(variant) + step + KEYS.length) % KEYS.length]); }
+function render() {
+  const current = VARIANTS[variant];
+  const view = screen === 'form' ? form : current[screen] ?? (() => `<div class="card muted">… ten ekran w wariancie ${variant.toUpperCase()} wygląda jak dotąd …</div>`);
+  document.getElementById('app').innerHTML = view.call(current);
+  document.getElementById('variant-label').textContent = `${variant.toUpperCase()} — ${current.name}`;
+  document.getElementById('screens').innerHTML = Object.entries(SCREENS).map(([key, name]) => `<button class="${key === screen ? 'on' : ''}" onclick="${key === 'form' ? 'edit(null, \'custom\', \'list\')' : `go('${key}')`}">${name}</button>`).join('');
+  const all = { home: ['pi-home', 'Kokpit'], goals: ['pi-flag', 'Cele'], climb: ['pi-chart-bar', 'Wspinaczka'], train: ['pi-stopwatch', 'Trening'], reminders: ['pi-bell', 'Przypomnienia'] };
+  const screenOfTab = { home: 'home', train: 'training', reminders: 'list' };
+  document.querySelector('.tabbar').style.display = screen === 'form' ? 'none' : '';
+  document.getElementById('tabbar').innerHTML = current.tabs.map((tab) => `<button class="${screenOfTab[tab] === screen ? 'on' : ''}" onclick="${screenOfTab[tab] ? `go('${screenOfTab[tab]}')` : ''}"><i class="pi ${all[tab][0]}"></i>${all[tab][1]}</button>`).join('');
+  document.getElementById('state').innerHTML = ['on', 'off', 'lost', 'denied', 'unsupported'].map((d) => `<button onclick="state.device='${d}'; render()">urządzenie: ${d}</button>`).join('') + '\n' + escapeHtml(JSON.stringify({ device: state.device, filter, editing, rules: state.rules.map((r) => `${r.enabled ? '●' : '○'} ${r.time} ${r.kind.padEnd(16)} ${titleOf(r)} · ${describeRhythm(r.rhythm)}`) }, null, 2));
+}
+document.getElementById('prev').onclick = () => cycle(-1);
+document.getElementById('next').onclick = () => cycle(1);
+document.getElementById('toggle-state').onclick = () => document.getElementById('state').classList.toggle('open');
+document.getElementById('reset').onclick = () => { state = seed(); editing = null; filter = 'all'; render(); };
+document.getElementById('toggle-theme').onclick = () => { const root = document.documentElement; const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; root.dataset.theme = dark ? 'light' : 'dark'; };
+window.addEventListener('hashchange', () => { const key = location.hash.slice(1); if (VARIANTS[key] && key !== variant) setVariant(key); });
+document.addEventListener('keydown', (event) => { if (event.target.closest('input, textarea, select, [contenteditable]')) return; if (event.key === 'ArrowLeft') cycle(-1); if (event.key === 'ArrowRight') cycle(1); });
+render();
+// endregion
+</script>
+</body>
+</html>
