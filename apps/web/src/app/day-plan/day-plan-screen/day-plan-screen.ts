@@ -29,6 +29,7 @@ import { RhythmEditor } from '../../shared/rhythm-editor/rhythm-editor';
 import { RhythmLabelPipe } from '../../shared/rhythm-label/rhythm-label.pipe';
 import { DayAxis } from '../day-axis/day-axis';
 import { dayHeadingLabel } from '../day-plan-calendar';
+import { DayPlanReminders } from '../day-plan-reminders/day-plan-reminders';
 import { DayPlanEditor } from '../day-plan-editor';
 import { DayPlanService } from '../day-plan.service';
 import { dayProgress } from '../day-plan-tasks';
@@ -61,7 +62,7 @@ const GROUP_TITLES: readonly { status: TaskStatus; title: string }[] = [
  * and later can be prepared the same way (no skipping ahead); "Powtarzaj…"
  * makes the new one a Zadanie cykliczne with a Rytm instead (#124). Past days are
  * read-only (decision #106). Settings at the bottom lead to the Zadania
- * cykliczne (#124) and will hold the Plan dnia reminders (#126).
+ * cykliczne (#124) and hold the Plan dnia reminders (#126).
  */
 @Component({
   selector: 'lh-day-plan-screen',
@@ -70,6 +71,7 @@ const GROUP_TITLES: readonly { status: TaskStatus; title: string }[] = [
     ButtonModule,
     ConfirmPopup,
     DayAxis,
+    DayPlanReminders,
     EveningPlanningBanner,
     InputTextModule,
     RhythmEditor,

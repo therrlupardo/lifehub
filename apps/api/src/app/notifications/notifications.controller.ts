@@ -10,6 +10,7 @@ import {
   Query,
 } from '@nestjs/common';
 import type {
+  NotificationDefaultsModule,
   NotificationKind,
   NotificationRuleView,
   VapidPublicKeyView,
@@ -22,6 +23,7 @@ import {
   type PushUnsubscribeDto,
   type UpdateNotificationRuleDto,
   validateCreateNotificationRule,
+  validateNotificationDefaultsModule,
   validateNotificationKindFilter,
   validatePushSubscription,
   validatePushUnsubscribe,
@@ -29,7 +31,8 @@ import {
 } from './notifications.dto';
 import { PushSubscriptionsService } from './push-subscriptions.service';
 
-/** Web Push Przypomnienia (#20, #118): device registration and rule CRUD. */
+/** Web Push Przypomnienia (#20, #118): device registration, rule CRUD and
+ * the modules' default rules (#126). */
 @Controller('notifications')
 export class NotificationsController {
   constructor(
@@ -98,6 +101,21 @@ export class NotificationsController {
   ): Promise<NotificationRuleView> {
     validateUpdateNotificationRule(dto);
     return this.rules.update(userId, id, dto);
+  }
+
+  /**
+   * Gives the caller the module's default rules the first time (#126) —
+   * the Plan dnia screen calls it on every visit; later calls, also after the
+   * user deleted the rules, change nothing.
+   */
+  @Post('defaults/:module')
+  @HttpCode(204)
+  async applyDefaults(
+    @CurrentUser() userId: string,
+    @Param('module') module: NotificationDefaultsModule,
+  ): Promise<void> {
+    validateNotificationDefaultsModule(module);
+    await this.rules.applyDefaults(userId, module);
   }
 
   @Delete('rules/:id')

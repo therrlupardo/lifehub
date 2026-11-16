@@ -9,7 +9,10 @@ import {
   isNotificationKind,
   isNotificationTarget,
   isValidRhythm,
+  NOTIFICATION_DEFAULT_RULES,
+  type NotificationDefaultsModule,
   type NotificationKind,
+  type NotificationRuleRequest,
   type NotificationRuleView,
 } from '@lifehub/domain';
 import type {
@@ -28,6 +31,8 @@ const RULE_INCLUDE = { routine: { select: { name: true } } } as const;
 const KIND_FIELDS: Record<NotificationKind, readonly string[]> = {
   routine: ['routineId'],
   custom: ['title', 'body', 'target'],
+  'morning-review': [],
+  'evening-planning': [],
 };
 
 /**
@@ -35,7 +40,8 @@ const KIND_FIELDS: Record<NotificationKind, readonly string[]> = {
  * alarm: it never touches sessions, streaks or goals. Rules are owned
  * per-user; a routine rule's routine must be visible to the user (a shared
  * template or the user's own routine); a custom rule (#120) stores its
- * trimmed text, an empty Dopisek as `null`.
+ * trimmed text, an empty Dopisek as `null`; the Plan dnia kinds (#126) only
+ * their timing. A module's default rules are given once (`applyDefaults`).
  */
 @Injectable()
 export class NotificationRulesService {
@@ -60,35 +66,45 @@ export class NotificationRulesService {
     userId: string,
     dto: CreateNotificationRuleDto,
   ): Promise<NotificationRuleView> {
-    const timing = { rhythm: dto.rhythm, time: dto.time, enabled: dto.enabled };
-    let kindData: Prisma.NotificationRuleUncheckedCreateInput;
-    switch (dto.kind) {
-      case 'routine':
-        await this.assertRoutineVisible(userId, dto.routineId);
-        kindData = {
-          userId,
-          kind: dto.kind,
-          routineId: dto.routineId,
-          ...timing,
-        };
-        break;
-      case 'custom':
-        kindData = {
-          userId,
-          kind: dto.kind,
-          title: dto.title.trim(),
-          body: storedBody(dto.body),
-          target: dto.target,
-          ...timing,
-        };
-        break;
+    if (dto.kind === 'routine') {
+      await this.assertRoutineVisible(userId, dto.routineId);
     }
     const rule = await this.prisma.notificationRule.create({
-      data: kindData,
+      data: this.ruleData(userId, dto),
       include: RULE_INCLUDE,
     });
     this.logger.log(`Created ${rule.kind} notification rule ${rule.id}`);
     return this.requireView(rule);
+  }
+
+  /**
+   * Gives the user `module`'s default rules (#126) — the first time only.
+   * The `NotificationDefaults` marker is written in the same transaction as
+   * the rules, so a concurrent call (the insert waits on the first one's key)
+   * or one after the user deleted the rules creates nothing. Returns whether
+   * the rules were created now.
+   */
+  async applyDefaults(
+    userId: string,
+    module: NotificationDefaultsModule,
+  ): Promise<boolean> {
+    const created = await this.prisma.$transaction(async (transaction) => {
+      const { count } = await transaction.notificationDefaults.createMany({
+        data: [{ userId, module }],
+        skipDuplicates: true,
+      });
+      if (!count) return false;
+      await transaction.notificationRule.createMany({
+        data: NOTIFICATION_DEFAULT_RULES[module].map((request) =>
+          this.ruleData(userId, request),
+        ),
+      });
+      return true;
+    });
+    if (created) {
+      this.logger.log(`Created the ${module} default rules of user ${userId}`);
+    }
+    return created;
   }
 
   async update(
@@ -122,6 +138,34 @@ export class NotificationRulesService {
     await this.assertOwned(userId, id);
     await this.prisma.notificationRule.delete({ where: { id } });
     this.logger.log(`Deleted notification rule ${id}`);
+  }
+
+  /** The row of a new rule — the request's timing and its kind's own fields. */
+  private ruleData(
+    userId: string,
+    request: NotificationRuleRequest,
+  ): Prisma.NotificationRuleUncheckedCreateInput {
+    const timing = {
+      userId,
+      kind: request.kind,
+      rhythm: request.rhythm,
+      time: request.time,
+      enabled: request.enabled,
+    };
+    switch (request.kind) {
+      case 'routine':
+        return { ...timing, routineId: request.routineId };
+      case 'custom':
+        return {
+          ...timing,
+          title: request.title.trim(),
+          body: storedBody(request.body),
+          target: request.target,
+        };
+      case 'morning-review':
+      case 'evening-planning':
+        return timing;
+    }
   }
 
   /** The caller's rule `id` (its kind), or 404. */
@@ -220,6 +264,15 @@ export class NotificationRulesService {
           title: rule.title,
           body: rule.body ?? '',
           target: rule.target,
+          rhythm: rule.rhythm,
+          time: rule.time,
+          enabled: rule.enabled,
+        };
+      case 'morning-review':
+      case 'evening-planning':
+        return {
+          id: rule.id,
+          kind: rule.kind,
           rhythm: rule.rhythm,
           time: rule.time,
           enabled: rule.enabled,

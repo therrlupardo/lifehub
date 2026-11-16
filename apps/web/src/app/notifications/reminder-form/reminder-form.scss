@@ -72,6 +72,11 @@
     font-size: 0.875rem;
   }
 
+  // Poranny przegląd lists one Zadanie per line.
+  &__preview-body {
+    white-space: pre-line;
+  }
+
   &__footer {
     @include sticky-form-footer;
   }

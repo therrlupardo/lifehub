@@ -14,6 +14,7 @@ const buildController = (publicKey: string | null = 'BPublicKey') => {
     create: jest.fn().mockResolvedValue({ id: 'rule-1' }),
     update: jest.fn().mockResolvedValue({ id: 'rule-1' }),
     remove: jest.fn().mockResolvedValue(undefined),
+    applyDefaults: jest.fn().mockResolvedValue(true),
   };
   const controller = new NotificationsController(
     subscriptions as unknown as PushSubscriptionsService,
@@ -98,5 +99,17 @@ describe('NotificationsController', () => {
 
     await controller.removeRule('u1', 'rule-1');
     expect(rules.remove).toHaveBeenCalledWith('u1', 'rule-1');
+  });
+
+  it('gives the default rules of a known module only', async () => {
+    const { controller, rules } = buildController();
+
+    await controller.applyDefaults('u1', 'day-plan');
+    expect(rules.applyDefaults).toHaveBeenCalledWith('u1', 'day-plan');
+
+    await expect(
+      controller.applyDefaults('u1', 'finance' as unknown as 'day-plan'),
+    ).rejects.toThrow(BadRequestException);
+    expect(rules.applyDefaults).toHaveBeenCalledTimes(1);
   });
 });

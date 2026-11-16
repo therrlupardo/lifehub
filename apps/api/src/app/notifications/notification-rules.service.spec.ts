@@ -321,4 +321,124 @@ describe('NotificationRulesService', () => {
       where: { id: 'rule-1' },
     });
   });
+
+  // region Plan dnia kinds (#126)
+
+  it('creates and lists a Plan dnia rule with only its timing', async () => {
+    const morningRow = ruleRow({
+      id: 'morning-1',
+      kind: 'morning-review',
+      routineId: null,
+      routine: null,
+      rhythm: { type: 'daily' },
+      time: '07:00',
+    });
+    const { prisma, notificationRule, routine } = buildPrisma({
+      rows: [morningRow],
+    });
+    notificationRule.create.mockResolvedValue(morningRow);
+    const service = new NotificationRulesService(prisma);
+    const view = {
+      id: 'morning-1',
+      kind: 'morning-review',
+      rhythm: { type: 'daily' },
+      time: '07:00',
+      enabled: true,
+    };
+
+    await expect(
+      service.create('u1', {
+        kind: 'morning-review',
+        rhythm: { type: 'daily' },
+        time: '07:00',
+        enabled: true,
+      }),
+    ).resolves.toEqual(view);
+    expect(notificationRule.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          userId: 'u1',
+          kind: 'morning-review',
+          rhythm: { type: 'daily' },
+          time: '07:00',
+          enabled: true,
+        },
+      }),
+    );
+    expect(routine.findFirst).not.toHaveBeenCalled();
+    await expect(service.list('u1')).resolves.toEqual([view]);
+  });
+
+  it("refuses a routine or custom field on a Plan dnia rule's update", async () => {
+    const { prisma, notificationRule } = buildPrisma({
+      ownedRule: { id: 'evening-1', kind: 'evening-planning' },
+    });
+    const service = new NotificationRulesService(prisma);
+
+    await expect(
+      service.update('u1', 'evening-1', { title: 'Ułóż plan' }),
+    ).rejects.toThrow(BadRequestException);
+    expect(notificationRule.update).not.toHaveBeenCalled();
+  });
+
+  // endregion
+
+  // region default rules (#126)
+
+  const buildTransaction = (markerCount: number) => {
+    const transaction = {
+      notificationDefaults: {
+        createMany: jest.fn().mockResolvedValue({ count: markerCount }),
+      },
+      notificationRule: {
+        createMany: jest.fn().mockResolvedValue({ count: 2 }),
+      },
+    };
+    const prisma = {
+      $transaction: jest.fn(
+        async (work: (client: typeof transaction) => Promise<unknown>) =>
+          work(transaction),
+      ),
+    } as unknown as PrismaService;
+    return { prisma, transaction };
+  };
+
+  it('gives the Plan dnia defaults — 7:00 and 21:00 daily — with the marker', async () => {
+    const { prisma, transaction } = buildTransaction(1);
+    const service = new NotificationRulesService(prisma);
+
+    await expect(service.applyDefaults('u1', 'day-plan')).resolves.toBe(true);
+    expect(transaction.notificationDefaults.createMany).toHaveBeenCalledWith({
+      data: [{ userId: 'u1', module: 'day-plan' }],
+      skipDuplicates: true,
+    });
+    expect(transaction.notificationRule.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          userId: 'u1',
+          kind: 'morning-review',
+          rhythm: { type: 'daily' },
+          time: '07:00',
+          enabled: true,
+        },
+        {
+          userId: 'u1',
+          kind: 'evening-planning',
+          rhythm: { type: 'daily' },
+          time: '21:00',
+          enabled: true,
+        },
+      ],
+    });
+  });
+
+  it('never gives the defaults twice — not even after the rules were deleted', async () => {
+    const { prisma, transaction } = buildTransaction(0);
+    const service = new NotificationRulesService(prisma);
+
+    await expect(service.applyDefaults('u1', 'day-plan')).resolves.toBe(false);
+    expect(transaction.notificationRule.createMany).not.toHaveBeenCalled();
+  });
+
+  // endregion
 });

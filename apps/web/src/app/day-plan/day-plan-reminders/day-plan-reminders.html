@@ -1,0 +1,49 @@
+<div class="lh-day-plan-reminders__head">
+  <i class="lh-day-plan-reminders__icon pi pi-bell" aria-hidden="true"></i>
+  <span class="lh-day-plan-reminders__body">
+    <b class="lh-day-plan-reminders__name">Przypomnienia</b>
+    <span class="lh-day-plan-reminders__hint">
+      Poranny przegląd i Wieczorne planowanie
+    </span>
+  </span>
+  <a
+    class="lh-action lh-action--primary"
+    [routerLink]="[remindersPath, 'new']"
+    data-testid="day-plan-reminder-add"
+  >
+    <lh-icon name="ui/plus" [size]="18" /> Dodaj
+  </a>
+</div>
+
+@if (rules.error()) {
+<div
+  class="lh-day-plan-reminders__state"
+  data-testid="day-plan-reminders-error"
+>
+  <p>Nie udało się wczytać przypomnień.</p>
+  <p-button
+    label="Spróbuj ponownie"
+    size="small"
+    severity="secondary"
+    (onClick)="rules.reload()"
+  />
+</div>
+} @else if (rules.isLoading() && !rules.value().length) {
+<p
+  class="lh-day-plan-reminders__state"
+  data-testid="day-plan-reminders-loading"
+>
+  Ładowanie…
+</p>
+} @else if (!dayPlanRules().length) {
+<p class="lh-day-plan-reminders__state" data-testid="day-plan-reminders-empty">
+  Brak przypomnień. Dodaj np. Poranny przegląd o 07:00.
+</p>
+} @else {
+<lh-reminder-list
+  class="lh-day-plan-reminders__list"
+  [rules]="dayPlanRules()"
+  [editPath]="remindersPath"
+  (changed)="rules.reload()"
+/>
+}

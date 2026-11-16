@@ -1,15 +1,14 @@
 import {
-  CatchUpOutcome as CatchUpOutcomeRecord,
-  type Prisma,
   TaskStatus as TaskStatusRecord,
+  taskStatusOf,
   type DayPlanTask,
 } from '@lifehub/database';
 import { Logger } from '@nestjs/common';
 import {
   effectiveTaskStatus,
-  isTaskRefKind,
-  type CatchUpOutcome,
+  storedTaskRef,
   type TaskRef,
+  type TaskRefColumns,
   type TaskStatus,
   type TaskView,
 } from '@lifehub/domain';
@@ -20,38 +19,7 @@ import type { TaskRefLookup } from './task-ref-resolver.registry';
  * by the plan and the catch-up services.
  */
 
-/** Zadania in manual order; creation breaks ties of a concurrent append. */
-export const TASK_ORDER: Prisma.DayPlanTaskOrderByWithRelationInput[] = [
-  { position: 'asc' },
-  { createdAt: 'asc' },
-];
-
-// region calendar day column
-
-/** A `YYYY-MM-DD` day as the value of a `@db.Date` column (UTC midnight). */
-export function dateColumnOf(day: string): Date {
-  return new Date(`${day}T00:00:00.000Z`);
-}
-
-/** The `YYYY-MM-DD` day a `@db.Date` column holds. */
-export function dayOfDateColumn(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-// endregion
-
 // region status
-
-export function taskStatusOf(record: TaskStatusRecord): TaskStatus {
-  switch (record) {
-    case TaskStatusRecord.TODO:
-      return 'todo';
-    case TaskStatusRecord.DONE:
-      return 'done';
-    case TaskStatusRecord.SKIPPED:
-      return 'skipped';
-  }
-}
 
 export function taskStatusRecordOf(status: TaskStatus): TaskStatusRecord {
   switch (status) {
@@ -64,40 +32,20 @@ export function taskStatusRecordOf(status: TaskStatus): TaskStatusRecord {
   }
 }
 
-export function catchUpOutcomeOf(
-  record: CatchUpOutcomeRecord | null,
-): CatchUpOutcome | null {
-  switch (record) {
-    case CatchUpOutcomeRecord.ACCEPTED:
-      return 'accepted';
-    case CatchUpOutcomeRecord.DISMISSED:
-      return 'dismissed';
-    case null:
-      return null;
-  }
-}
-
 // endregion
 
 // region Odwołanie
 
-/** The two Odwołanie columns of a Zadanie or a Zadanie cykliczne. */
-interface TaskRefColumns {
-  refKind: string | null;
-  refId: string | null;
-}
-
 /** The Odwołanie a row stores; `null` without one (or, logged, of an unknown kind). */
 export function taskRefOf(row: TaskRefColumns): TaskRef | null {
-  if (!row.refKind || !row.refId) return null;
-  if (!isTaskRefKind(row.refKind)) {
+  const ref = storedTaskRef(row);
+  if (!ref && row.refKind && row.refId) {
     Logger.warn(
       `Ignoring an Odwołanie of unknown kind ${row.refKind}`,
       'DayPlanRecords',
     );
-    return null;
   }
-  return { kind: row.refKind, id: row.refId };
+  return ref;
 }
 
 /**

@@ -332,4 +332,73 @@ describe('ReminderForm', () => {
       expect(preview).toContain('Dotknięcie otwiera: Plan dnia');
     });
   });
+
+  describe('Plan dnia kinds', () => {
+    it('creates a Poranny przegląd at 07:00 daily by default, with only its timing', async () => {
+      const fixture = await render(null, [], 'morning-review');
+
+      expect(el(fixture, 'reminder-routine')).toBeNull();
+      expect(el(fixture, 'reminder-title')).toBeNull();
+      submit(fixture);
+
+      const request = httpMock.expectOne('/api/notifications/rules');
+      expect(request.request.body).toEqual({
+        kind: 'morning-review',
+        rhythm: { type: 'daily' },
+        time: '07:00',
+        enabled: true,
+      });
+      request.flush({ id: 'morning-1', ...request.request.body });
+    });
+
+    it('starts a new Wieczorne planowanie at 21:00', async () => {
+      const fixture = await render(null, [], 'evening-planning');
+
+      expect(el(fixture, 'reminder-schedule')?.textContent).toContain('21:00');
+    });
+
+    it('edits only the timing of a Plan dnia rule', async () => {
+      const fixture = await render({
+        id: 'evening-1',
+        kind: 'evening-planning',
+        rhythm: { type: 'weekdays', weekdays: [5, 6] },
+        time: '20:30',
+        enabled: false,
+      });
+      submit(fixture);
+
+      const request = httpMock.expectOne('/api/notifications/rules/evening-1');
+      expect(request.request.method).toBe('PATCH');
+      expect(request.request.body).toEqual({
+        rhythm: { type: 'weekdays', weekdays: [5, 6] },
+        time: '20:30',
+        enabled: false,
+      });
+      request.flush({});
+    });
+
+    it("previews a sample Poranny przegląd of today's Zadania", async () => {
+      const fixture = await render(null, [], 'morning-review');
+
+      const preview = el(fixture, 'reminder-preview')?.textContent ?? '';
+      expect(preview).toContain('Dziś: 3 zadania');
+      expect(preview).toContain('Zakupy');
+      expect(preview).toContain('Dotknięcie otwiera: Plan dnia na dziś');
+      expect(el(fixture, 'reminder-preview-sample')?.textContent).toContain(
+        'nie ma nic do zrobienia',
+      );
+    });
+
+    it('previews a sample Wieczorne planowanie with Nadrobienie', async () => {
+      const fixture = await render(null, [], 'evening-planning');
+
+      const preview = el(fixture, 'reminder-preview')?.textContent ?? '';
+      expect(preview).toContain('Ułóż plan na jutro');
+      expect(preview).toContain('2 zadania do nadrobienia');
+      expect(preview).toContain('Dotknięcie otwiera: Wieczorne planowanie');
+      expect(el(fixture, 'reminder-preview-sample')?.textContent).toContain(
+        'Ułożony',
+      );
+    });
+  });
 });

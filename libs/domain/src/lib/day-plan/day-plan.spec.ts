@@ -4,6 +4,7 @@ import {
   effectiveTaskStatus,
   materializesOccurrences,
   summarizeDay,
+  tasksToDo,
   templatesDueOn,
   type CatchUpCandidate,
   type CatchUpSourcePlan,
@@ -214,6 +215,69 @@ describe('day axis', () => {
         MONDAY,
       ).doneCount,
     ).toBe(0);
+  });
+});
+
+describe('tasksToDo (Poranny przegląd)', () => {
+  const stretching: TaskRef = { kind: 'routine', id: 'evening-stretching' };
+  const template = (
+    id: string,
+    overrides: Partial<RecurringTaskTemplate> = {},
+  ) => ({
+    id,
+    title: `Szablon ${id}`,
+    rhythm: { type: 'daily' } as const,
+    active: true,
+    ref: null,
+    ...overrides,
+  });
+  const stored = (title: string, overrides: object = {}) => ({
+    title,
+    status: 'todo' as const,
+    ref: null,
+    ...overrides,
+  });
+  const facts = {
+    day: MONDAY,
+    exists: true,
+    planned: true,
+    tasks: [
+      stored('Zakupy'),
+      stored('Mail', { status: 'done' as const }),
+      stored('Pominięte', { status: 'skipped' as const }),
+      stored('Rozciąganie', { ref: stretching }),
+    ],
+    materializedIds: new Set(['materialized']),
+    doneRefKeys: new Set([taskRefKey(stretching)]),
+  };
+
+  it('lists the stored Zadania still to do, then the occurrences still to come', () => {
+    const toDo = tasksToDo(
+      facts,
+      [
+        template('materialized'),
+        template('paused', { active: false }),
+        template('weekend', { rhythm: { type: 'weekdays', weekdays: [5, 6] } }),
+        template('pending'),
+        template('pending-done', { ref: stretching }),
+      ],
+      MONDAY,
+    );
+
+    expect(toDo.map(({ title }) => title)).toEqual([
+      'Zakupy',
+      'Szablon pending',
+    ]);
+  });
+
+  it('is empty for a day without a plan or occurrences', () => {
+    expect(
+      tasksToDo(
+        { ...facts, exists: false, tasks: [], materializedIds: new Set() },
+        [],
+        MONDAY,
+      ),
+    ).toEqual([]);
   });
 });
 

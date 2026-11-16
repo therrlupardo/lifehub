@@ -2,11 +2,13 @@ import { BadRequestException } from '@nestjs/common';
 import {
   CUSTOM_REMINDER_BODY_MAX_LENGTH,
   CUSTOM_REMINDER_TITLE_MAX_LENGTH,
+  isNotificationDefaultsModule,
   isNotificationKind,
   isNotificationTarget,
   isValidCustomReminderBody,
   isValidCustomReminderTitle,
   isValidNotificationTime,
+  NOTIFICATION_DEFAULTS_MODULES,
   NOTIFICATION_TARGETS,
   isValidRhythm,
   type NotificationRuleRequest,
@@ -45,6 +47,12 @@ const CUSTOM_RULE_FIELDS: ReadonlySet<string> = new Set([
   'title',
   'body',
   'target',
+  ...TIMING_FIELDS,
+]);
+
+/** Fields a Plan dnia rule (#126) may carry on creation — timing only. */
+const DAY_PLAN_RULE_FIELDS: ReadonlySet<string> = new Set([
+  'kind',
   ...TIMING_FIELDS,
 ]);
 
@@ -127,6 +135,15 @@ export function validateNotificationKindFilter(kind: unknown): void {
   }
 }
 
+/** Validates `:module` of the default rules — a module that has some. */
+export function validateNotificationDefaultsModule(module: unknown): void {
+  if (!isNotificationDefaultsModule(module)) {
+    throw new BadRequestException(
+      `module must be one of: ${NOTIFICATION_DEFAULTS_MODULES.join(', ')}`,
+    );
+  }
+}
+
 /** Validates a rule creation request — a known kind with all its fields. */
 export function validateCreateNotificationRule(
   dto: CreateNotificationRuleDto,
@@ -147,6 +164,10 @@ export function validateCreateNotificationRule(
       assertTitle(dto.title);
       assertBody(dto.body);
       assertTarget(dto.target);
+      break;
+    case 'morning-review':
+    case 'evening-planning':
+      assertOnlyFields(dto, DAY_PLAN_RULE_FIELDS);
       break;
   }
   assertRhythm(dto.rhythm);

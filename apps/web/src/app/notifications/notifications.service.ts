@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import type {
+  NotificationDefaultsModule,
   NotificationRuleRequest,
   NotificationRuleView,
   PushSubscriptionRequest,
@@ -25,6 +26,11 @@ export class NotificationsService {
     });
   }
 
+  /** Every rule of the caller, of all kinds. */
+  listRules(): Observable<NotificationRuleView[]> {
+    return this.http.get<NotificationRuleView[]>('/api/notifications/rules');
+  }
+
   createRule(
     request: NotificationRuleRequest,
   ): Observable<NotificationRuleView> {
@@ -46,5 +52,10 @@ export class NotificationsService {
 
   removeRule(id: string): Observable<void> {
     return this.http.delete<void>(`/api/notifications/rules/${id}`);
+  }
+
+  /** Gives the user the module's default rules — once ever; later calls change nothing (#126). */
+  applyDefaults(module: NotificationDefaultsModule): Observable<void> {
+    return this.http.post<void>(`/api/notifications/defaults/${module}`, null);
   }
 }

@@ -1,10 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '@lifehub/database';
-import {
-  isPlannedSessionComplete,
-  polishCalendarDay,
-  polishDayRange,
-} from '@lifehub/domain';
+import { polishDayRange, routineCompletionDays } from '@lifehub/domain';
 import type {
   DayRange,
   ResolvedTaskRefTarget,
@@ -89,13 +85,6 @@ export class RoutineTaskRefResolver implements TaskRefResolver {
         plannedItemIds: true,
       },
     });
-    const byRoutine = new Map<string, Set<string>>();
-    for (const session of sessions) {
-      if (!isPlannedSessionComplete(session)) continue;
-      const routineDays = byRoutine.get(session.routineId) ?? new Set<string>();
-      routineDays.add(polishCalendarDay(session.startedAt));
-      byRoutine.set(session.routineId, routineDays);
-    }
-    return byRoutine;
+    return routineCompletionDays(sessions);
   }
 }

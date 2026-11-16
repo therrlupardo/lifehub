@@ -197,6 +197,22 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        // Add / edit a Poranny przegląd or Wieczorne planowanie Przypomnienie
+        // (#126) — the shared Przypomnienie form; listed in the day plan settings.
+        path: 'day-plan/reminders/new',
+        loadComponent: () =>
+          import('./notifications/day-plan-reminder-editor/day-plan-reminder-editor').then(
+            (m) => m.DayPlanReminderEditor,
+          ),
+      },
+      {
+        path: 'day-plan/reminders/:id/edit',
+        loadComponent: () =>
+          import('./notifications/day-plan-reminder-editor/day-plan-reminder-editor').then(
+            (m) => m.DayPlanReminderEditor,
+          ),
+      },
+      {
         // The Plan dnia of one day, picked on the axis. Declared after the
         // fixed `day-plan/*` paths; anything but a calendar day is not found.
         path: 'day-plan/:date',
