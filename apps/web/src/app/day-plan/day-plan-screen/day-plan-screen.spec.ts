@@ -253,6 +253,141 @@ describe('DayPlanScreen', () => {
     expect(input.value).toBe('');
   });
 
+  it('adds a Zadanie cykliczne with "Powtarzaj…" and reloads the plan to show its occurrence', async () => {
+    const fixture = await render(null, TODAY_PLAN);
+
+    type(
+      byTestId(fixture, 'day-plan-add-title') as HTMLInputElement,
+      'Sprawdź finanse',
+    );
+    byTestId(fixture, 'day-plan-add-repeat')?.click();
+    TestBed.tick();
+    expect(
+      byTestId(fixture, 'day-plan-add-repeat')?.getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(byTestId(fixture, 'day-plan-add-rhythm')?.textContent).toContain(
+      'Zadanie cykliczne: Codziennie',
+    );
+
+    byTestId(fixture, 'day-plan-add')?.dispatchEvent(new Event('submit'));
+    TestBed.tick();
+    const create = httpMock.expectOne('/api/day-plan/recurring-tasks');
+    expect(create.request.method).toBe('POST');
+    expect(create.request.body).toEqual({
+      title: 'Sprawdź finanse',
+      rhythm: { type: 'daily' },
+    });
+    create.flush({
+      id: 'rt-finances',
+      title: 'Sprawdź finanse',
+      note: null,
+      rhythm: { type: 'daily' },
+      active: true,
+      ref: null,
+    });
+
+    (await awaitRequest(httpMock, `/api/day-plan/days/${TODAY}`)).flush(
+      makePlan({
+        tasks: [
+          ...TODAY_PLAN.tasks,
+          makeTask({
+            id: 'finances',
+            title: 'Sprawdź finanse',
+            recurringTaskId: 'rt-finances',
+          }),
+        ],
+      }),
+    );
+    (
+      await awaitRequest(
+        httpMock,
+        (request) => request.url === '/api/day-plan/days',
+      )
+    ).flush([]);
+    await settle(fixture);
+
+    expect(titlesIn(fixture, 'todo')).toContain('Sprawdź finanse');
+    expect(
+      byTestId(fixture, 'day-plan-added-recurring')?.textContent,
+    ).toContain('Sprawdź finanse');
+    expect(byTestId(fixture, 'day-plan-add-rhythm')).toBeNull();
+    expect(
+      (byTestId(fixture, 'day-plan-add-title') as HTMLInputElement).value,
+    ).toBe('');
+  });
+
+  it('shows the Odwołanie of a Zadanie with a link to the routine start screen', async () => {
+    const fixture = await render(
+      null,
+      makePlan({
+        tasks: [
+          makeTask({
+            id: 'stretch',
+            title: 'Rozciąganie wieczorne',
+            ref: {
+              kind: 'routine',
+              id: 'r1',
+              title: 'Rozciąganie 15 min',
+              url: '/training/routines/r1',
+              done: false,
+            },
+          }),
+        ],
+      }),
+    );
+
+    const row = byTestId(fixture, 'task-row-stretch');
+    expect(
+      row?.querySelector('[data-testid="task-row-ref"]')?.textContent,
+    ).toContain('Rozciąganie 15 min');
+    expect(
+      row
+        ?.querySelector('[data-testid="task-row-ref-open"]')
+        ?.getAttribute('href'),
+    ).toBe('/training/routines/r1');
+    expect(
+      row?.querySelector<HTMLButtonElement>('[data-testid="task-check"]')
+        ?.disabled,
+    ).toBe(false);
+    expect(row?.querySelector('[data-testid="task-row-ref-done"]')).toBeNull();
+  });
+
+  it('locks the check of a Zadanie whose routine was done that day', async () => {
+    const fixture = await render(
+      null,
+      makePlan({
+        tasks: [
+          makeTask({
+            id: 'stretch',
+            title: 'Rozciąganie wieczorne',
+            status: 'done',
+            ref: {
+              kind: 'routine',
+              id: 'r1',
+              title: 'Rozciąganie 15 min',
+              url: '/training/routines/r1',
+              done: true,
+            },
+          }),
+        ],
+      }),
+    );
+
+    expect(titlesIn(fixture, 'done')).toEqual(['Rozciąganie wieczorne']);
+    const row = byTestId(fixture, 'task-row-stretch');
+    const check = row?.querySelector<HTMLButtonElement>(
+      '[data-testid="task-check"]',
+    );
+    expect(check?.disabled).toBe(true);
+    expect(check?.getAttribute('aria-label')).toBe(
+      'Rozciąganie wieczorne — odhaczone samo: rutyna ukończona tego dnia',
+    );
+    expect(
+      row?.querySelector('[data-testid="task-row-ref-done"]'),
+    ).not.toBeNull();
+    expect(row?.querySelector('[data-testid="task-row-ref-open"]')).toBeNull();
+  });
+
   it('saves the note of a Zadanie', async () => {
     const fixture = await render(null, TODAY_PLAN);
 

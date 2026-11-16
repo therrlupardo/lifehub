@@ -19,6 +19,12 @@ export type CatchUpOutcome = 'accepted' | 'dismissed';
 /** The longest day range one axis read may ask for. */
 export const MAX_DAY_RANGE_LENGTH = 62;
 
+/** Longest title of a Zadanie and a Zadanie cykliczne (trimmed). */
+export const TASK_TITLE_MAX_LENGTH = 200;
+
+/** Longest note of a Zadanie and a Zadanie cykliczne. */
+export const TASK_NOTE_MAX_LENGTH = 2000;
+
 // region status
 
 /**

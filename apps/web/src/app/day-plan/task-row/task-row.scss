@@ -1,3 +1,5 @@
+@use '../../../styles/mixins' as *;
+
 // ViewEncapsulation.None: scoped by the `lh-task-row` BEM prefix. Text,
 // borders and chips follow the theme; done and Pominięte read muted.
 
@@ -62,20 +64,23 @@
   }
 
   &__chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.125rem 0.5rem;
-    border-radius: 999px;
-    background: var(--lh-track);
-
-    .pi {
-      font-size: 0.625rem;
-    }
+    @include meta-chip;
 
     &--catch-up {
-      background: color-mix(in srgb, var(--lh-warning) 16%, transparent);
-      color: var(--lh-warning);
+      @include meta-chip-tint(var(--lh-warning));
+    }
+
+    // Odwołanie: the routine it points at, and "odhaczone po treningu".
+    &--ref,
+    &--ref-done {
+      @include meta-chip-tint(var(--p-primary-color));
+    }
+
+    &--ref {
+      max-width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
   }
 

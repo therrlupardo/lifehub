@@ -1,0 +1,123 @@
+<div class="lh-recurring-tasks">
+  <lh-back-link link="/day-plan" label="Plan dnia" />
+  <header class="lh-recurring-tasks__head">
+    <div>
+      <h1 class="lh-recurring-tasks__title">Zadania cykliczne</h1>
+      <p class="lh-recurring-tasks__lead">
+        Szablony, które same trafiają do planu w dni z Rytmu. Zmiana dotyczy
+        dni, które jeszcze nie mają tego zadania w planie.
+      </p>
+    </div>
+    <div class="lh-page-actions">
+      <a
+        class="lh-action lh-action--primary"
+        routerLink="/day-plan/recurring/new"
+        data-testid="recurring-add"
+      >
+        <lh-icon name="ui/plus" [size]="18" /> Dodaj
+      </a>
+    </div>
+  </header>
+
+  @if (templates.error()) {
+  <div class="lh-recurring-tasks__state" data-testid="recurring-load-error">
+    <p>Nie udało się wczytać zadań cyklicznych.</p>
+    <p-button
+      label="Spróbuj ponownie"
+      icon="pi pi-refresh"
+      size="small"
+      severity="secondary"
+      [outlined]="true"
+      (onClick)="templates.reload()"
+    />
+  </div>
+  } @else if (!templates.hasValue()) {
+  <p class="lh-recurring-tasks__state" data-testid="recurring-loading">
+    Ładowanie…
+  </p>
+  } @else if (templates.value().length === 0) {
+  <p class="lh-recurring-tasks__state" data-testid="recurring-empty">
+    Brak zadań cyklicznych. Dodaj pierwsze, np. „Sprawdź finanse” 1. dnia
+    miesiąca.
+  </p>
+  } @else {
+  <ul class="lh-recurring-tasks__list">
+    @for (template of templates.value(); track template.id) {
+    <li
+      class="lh-recurring-tasks__item"
+      [class.lh-recurring-tasks__item--paused]="!template.active"
+      [attr.data-testid]="'recurring-' + template.id"
+    >
+      <span class="lh-recurring-tasks__main">
+        <span class="lh-recurring-tasks__name">{{ template.title }}</span>
+        <span class="lh-recurring-tasks__meta">
+          <span class="lh-recurring-tasks__chip" data-testid="recurring-rhythm">
+            <i class="pi pi-replay" aria-hidden="true"></i>
+            {{ template.rhythm | rhythmLabel }}
+          </span>
+          @if (template.ref; as ref) {
+          <span
+            class="lh-recurring-tasks__chip lh-recurring-tasks__chip--ref"
+            data-testid="recurring-ref"
+          >
+            <i class="pi pi-bolt" aria-hidden="true"></i> {{ ref.title }}
+          </span>
+          } @if (!template.active) {
+          <span class="lh-recurring-tasks__chip" data-testid="recurring-paused">
+            <i class="pi pi-pause" aria-hidden="true"></i> wstrzymane
+          </span>
+          }
+        </span>
+        @if (template.note) {
+        <span class="lh-recurring-tasks__note">{{ template.note }}</span>
+        }
+      </span>
+      <span class="lh-recurring-tasks__actions">
+        <p-button
+          [icon]="template.active ? 'pi pi-pause' : 'pi pi-play'"
+          severity="secondary"
+          [outlined]="true"
+          size="small"
+          [disabled]="busyIds().has(template.id)"
+          [ariaLabel]="
+            (template.active ? 'Wstrzymaj: ' : 'Wznów: ') + template.title
+          "
+          [title]="template.active ? 'Wstrzymaj' : 'Wznów'"
+          (onClick)="toggleActive(template)"
+          data-testid="recurring-toggle"
+        />
+        <a
+          pButton
+          class="lh-icon-action"
+          [outlined]="true"
+          size="small"
+          [routerLink]="['/day-plan/recurring', template.id, 'edit']"
+          [attr.aria-label]="'Edytuj: ' + template.title"
+          title="Edytuj"
+          data-testid="recurring-edit"
+        >
+          <i class="pi pi-pencil" pButtonIcon></i>
+        </a>
+        <p-button
+          icon="pi pi-trash"
+          severity="danger"
+          [outlined]="true"
+          size="small"
+          [disabled]="busyIds().has(template.id)"
+          [ariaLabel]="'Usuń: ' + template.title"
+          title="Usuń"
+          (onClick)="confirmRemove($event, template)"
+          data-testid="recurring-delete"
+        />
+      </span>
+    </li>
+    }
+  </ul>
+  } @if (error(); as message) {
+  <p class="lh-error" role="alert" data-testid="recurring-action-error">
+    {{ message }}
+  </p>
+  }
+
+  <p-confirmpopup />
+</div>

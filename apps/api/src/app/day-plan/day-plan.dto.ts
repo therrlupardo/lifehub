@@ -4,7 +4,9 @@ import {
   isCalendarDay,
   isTaskRefKind,
   MAX_DAY_RANGE_LENGTH,
+  TASK_NOTE_MAX_LENGTH,
   TASK_REF_KINDS,
+  TASK_TITLE_MAX_LENGTH,
   type CreateTaskRequest,
   type RecurringTaskRequest,
   type ReorderTasksRequest,
@@ -34,8 +36,6 @@ export type CreateRecurringTaskDto = RecurringTaskRequest;
 /** Request body for editing a Zadanie cykliczne (wire contract: `UpdateRecurringTaskRequest`). */
 export type UpdateRecurringTaskDto = UpdateRecurringTaskRequest;
 
-const MAX_TITLE_LENGTH = 200;
-const MAX_NOTE_LENGTH = 2000;
 const TASK_STATUSES: readonly TaskStatus[] = ['todo', 'done', 'skipped'];
 
 const MAX_REF_ID_LENGTH = 100;
@@ -63,9 +63,9 @@ function assertTitle(title: unknown): void {
   if (typeof title !== 'string' || !title.trim()) {
     throw new BadRequestException('title is required');
   }
-  if (title.trim().length > MAX_TITLE_LENGTH) {
+  if (title.trim().length > TASK_TITLE_MAX_LENGTH) {
     throw new BadRequestException(
-      `title must be at most ${MAX_TITLE_LENGTH} characters`,
+      `title must be at most ${TASK_TITLE_MAX_LENGTH} characters`,
     );
   }
 }
@@ -75,9 +75,9 @@ function assertNote(note: unknown): void {
   if (typeof note !== 'string') {
     throw new BadRequestException('note must be a string or null');
   }
-  if (note.length > MAX_NOTE_LENGTH) {
+  if (note.length > TASK_NOTE_MAX_LENGTH) {
     throw new BadRequestException(
-      `note must be at most ${MAX_NOTE_LENGTH} characters`,
+      `note must be at most ${TASK_NOTE_MAX_LENGTH} characters`,
     );
   }
 }

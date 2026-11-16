@@ -3,6 +3,7 @@
     [status]="task().status"
     [taskTitle]="task().title"
     [disabled]="!permissions().tick || busy()"
+    [lockedReason]="refDoneReason()"
     (toggled)="toggled.emit()"
   />
   <button
@@ -18,7 +19,8 @@
       [class.lh-task-row__title--skipped]="task().status === 'skipped'"
       >{{ task().title }}</span
     >
-    @if (task().recurringTaskId || task().copiedFromId || task().note) {
+    @if (task().recurringTaskId || task().copiedFromId || task().ref ||
+    task().note) {
     <span class="lh-task-row__meta">
       @if (task().recurringTaskId) {
       <span class="lh-task-row__chip" data-testid="task-row-recurring">
@@ -31,16 +33,51 @@
       >
         nadrobione
       </span>
-      } @if (task().note && !expanded()) {
+      }
+      <!-- region #125: Odwołanie -->
+      @if (task().ref; as ref) {
+      <span
+        class="lh-task-row__chip lh-task-row__chip--ref"
+        [title]="'Odwołanie do rutyny: ' + ref.title"
+        data-testid="task-row-ref"
+      >
+        <i class="pi pi-bolt" aria-hidden="true"></i> {{ ref.title }}
+      </span>
+      @if (ref.done) {
+      <span
+        class="lh-task-row__chip lh-task-row__chip--ref-done"
+        data-testid="task-row-ref-done"
+      >
+        <i class="pi pi-check" aria-hidden="true"></i> odhaczone po treningu
+      </span>
+      } }
+      <!-- endregion -->
+      @if (task().note && !expanded()) {
       <span class="lh-task-row__note-preview" data-testid="task-row-note">
         <i class="pi pi-comment" aria-hidden="true"></i> {{ task().note }}
       </span>
       }
-      <!-- region #125: Odwołanie (ref) chip and its "otwórz" action go here -->
-      <!-- endregion -->
     </span>
     }
   </button>
+  <!-- region #125: open the Odwołanie's object (the routine start screen) -->
+  @if (task().ref; as ref) { @if (permissions().tick && task().status !==
+  'done') {
+  <a
+    pButton
+    class="lh-icon-action"
+    [routerLink]="ref.url"
+    [text]="true"
+    [rounded]="true"
+    size="small"
+    [attr.aria-label]="'Otwórz rutynę: ' + ref.title"
+    title="Otwórz rutynę"
+    data-testid="task-row-ref-open"
+  >
+    <i class="pi pi-play" pButtonIcon></i>
+  </a>
+  } }
+  <!-- endregion -->
   @if (permissions().skip && task().status !== 'done') {
   <p-button
     [icon]="task().status === 'skipped' ? 'pi pi-undo' : 'pi pi-forward'"

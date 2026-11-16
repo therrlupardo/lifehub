@@ -105,6 +105,27 @@ describe('materialization of Zadania cykliczne', () => {
     ]);
   });
 
+  it('puts monthly bills on their days only (#124: 1., 10. and 20. of the month)', () => {
+    const monthly = (id: string, day: number): RecurringTaskTemplate => ({
+      id,
+      rhythm: { type: 'monthDays', days: [day] },
+      active: true,
+      ref: null,
+    });
+    const finances = monthly('finances', 1);
+    const privateBills = monthly('private-bills', 10);
+    const businessBills = monthly('business-bills', 20);
+    const templates = [finances, privateBills, businessBills];
+    const dueIds = (day: string) =>
+      templatesDueOn(templates, day, new Set()).map(({ id }) => id);
+
+    expect(dueIds('2026-12-01')).toEqual(['finances']);
+    expect(dueIds('2026-12-10')).toEqual(['private-bills']);
+    expect(dueIds('2026-12-20')).toEqual(['business-bills']);
+    expect(dueIds('2026-12-02')).toEqual([]);
+    expect(dueIds('2027-02-20')).toEqual(['business-bills']);
+  });
+
   it('is idempotent: a template with an occurrence (even a deleted one) is not due again', () => {
     expect(
       templatesDueOn([daily, lastOfMonth], '2026-11-30', new Set(['daily'])),

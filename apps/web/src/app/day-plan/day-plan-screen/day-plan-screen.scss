@@ -48,22 +48,14 @@
   }
 
   &__chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.125rem 0.5rem;
-    border-radius: 999px;
-    background: var(--lh-track);
+    @include meta-chip;
+
     color: var(--p-text-muted-color);
     font-size: 0.75rem;
 
-    .pi {
-      font-size: 0.625rem;
-    }
-
     &--planned {
-      background: color-mix(in srgb, var(--p-primary-color) 14%, transparent);
-      color: var(--p-primary-color);
+      @include meta-chip-tint(var(--p-primary-color));
+
       font-weight: 600;
     }
   }
@@ -125,9 +117,40 @@
   }
 
   &__add {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.625rem;
+    padding: 0.625rem 0 0.75rem;
+  }
+
+  &__add-row {
     display: flex;
     gap: 0.5rem;
-    padding: 0.625rem 0 0.75rem;
+  }
+
+  &__repeat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  &__repeat-hint {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--p-text-muted-color);
+  }
+
+  &__added {
+    padding-bottom: 0.75rem;
+
+    .pi {
+      font-size: 0.6875rem;
+      color: var(--p-primary-color);
+    }
+
+    a {
+      color: var(--p-primary-color);
+    }
   }
 
   &__add-input {

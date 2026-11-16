@@ -1,0 +1,156 @@
+<div class="lh-recurring-task-editor">
+  <lh-back-link [link]="recurringPath" label="Zadania cykliczne" />
+  <h1 class="lh-recurring-task-editor__title">
+    {{ editing() ? 'Edytuj zadanie cykliczne' : 'Nowe zadanie cykliczne' }}
+  </h1>
+
+  @if (loadFailed()) {
+  <div
+    class="lh-recurring-task-editor__state"
+    data-testid="recurring-load-error"
+  >
+    <p>Nie udało się wczytać zadania cyklicznego.</p>
+    <p-button
+      label="Spróbuj ponownie"
+      size="small"
+      severity="secondary"
+      (onClick)="reload()"
+    />
+  </div>
+  } @else if (loading()) {
+  <p class="lh-recurring-task-editor__state" data-testid="recurring-loading">
+    Ładowanie…
+  </p>
+  } @else if (missing()) {
+  <p class="lh-recurring-task-editor__state" data-testid="recurring-missing">
+    Tego zadania cyklicznego już nie ma.
+  </p>
+  } @else {
+  <form
+    class="lh-recurring-task-editor__form"
+    novalidate
+    (submit)="submit($event)"
+    data-testid="recurring-form"
+  >
+    <div class="lh-recurring-task-editor__fields">
+      <label class="lh-recurring-task-editor__field">
+        <span class="lh-recurring-task-editor__label">Nazwa</span>
+        <input
+          pInputText
+          type="text"
+          placeholder="np. Sprawdź finanse"
+          autocomplete="off"
+          [formField]="taskForm.title"
+          data-testid="recurring-title"
+        />
+        @if (taskForm.title().touched()) { @for (error of
+        taskForm.title().errors(); track error.kind) {
+        <span class="lh-error" data-testid="recurring-title-error">
+          {{ error.message }}
+        </span>
+        } }
+      </label>
+
+      <label class="lh-recurring-task-editor__field">
+        <span class="lh-recurring-task-editor__label"
+          >Notatka (opcjonalnie)</span
+        >
+        <textarea
+          pTextarea
+          rows="2"
+          [autoResize]="true"
+          placeholder="np. Wyciągi z obu kont"
+          [formField]="taskForm.note"
+          data-testid="recurring-note"
+        ></textarea>
+        @for (error of taskForm.note().errors(); track error.kind) {
+        <span class="lh-error" data-testid="recurring-note-error">
+          {{ error.message }}
+        </span>
+        }
+      </label>
+
+      <div class="lh-recurring-task-editor__field">
+        <span class="lh-recurring-task-editor__label">Rytm</span>
+        <lh-rhythm-editor [formField]="taskForm.rhythm" />
+        @if (rhythmIsValid()) {
+        <p
+          class="lh-recurring-task-editor__hint"
+          data-testid="recurring-schedule"
+        >
+          {{ taskForm.rhythm().value() | rhythmLabel }} — trafia do planu w te
+          dni.
+        </p>
+        } @else if (taskForm.rhythm().touched()) { @for (error of
+        taskForm.rhythm().errors(); track error.kind) {
+        <p class="lh-error" data-testid="recurring-rhythm-error">
+          {{ error.message }}
+        </p>
+        } }
+      </div>
+
+      <div class="lh-recurring-task-editor__field">
+        <span class="lh-recurring-task-editor__label"
+          >Odwołanie do rutyny (opcjonalnie)</span
+        >
+        <p-select
+          [options]="routines.value()"
+          optionLabel="name"
+          optionValue="id"
+          placeholder="Bez odwołania"
+          [showClear]="true"
+          [formField]="$any(taskForm.routineId)"
+          [fluid]="true"
+          appendTo="body"
+          ariaLabel="Odwołanie do rutyny"
+          data-testid="recurring-routine"
+        />
+        <p class="lh-recurring-task-editor__hint">
+          <i class="pi pi-bolt" aria-hidden="true"></i>
+          Zadanie odhaczy się samo, gdy tego dnia ukończysz tę rutynę.
+        </p>
+      </div>
+
+      @if (apiError(); as message) {
+      <p class="lh-error" role="alert" data-testid="recurring-api-error">
+        {{ message }}
+      </p>
+      }
+    </div>
+
+    <div class="lh-recurring-task-editor__footer">
+      @if (editing()) {
+      <p-button
+        type="button"
+        icon="pi pi-trash"
+        severity="danger"
+        [text]="true"
+        ariaLabel="Usuń zadanie cykliczne"
+        title="Usuń"
+        [loading]="deleting()"
+        (onClick)="confirmDelete($event)"
+        data-testid="recurring-delete"
+      />
+      }
+      <p-button
+        type="button"
+        label="Anuluj"
+        severity="secondary"
+        (onClick)="back()"
+        data-testid="recurring-cancel"
+      />
+      <p-button
+        type="submit"
+        class="lh-recurring-task-editor__submit"
+        [label]="editing() ? 'Zapisz zmiany' : 'Dodaj zadanie'"
+        icon="pi pi-check"
+        [fluid]="true"
+        [loading]="saving()"
+        data-testid="recurring-submit"
+      />
+    </div>
+  </form>
+  }
+
+  <p-confirmpopup />
+</div>

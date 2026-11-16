@@ -73,3 +73,38 @@
 @mixin numeric {
   font-variant-numeric: tabular-nums;
 }
+
+// Small rounded tag in a row's meta line (Plan dnia: Rytm, Odwołanie,
+// nadrobione). Tints come from `meta-chip-tint`.
+@mixin meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--lh-track);
+
+  .pi {
+    font-size: 0.625rem;
+  }
+}
+
+// A `meta-chip` tinted with a theme colour (`var(--p-primary-color)`, `var(--lh-warning)`).
+@mixin meta-chip-tint($color) {
+  background: color-mix(in srgb, #{$color} 16%, transparent);
+  color: $color;
+}
+
+// A form's action bar pinned to the bottom of the viewport (above the phone
+// tab-bar) while the fields scroll — the prototypes' sticky footer.
+@mixin sticky-form-footer {
+  position: sticky;
+  bottom: var(--lh-tabbar-h);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--p-content-border-color);
+  background: var(--p-content-background);
+}
