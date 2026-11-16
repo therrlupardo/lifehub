@@ -91,31 +91,70 @@
         (submit)="$event.preventDefault(); addTask()"
         data-testid="day-plan-add"
       >
-        <input
-          pInputText
-          class="lh-day-plan__add-input"
-          name="title"
-          autocomplete="off"
-          placeholder="Dodaj zadanie…"
-          aria-label="Nowe zadanie"
-          maxlength="200"
-          [value]="newTitle()"
-          (input)="newTitle.set($any($event.target).value)"
-          data-testid="day-plan-add-title"
-        />
-        <!-- region #124: "Powtarzaj…" (Rytm) toggle of the add form goes here -->
+        <div class="lh-day-plan__add-row">
+          <input
+            pInputText
+            class="lh-day-plan__add-input"
+            name="title"
+            autocomplete="off"
+            [placeholder]="repeat() ? 'Nowe zadanie cykliczne…' : 'Dodaj zadanie…'"
+            aria-label="Nowe zadanie"
+            [attr.maxlength]="titleMaxLength"
+            [value]="newTitle()"
+            (input)="newTitle.set($any($event.target).value)"
+            data-testid="day-plan-add-title"
+          />
+          <!-- region #124: "Powtarzaj…" turns the new Zadanie into a Zadanie cykliczne -->
+          <button
+            pButton
+            type="button"
+            [outlined]="!repeat()"
+            [attr.aria-pressed]="repeat()"
+            aria-label="Powtarzaj…"
+            title="Powtarzaj…"
+            (click)="toggleRepeat()"
+            data-testid="day-plan-add-repeat"
+          >
+            <i class="pi pi-replay" pButtonIcon></i>
+          </button>
+          <!-- endregion -->
+          <p-button
+            type="submit"
+            icon="pi pi-plus"
+            [ariaLabel]="repeat() ? 'Dodaj zadanie cykliczne' : 'Dodaj zadanie'"
+            [title]="repeat() ? 'Dodaj zadanie cykliczne' : 'Dodaj zadanie'"
+            [loading]="editor.adding()"
+            [disabled]="!canAdd()"
+            data-testid="day-plan-add-submit"
+          />
+        </div>
+        <!-- region #124: Rytm of the new Zadanie cykliczne -->
+        @if (repeat()) {
+        <div class="lh-day-plan__repeat" data-testid="day-plan-add-rhythm">
+          <lh-rhythm-editor [(value)]="newRhythm" />
+          @if (rhythmIsValid()) {
+          <p class="lh-day-plan__repeat-hint">
+            Zadanie cykliczne: {{ newRhythm() | rhythmLabel }} — trafi do planu
+            w te dni.
+          </p>
+          } @else {
+          <p class="lh-error">Wybierz co najmniej jeden dzień.</p>
+          }
+        </div>
+        }
         <!-- endregion -->
-        <p-button
-          type="submit"
-          icon="pi pi-plus"
-          ariaLabel="Dodaj zadanie"
-          title="Dodaj zadanie"
-          [loading]="editor.adding()"
-          [disabled]="newTitle().trim() === ''"
-          data-testid="day-plan-add-submit"
-        />
       </form>
-      }
+      @if (addedRecurring(); as title) {
+      <p
+        class="lh-day-plan__repeat-hint lh-day-plan__added"
+        role="status"
+        data-testid="day-plan-added-recurring"
+      >
+        <i class="pi pi-replay" aria-hidden="true"></i> Dodano zadanie cykliczne
+        „{{ title }}”.
+        <a routerLink="/day-plan/recurring">Zadania cykliczne</a>
+      </p>
+      } }
     </div>
   </section>
   } } @if (emptyNote(); as note) {

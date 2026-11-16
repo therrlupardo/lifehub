@@ -10,6 +10,7 @@ export function makeTask(overrides: Partial<TaskView> = {}): TaskView {
     status: 'todo',
     recurringTaskId: null,
     copiedFromId: null,
+    ref: null,
     ...overrides,
   };
 }

@@ -72,18 +72,8 @@
     font-size: 0.875rem;
   }
 
-  // Pinned to the bottom of the viewport (above the phone tab-bar) while the
-  // fields scroll — the prototype's sticky footer.
   &__footer {
-    position: sticky;
-    bottom: var(--lh-tabbar-h);
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 0;
-    border-top: 1px solid var(--p-content-border-color);
-    background: var(--p-content-background);
+    @include sticky-form-footer;
   }
 
   &__submit {

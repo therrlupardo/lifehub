@@ -10,9 +10,12 @@ import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   calendarDaysInRange,
+  isValidRhythm,
   polishCalendarDay,
   shiftCalendarDay,
+  TASK_TITLE_MAX_LENGTH,
   type DaySummaryView,
+  type Rhythm,
   type TaskStatus,
   type TaskView,
 } from '@lifehub/domain';
@@ -22,6 +25,8 @@ import { ConfirmPopup } from 'primeng/confirmpopup';
 import { InputTextModule } from 'primeng/inputtext';
 import { map } from 'rxjs';
 import { BackLink } from '../../shared/back-link/back-link';
+import { RhythmEditor } from '../../shared/rhythm-editor/rhythm-editor';
+import { RhythmLabelPipe } from '../../shared/rhythm-label/rhythm-label.pipe';
 import { DayAxis } from '../day-axis/day-axis';
 import { dayHeadingLabel } from '../day-plan-calendar';
 import { DayPlanEditor } from '../day-plan-editor';
@@ -53,7 +58,8 @@ const GROUP_TITLES: readonly { status: TaskStatus; title: string }[] = [
  * and `/day-plan/:date`: the day axis on top, then the day's Zadania grouped
  * into Do zrobienia / Zrobione / Pominięte. Today's Zadania tick, skip, take a
  * note or go away, and new one-offs are added under Do zrobienia; tomorrow
- * and later can be prepared the same way (no skipping ahead). Past days are
+ * and later can be prepared the same way (no skipping ahead); "Powtarzaj…"
+ * makes the new one a Zadanie cykliczne with a Rytm instead (#124). Past days are
  * read-only (decision #106). Settings at the bottom lead to the Zadania
  * cykliczne (#124) and will hold the Plan dnia reminders (#126).
  */
@@ -66,6 +72,8 @@ const GROUP_TITLES: readonly { status: TaskStatus; title: string }[] = [
     DayAxis,
     EveningPlanningBanner,
     InputTextModule,
+    RhythmEditor,
+    RhythmLabelPipe,
     RouterLink,
     TaskRow,
   ],
@@ -144,11 +152,51 @@ export class DayPlanScreen {
     })),
   );
 
+  // endregion
+
+  // region add form
+
+  protected readonly titleMaxLength = TASK_TITLE_MAX_LENGTH;
   protected readonly newTitle = signal('');
+  /** "Powtarzaj…" is on: the add form creates a Zadanie cykliczne. */
+  protected readonly repeat = signal(false);
+  protected readonly newRhythm = signal<Rhythm>({ type: 'daily' });
+  /** Title of the Zadanie cykliczne just added — confirmed under the form. */
+  protected readonly addedRecurring = signal<string | null>(null);
+
+  protected readonly rhythmIsValid = computed(() =>
+    isValidRhythm(this.newRhythm()),
+  );
+  protected readonly canAdd = computed(
+    () =>
+      this.newTitle().trim() !== '' && (!this.repeat() || this.rhythmIsValid()),
+  );
+
+  protected toggleRepeat(): void {
+    this.repeat.update((repeat) => !repeat);
+  }
 
   protected addTask(): void {
-    this.editor.add(this.newTitle(), () => this.newTitle.set(''));
+    if (!this.canAdd()) return;
+    const title = this.newTitle().trim();
+    this.addedRecurring.set(null);
+    if (!this.repeat()) {
+      this.editor.add(title, () => this.newTitle.set(''));
+      return;
+    }
+    this.editor.addRecurring(title, this.newRhythm(), () => {
+      this.newTitle.set('');
+      this.repeat.set(false);
+      this.newRhythm.set({ type: 'daily' });
+      this.addedRecurring.set(title);
+      // Other days of the axis count the new template's occurrences too.
+      this.summaries.reload();
+    });
   }
+
+  // endregion
+
+  // region task actions
 
   protected saveNote(task: TaskView, note: string, row: TaskRow): void {
     this.editor.saveNote(task, note, () => row.collapse());

@@ -1,6 +1,7 @@
 import { inject, signal, type WritableResource } from '@angular/core';
 import type {
   DayPlanView,
+  Rhythm,
   TaskStatus,
   TaskView,
   UpdateTaskRequest,
@@ -11,8 +12,8 @@ import { DayPlanService } from './day-plan.service';
 import { checkedStatus, replaceTask } from './day-plan-tasks';
 
 /**
- * Edits of one loaded Plan dnia: ticking, skipping, notes, adding and removing
- * Zadania. Each call goes to the API and, once it answers, patches the loaded
+ * Edits of one loaded Plan dnia: ticking, skipping, notes, adding (one-off or
+ * as a Zadanie cykliczne) and removing Zadania. Each call goes to the API and, once it answers, patches the loaded
  * plan in place — no reload, so the list does not flicker. Shared by the
  * Kokpit tile and the day plan screen (and the Wieczorne planowanie wizard,
  * #123). Construct it in an injection context (a field initializer).
@@ -59,12 +60,12 @@ export class DayPlanEditor {
   /** Appends a one-off Zadanie to the plan; `onAdded` runs once it exists. */
   add(title: string, onAdded?: () => void): void {
     const plan = this.plan.value();
-    const trimmed = title.trim();
-    if (!plan || trimmed === '' || this.adding()) return;
-    this.adding.set(true);
-    this.error.set(null);
-    this.api.createTask(plan.date, { title: trimmed }).subscribe({
-      next: (created) => {
+    if (!plan) return;
+    this.runAdd(
+      title,
+      (trimmed) => this.api.createTask(plan.date, { title: trimmed }),
+      'Nie udało się dodać zadania.',
+      (created) => {
         this.plan.update(
           (current) =>
             current && {
@@ -73,14 +74,26 @@ export class DayPlanEditor {
               tasks: [...current.tasks, created],
             },
         );
-        this.adding.set(false);
         onAdded?.();
       },
-      error: (error: unknown) => {
-        this.error.set(apiErrorMessage(error, 'Nie udało się dodać zadania.'));
-        this.adding.set(false);
+    );
+  }
+
+  /**
+   * Creates a Zadanie cykliczne ("Powtarzaj…", #124) instead of a one-off and
+   * reloads the plan — its occurrence lands there when the Rytm includes the
+   * day (materialized on read). `onAdded` runs once the template exists.
+   */
+  addRecurring(title: string, rhythm: Rhythm, onAdded?: () => void): void {
+    this.runAdd(
+      title,
+      (trimmed) => this.api.createRecurringTask({ title: trimmed, rhythm }),
+      'Nie udało się dodać zadania cyklicznego.',
+      () => {
+        this.plan.reload();
+        onAdded?.();
       },
-    });
+    );
   }
 
   remove(task: TaskView): void {
@@ -122,6 +135,29 @@ export class DayPlanEditor {
         onSaved?.();
       },
     );
+  }
+
+  /** One add at a time, of a non-blank title; `adding` covers the request. */
+  private runAdd<Result>(
+    title: string,
+    create: (trimmed: string) => Observable<Result>,
+    failure: string,
+    onSuccess: (result: Result) => void,
+  ): void {
+    const trimmed = title.trim();
+    if (trimmed === '' || this.adding()) return;
+    this.adding.set(true);
+    this.error.set(null);
+    create(trimmed).subscribe({
+      next: (result) => {
+        this.adding.set(false);
+        onSuccess(result);
+      },
+      error: (error: unknown) => {
+        this.error.set(apiErrorMessage(error, failure));
+        this.adding.set(false);
+      },
+    });
   }
 
   private run<Result>(

@@ -20,7 +20,7 @@ import type { TaskStatus } from '@lifehub/domain';
       class="lh-task-check"
       [class.lh-task-check--done]="status() === 'done'"
       [class.lh-task-check--skipped]="status() === 'skipped'"
-      [disabled]="disabled()"
+      [disabled]="disabled() || lockedReason() !== null"
       [attr.aria-pressed]="status() === 'done'"
       [attr.aria-label]="label()"
       [title]="label()"
@@ -46,12 +46,19 @@ export class TaskCheck {
   /** Title of the Zadanie, for the accessible name. */
   readonly taskTitle = input.required<string>();
   readonly disabled = input(false);
+  /**
+   * Why the check cannot be changed (e.g. the Odwołanie was done that day) —
+   * replaces the action in the accessible name and tooltip.
+   */
+  readonly lockedReason = input<string | null>(null);
 
   readonly toggled = output<void>();
 
-  protected readonly label = computed(() =>
-    this.status() === 'done'
+  protected readonly label = computed(() => {
+    const reason = this.lockedReason();
+    if (reason) return `${this.taskTitle()} — ${reason}`;
+    return this.status() === 'done'
       ? `Odznacz: ${this.taskTitle()}`
-      : `Zrobione: ${this.taskTitle()}`,
-  );
+      : `Zrobione: ${this.taskTitle()}`;
+  });
 }

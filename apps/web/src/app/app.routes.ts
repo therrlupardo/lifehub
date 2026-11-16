@@ -175,15 +175,27 @@ export const appRoutes: Route[] = [
         } satisfies ErrorPageData,
       },
       {
-        // Placeholder until the Zadania cykliczne screen (#124) replaces this
-        // entry; the day plan settings already link here.
+        // Zadania cykliczne (#124), linked from the day plan settings.
         path: 'day-plan/recurring',
-        component: ErrorPage,
-        data: {
-          icon: 'pi pi-replay',
-          title: 'Zadania cykliczne',
-          message: 'Ten ekran jest w przygotowaniu.',
-        } satisfies ErrorPageData,
+        loadComponent: () =>
+          import('./day-plan/recurring-tasks/recurring-tasks').then(
+            (m) => m.RecurringTasks,
+          ),
+      },
+      {
+        // Add / edit a Zadanie cykliczne (#124).
+        path: 'day-plan/recurring/new',
+        loadComponent: () =>
+          import('./day-plan/recurring-task-editor/recurring-task-editor').then(
+            (m) => m.RecurringTaskEditor,
+          ),
+      },
+      {
+        path: 'day-plan/recurring/:id/edit',
+        loadComponent: () =>
+          import('./day-plan/recurring-task-editor/recurring-task-editor').then(
+            (m) => m.RecurringTaskEditor,
+          ),
       },
       {
         // The Plan dnia of one day, picked on the axis. Declared after the

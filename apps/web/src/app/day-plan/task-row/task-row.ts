@@ -6,6 +6,7 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { TaskView } from '@lifehub/domain';
 import { ButtonModule } from 'primeng/button';
 import { TextareaModule } from 'primeng/textarea';
@@ -23,15 +24,17 @@ export interface TaskRowPermissions {
 
 /**
  * One Zadanie on the day plan screen: the round check, the title with its
- * kind (Zadanie cykliczne, Nadrobienie) and a note preview, and a skip /
- * restore action. Tapping the title unfolds the note — editable together with
+ * kind (Zadanie cykliczne, Nadrobienie), its Odwołanie (#125) and a note
+ * preview, then "otwórz" for an Odwołanie and a skip / restore action. A
+ * Zadanie whose Odwołanie was done that day reads done and its check is
+ * locked — the finished session wins over a manual untick (decision #103). Tapping the title unfolds the note — editable together with
  * removal when `permissions.edit`, read-only otherwise. The row only asks;
  * the parent talks to the API.
  */
 @Component({
   // Rows go in a `role="list"` container.
   selector: 'lh-task-row',
-  imports: [ButtonModule, TaskCheck, TextareaModule],
+  imports: [ButtonModule, RouterLink, TaskCheck, TextareaModule],
   templateUrl: './task-row.html',
   styleUrl: './task-row.scss',
   encapsulation: ViewEncapsulation.None,
@@ -56,6 +59,11 @@ export class TaskRow {
 
   protected readonly expanded = signal(false);
   protected readonly noteDraft = signal('');
+
+  /** Why the check is locked: the Odwołanie's routine was done that day. */
+  protected readonly refDoneReason = computed(() =>
+    this.task().ref?.done ? 'odhaczone samo: rutyna ukończona tego dnia' : null,
+  );
 
   protected readonly noteChanged = computed(
     () => this.noteDraft().trim() !== (this.task().note ?? ''),
