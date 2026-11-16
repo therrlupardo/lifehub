@@ -8,13 +8,22 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
-import { applyWhen, form, FormField, validate } from '@angular/forms/signals';
 import {
+  applyWhen,
+  form,
+  FormField,
+  maxLength,
+  validate,
+} from '@angular/forms/signals';
+import {
+  CUSTOM_REMINDER_BODY_MAX_LENGTH,
+  CUSTOM_REMINDER_TITLE_MAX_LENGTH,
   formatRoutineSummary,
   isValidRhythm,
   NOTIFICATION_TIMES,
   routineSummary,
   type NotificationKind,
+  type NotificationTarget,
   type NotificationRuleRequest,
   type NotificationRuleView,
   type Rhythm,
@@ -23,20 +32,25 @@ import {
 import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmPopup } from 'primeng/confirmpopup';
+import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { Observable } from 'rxjs';
 import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { RhythmEditor } from '../../shared/rhythm-editor/rhythm-editor';
 import { RhythmLabelPipe } from '../../shared/rhythm-label/rhythm-label.pipe';
 import type { RoutineDto } from '../../training/training.service';
+import {
+  NOTIFICATION_TARGET_LABELS,
+  NOTIFICATION_TARGET_OPTIONS,
+} from '../notification-targets';
 import { NotificationsService } from '../notifications.service';
 
 // region model
 
 /**
  * Every kind's fields side by side in one signal-form model; only the edited
- * kind's fields are validated and reach the request. A new kind (`custom` in
- * #120, the Plan dnia ones in #126) adds its fields here, a `@case` in the
+ * kind's fields are validated and reach the request. A new kind (the Plan
+ * dnia ones in #126) adds its fields here, a `@case` in the
  * template and a branch in the `switch`es below — the timing part (hour,
  * minute, Rytm), the preview frame and the footer stay as they are.
  */
@@ -46,6 +60,12 @@ interface ReminderFormModel {
   rhythm: Rhythm;
   /** `routine`: the routine the reminder starts. */
   routineId: string | null;
+  /** `custom`: Treść — the push title. */
+  title: string;
+  /** `custom`: Dopisek — the push body, may stay empty. */
+  body: string;
+  /** `custom`: the screen a tap opens. */
+  target: NotificationTarget;
 }
 
 /** What the notification preview shows. */
@@ -73,6 +93,9 @@ function newRuleModel(): ReminderFormModel {
     ...splitTime(DEFAULT_TIME),
     rhythm: { type: 'daily' },
     routineId: null,
+    title: '',
+    body: '',
+    target: 'dashboard',
   };
 }
 
@@ -81,6 +104,10 @@ function modelOfRule(rule: NotificationRuleView): ReminderFormModel {
   switch (rule.kind) {
     case 'routine':
       return { ...newRuleModel(), ...timing, routineId: rule.routineId };
+    case 'custom': {
+      const { title, body, target } = rule;
+      return { ...newRuleModel(), ...timing, title, body, target };
+    }
   }
 }
 
@@ -89,7 +116,8 @@ function modelOfRule(rule: NotificationRuleView): ReminderFormModel {
 /**
  * The one add / edit form of a Przypomnienie (#107 variant C, #119), shared
  * by every kind: hour + minutes on the 15-minute grid, Rytm, the kind's own
- * fields (`routine` → which routine), a preview of the push and a sticky
+ * fields (`routine` → which routine; `custom` → Treść, Dopisek, "Dotknięcie
+ * otwiera"), a preview of the push and a sticky
  * footer with "Usuń" when editing. Saves and deletes through
  * `NotificationsService`, shows API rejections inline; the host leaves on
  * `saved` / `deleted` / `cancelled`.
@@ -100,6 +128,7 @@ function modelOfRule(rule: NotificationRuleView): ReminderFormModel {
     FormField,
     ButtonModule,
     ConfirmPopup,
+    InputTextModule,
     SelectModule,
     RhythmEditor,
     RhythmLabelPipe,
@@ -126,6 +155,7 @@ export class ReminderForm {
   // region state
   protected readonly hourOptions = HOURS;
   protected readonly minuteOptions = MINUTES;
+  protected readonly targetOptions = NOTIFICATION_TARGET_OPTIONS;
 
   /** Reset from the inputs, so the form follows the rule it edits. */
   private readonly model = linkedSignal<ReminderFormModel>(() => {
@@ -150,6 +180,23 @@ export class ReminderForm {
         );
       },
     );
+    applyWhen(
+      path,
+      () => this.kind() === 'custom',
+      (customPath) => {
+        validate(customPath.title, ({ value }) =>
+          value().trim()
+            ? undefined
+            : { kind: 'required', message: 'Wpisz treść przypomnienia.' },
+        );
+        maxLength(customPath.title, CUSTOM_REMINDER_TITLE_MAX_LENGTH, {
+          message: `Treść może mieć najwyżej ${CUSTOM_REMINDER_TITLE_MAX_LENGTH} znaków.`,
+        });
+        maxLength(customPath.body, CUSTOM_REMINDER_BODY_MAX_LENGTH, {
+          message: `Dopisek może mieć najwyżej ${CUSTOM_REMINDER_BODY_MAX_LENGTH} znaków.`,
+        });
+      },
+    );
   });
 
   protected readonly time = computed(() => {
@@ -164,6 +211,8 @@ export class ReminderForm {
     switch (this.kind()) {
       case 'routine':
         return this.routinePreview();
+      case 'custom':
+        return this.customPreview();
     }
   });
 
@@ -235,6 +284,8 @@ export class ReminderForm {
     switch (this.kind()) {
       case 'routine':
         return { ...model, routineId: this.routines()[0]?.id ?? null };
+      case 'custom':
+        return model;
     }
   }
 
@@ -254,9 +305,18 @@ export class ReminderForm {
         };
   }
 
+  private customPreview(): ReminderPreview {
+    const { title, body, target } = this.model();
+    return {
+      title: title.trim() || 'Treść przypomnienia',
+      body: body.trim(),
+      opens: NOTIFICATION_TARGET_LABELS[target],
+    };
+  }
+
   /** The create body of the edited kind — only that kind's fields. */
   private request(): NotificationRuleRequest {
-    const { rhythm, routineId } = this.model();
+    const { rhythm, routineId, title, body, target } = this.model();
     const timing = {
       rhythm,
       time: this.time(),
@@ -265,6 +325,14 @@ export class ReminderForm {
     switch (this.kind()) {
       case 'routine':
         return { kind: 'routine', ...timing, routineId: routineId as string };
+      case 'custom':
+        return {
+          kind: 'custom',
+          ...timing,
+          title: title.trim(),
+          body: body.trim(),
+          target,
+        };
     }
   }
 
@@ -276,6 +344,10 @@ export class ReminderForm {
       case 'routine': {
         const { rhythm, time, enabled, routineId } = request;
         return { rhythm, time, enabled, routineId };
+      }
+      case 'custom': {
+        const { rhythm, time, enabled, title, body, target } = request;
+        return { rhythm, time, enabled, title, body, target };
       }
     }
   }

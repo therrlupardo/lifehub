@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import type { RoutineNotificationRuleRequest } from '@lifehub/domain';
 import {
   type CreateNotificationRuleDto,
   type PushSubscriptionDto,
@@ -10,7 +11,7 @@ import {
   validateUpdateNotificationRule,
 } from './notifications.dto';
 
-const validRule: CreateNotificationRuleDto = {
+const validRule: RoutineNotificationRuleRequest = {
   kind: 'routine',
   routineId: 'r1',
   rhythm: { type: 'weekdays', weekdays: [0, 6] },
@@ -24,7 +25,7 @@ const validSubscription: PushSubscriptionDto = {
 };
 
 describe('validateCreateNotificationRule', () => {
-  it.each<[string, Partial<CreateNotificationRuleDto>]>([
+  it.each<[string, Partial<RoutineNotificationRuleRequest>]>([
     ['a weekdays rule', {}],
     ['a daily rule', { rhythm: { type: 'daily' } }],
     [
@@ -40,7 +41,11 @@ describe('validateCreateNotificationRule', () => {
   });
 
   it.each<[string, Record<string, unknown>]>([
-    ['an unknown kind', { kind: 'custom' }],
+    ['an unknown kind', { kind: 'weigh-in' }],
+    [
+      'custom fields on a routine rule',
+      { title: 'Podlej kwiaty', target: 'dashboard' },
+    ],
     ['a missing kind', { kind: undefined }],
     ['a missing routine', { routineId: ' ' }],
     ['minutes off the 15-minute grid', { time: '08:10' }],
@@ -61,6 +66,47 @@ describe('validateCreateNotificationRule', () => {
   });
 });
 
+describe('validateCreateNotificationRule — custom', () => {
+  const validCustom: CreateNotificationRuleDto = {
+    kind: 'custom',
+    title: 'Podlej kwiaty',
+    body: '',
+    target: 'dashboard',
+    rhythm: { type: 'weekdays', weekdays: [5] },
+    time: '10:00',
+    enabled: true,
+  };
+
+  it('accepts a custom rule with or without a Dopisek', () => {
+    expect(() => validateCreateNotificationRule(validCustom)).not.toThrow();
+    expect(() =>
+      validateCreateNotificationRule({
+        ...validCustom,
+        body: 'Te na parapecie',
+        target: 'day-plan',
+      }),
+    ).not.toThrow();
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['a blank title', { title: '  ' }],
+    ['a missing title', { title: undefined }],
+    ['a title over 80 characters', { title: 'a'.repeat(81) }],
+    ['a missing body', { body: undefined }],
+    ['a body over 200 characters', { body: 'a'.repeat(201) }],
+    ['a URL as the target', { target: '/goals' }],
+    ['an unknown target', { target: 'finance' }],
+    ['a routine on a custom rule', { routineId: 'r1' }],
+  ])('rejects %s', (_label, override) => {
+    expect(() =>
+      validateCreateNotificationRule({
+        ...validCustom,
+        ...override,
+      } as CreateNotificationRuleDto),
+    ).toThrow(BadRequestException);
+  });
+});
+
 describe('validateUpdateNotificationRule', () => {
   it('accepts a partial update', () => {
     expect(() =>
@@ -72,6 +118,20 @@ describe('validateUpdateNotificationRule', () => {
     expect(() =>
       validateUpdateNotificationRule({ rhythm: { type: 'daily' } }),
     ).not.toThrow();
+  });
+
+  it('validates the custom fields it carries', () => {
+    expect(() =>
+      validateUpdateNotificationRule({ title: 'Odczyt licznika', body: '' }),
+    ).not.toThrow();
+    expect(() => validateUpdateNotificationRule({ title: '' })).toThrow(
+      BadRequestException,
+    );
+    expect(() =>
+      validateUpdateNotificationRule({
+        target: 'https://example.com',
+      } as unknown as UpdateNotificationRuleDto),
+    ).toThrow(BadRequestException);
   });
 
   it('rejects an empty body', () => {
@@ -109,6 +169,7 @@ describe('validateNotificationKindFilter', () => {
   it('accepts no filter or a known kind, rejects anything else', () => {
     expect(() => validateNotificationKindFilter(undefined)).not.toThrow();
     expect(() => validateNotificationKindFilter('routine')).not.toThrow();
+    expect(() => validateNotificationKindFilter('custom')).not.toThrow();
     expect(() => validateNotificationKindFilter('weigh-in')).toThrow(
       BadRequestException,
     );

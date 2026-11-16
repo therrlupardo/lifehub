@@ -3,6 +3,39 @@
     margin-bottom: 1.25rem;
   }
 
+  &__title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  // Cog → "Powiadomienia" (#120).
+  &__settings {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 999px;
+    color: var(--p-text-muted-color);
+    text-decoration: none;
+
+    .pi {
+      font-size: 1.125rem;
+    }
+
+    &:hover {
+      background: var(--lh-nav-hover);
+      color: var(--p-text-color);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--lh-focus-ring);
+      outline-offset: 2px;
+    }
+  }
+
   &__title {
     margin: 0;
     font-size: 1.375rem;

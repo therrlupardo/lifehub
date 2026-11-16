@@ -317,7 +317,8 @@ model TrainingSession {
 /// the quarter-hourly scheduler asks the content provider of its `kind` for
 /// the text, and a provider returning nothing suppresses the push.
 /// Kind-specific references are nullable columns: `routine` rules point at a
-/// routine (deleting it deletes them); `custom` (#120) will add its own text.
+/// routine (deleting it deletes them); `custom` (#120) rules carry their own
+/// text and the key of the screen a tap opens (`target`, never a URL).
 /// Owned per-user.
 model NotificationRule {
   id        String   @id @default(uuid())
@@ -327,6 +328,9 @@ model NotificationRule {
   time      String // 'HH:MM', Europe/Warsaw, minutes 00/15/30/45
   enabled   Boolean  @default(true)
   routineId String? // set iff kind = 'routine'
+  title     String? // kind = 'custom': Treść, the push title (set iff custom)
+  body      String? // kind = 'custom': Dopisek, the push body (null = none)
+  target    String? // kind = 'custom': NotificationTarget key a tap opens (set iff custom)
   createdAt DateTime @default(now())
 
   user    User     @relation(fields: [userId], references: [id])

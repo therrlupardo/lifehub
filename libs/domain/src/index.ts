@@ -12,6 +12,7 @@ export * from './lib/training/routine-editing';
 export * from './lib/notifications/api';
 export * from './lib/notifications/rhythm';
 export * from './lib/notifications/notification-schedule';
+export * from './lib/notifications/custom-reminder';
 export * from './lib/day-plan/api';
 export * from './lib/day-plan/day-plan';
 export * from './lib/day-plan/task-ref';

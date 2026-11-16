@@ -9,8 +9,8 @@ Rozstrzygnięty na mapie [#100](https://github.com/therrlupardo/lifehub/issues/1
 #107), budowany w Etapie 3 [roadmapy](roadmap.md). Zbudowane już (#118): `NotificationRule`,
 Rytm, scheduler co kwadrans, rejestr dostawców z dostawcą `routine` i CRUD
 `/api/notifications/rules` — szczegóły w „Jak to działa (dziś)"; wspólny formularz z edytorem
-Rytmu (#119). Reszta (Poranny przegląd, Wieczorne planowanie, Własne Przypomnienia, ekran
-„Powiadomienia") jeszcze nie.
+Rytmu (#119); ekran „Powiadomienia" i Własne Przypomnienia (`kind=custom`, #120). Reszta
+(Poranny przegląd, Wieczorne planowanie) jeszcze nie.
 
 - **`NotificationRule { userId, kind, rhythm, time, enabled }`** zastępuje `ReminderRule`.
   Godzina z minutami co 15 min, scheduler tyka co kwadrans. **Rytm** wspólny z Zadaniami
@@ -37,20 +37,36 @@ Rytmu (#119). Reszta (Poranny przegląd, Wieczorne planowanie, Własne Przypomni
 ## Jak to działa (dziś)
 
 - **`NotificationRule`** (`kind` × Rytm × godzina `HH:MM` co 15 min, czas polski, `routineId`
-  dla `kind=routine`) i **`PushSubscription`** (jedno urządzenie) w bazie. Rytm to JSON
+  dla `kind=routine`; `title`, `body`, `target` dla `kind=custom`) i **`PushSubscription`** (jedno urządzenie) w bazie. Rytm to JSON
   `{ type: 'daily' }`, `{ type: 'weekdays', weekdays: [0–6] }` (0 = poniedziałek) albo
   `{ type: 'monthDays', days: [1–31 | 'last'] }`; typ i walidacja w `@lifehub/domain`
   (`Rhythm`, `isValidRhythm`, `rhythmIncludesDay`). Usunięcie (lub archiwizacja) rutyny usuwa jej
   reguły. Migracja `20261116120000_notification_rules` przeniosła każdą dawną `ReminderRule`
   jako `kind=routine` (maska dni → Rytm dni tygodnia, `hour` → `hour:00`) i usunęła starą tabelę.
-- **API**: `GET /api/notifications/rules[?kind=routine]`, `POST /api/notifications/rules`
-  (`{ kind, routineId, rhythm, time, enabled }`), `PATCH`/`DELETE /api/notifications/rules/:id`
-  (rodzaju nie da się zmienić). Ekran w aplikacji: **Trening → Przypomnienia**
-  (`/training/reminders`) — reguły `kind=routine`; dodawanie i edycja na osobnym ekranie
-  (`/training/reminders/new`, `/training/reminders/:id/edit`).
+- **Własne Przypomnienie** (`kind=custom`, #120, migracja `20261116180000_custom_notification_rules`):
+  Treść (`title`, wymagana, ≤ 80 znaków), Dopisek (`body`, opcjonalny, ≤ 200, pusty = `null`) i
+  „Dotknięcie otwiera" (`target`) — **klucz** ekranu z zamkniętej listy `NOTIFICATION_TARGETS`
+  (`dashboard` → `/`, `day-plan` → `/day-plan`, `training` → `/training/routines`, `goals` →
+  `/goals`; `notificationTargetPath` w `@lifehub/domain`), nigdy dowolny URL. CHECK w bazie: reguła
+  `custom` ma niepusty tytuł i znany cel, nie ma `routineId`; inne rodzaje nie mają kolumn `custom`.
+- **API**: `GET /api/notifications/rules[?kind=routine|custom]`, `POST /api/notifications/rules`
+  (`{ kind: 'routine', routineId, rhythm, time, enabled }` albo
+  `{ kind: 'custom', title, body, target, rhythm, time, enabled }`),
+  `PATCH`/`DELETE /api/notifications/rules/:id` (rodzaju nie da się zmienić; PATCH przyjmuje tylko
+  pola zapisanego rodzaju — `routineId` reguły `custom` to 400). Tekst jest przycinany.
+- **Ekrany w aplikacji.** **Powiadomienia** (`/notifications`, zębatka w nagłówku Kokpitu): karta
+  „To urządzenie" ze stanem (włączone / wyłączone / przestały działać / zablokowane /
+  nieobsługiwane / chwilowo niedostępne) i akcją naprawy, lista Własnych Przypomnień z „Dodaj"
+  (`/notifications/new`, `/notifications/:id/edit`) i skrót do przypomnień w modułach (Trening).
+  **Trening → Przypomnienia** (`/training/reminders`) — reguły `kind=routine`; dodawanie i edycja
+  na osobnym ekranie (`/training/reminders/new`, `/training/reminders/:id/edit`); stan urządzenia
+  jest tu tylko jednolinijkowym podsumowaniem prowadzącym do Powiadomień (karta z akcjami
+  przeniesiona tam w #120). Obie listy to wspólny komponent `lh-reminder-list` (wstrzymaj /
+  edytuj / usuń), karta urządzenia to `lh-push-device-card` (`compact` = podsumowanie).
 - **Formularz w aplikacji** (#119): jeden dla wszystkich rodzajów — `lh-reminder-form`
   (`apps/web/src/app/notifications/reminder-form/`, wejście `kind`): godzina + minuty
-  00/15/30/45, Rytm, pola rodzaju (rutyna: wybór rutyny), podgląd pusha, przyklejona stopka z
+  00/15/30/45, Rytm, pola rodzaju (rutyna: wybór rutyny; własne: Treść, Dopisek, „Dotknięcie
+  otwiera": Kokpit / Plan dnia / Trening / Cele), podgląd pusha, przyklejona stopka z
   „Usuń" przy edycji. Edytor Rytmu `lh-rhythm-editor` i opis Rytmu po polsku (`formatRhythm`,
   pipe `rhythmLabel`) leżą w `apps/web/src/app/shared/` — użyją ich też Zadania cykliczne.
 - **Scheduler** (`apps/scheduler`) co kwadrans UTC (= kwadrans polski) bierze włączone reguły,
@@ -58,7 +74,8 @@ Rytmu (#119). Reszta (Poranny przegląd, Wieczorne planowanie, Własne Przypomni
   `isNotificationRuleDue` w `@lifehub/domain`), i pyta **dostawcę treści** rodzaju reguły
   (`apps/scheduler/.../notifications/content/`, plik na rodzaj, rejestr
   `NotificationContentRegistry`) o `{ title, body, url }`; `null` = brak pusha. Dostawca podaje
-  też TTL i `tag` (rutyna: 6 h, `routine:<routineId>` — nowe zastępuje stare). Zmiana czasu:
+  też TTL i `tag` (rutyna: 6 h, `routine:<routineId>`; własne: 6 h, `custom:<ruleId>` — nowe
+  zastępuje stare). Zmiana czasu:
   przy przejściu na letni sloty 02:00–02:45 są wysyłane razem z 03:00, przy powrocie na zimowy
   powtórzona godzina 02:00–02:45 nic nie wysyła — każda reguła odpala raz. Bez tłumienia „już
   zrobiłem", bez ponowień; subskrypcje z odpowiedzią 404/410 są usuwane.
@@ -66,6 +83,8 @@ Rytmu (#119). Reszta (Poranny przegląd, Wieczorne planowanie, Własne Przypomni
   minut"). Payload w formacie service workera Angulara (`notification.data.onActionClick`) — tap
   otwiera `/training/routines/:id`, ekran startu rutyny (jedno dotknięcie „Rozpocznij" uruchamia
   odtwarzacz; gest jest potrzebny do odblokowania dźwięku).
+- **Treść własnego**: tytuł = Treść, treść = Dopisek (pusty, gdy brak), tap otwiera ścieżkę celu.
+  Bez tłumienia.
 - Aplikacja przy otwarciu odświeża subskrypcję urządzenia i pokazuje ostrzeżenie, jeśli
   powiadomienia włączone wcześniej na tym urządzeniu przestały działać.
 
@@ -91,6 +110,6 @@ na urządzeniu.
 
 - Push działa tylko w buildzie produkcyjnym (service worker) i przez HTTPS — lokalnie `nx serve`
   pokazuje „nieobsługiwane". Na Pixelu: zainstaluj PWA na ekranie głównym, potem włącz
-  powiadomienia w Przypomnieniach.
+  powiadomienia w Kokpit → Powiadomienia (zębatka).
 - Subskrypcja jest przypisana do adresu (origin) aplikacji. Nowy adres Quick Tunnela =
   ponowna instalacja PWA i ponowne włączenie powiadomień.

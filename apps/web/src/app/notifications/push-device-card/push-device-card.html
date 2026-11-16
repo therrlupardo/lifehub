@@ -1,0 +1,114 @@
+@if (compact()) {
+<a
+  class="lh-push-device lh-push-device--compact"
+  [class.lh-push-device--alert]="state() === 'lost'"
+  [routerLink]="notificationsPath"
+  data-testid="push-device-summary"
+>
+  @switch (state()) { @case ('on') {
+  <i class="pi pi-check-circle lh-push-device__ok" aria-hidden="true"></i>
+  <span class="lh-push-device__text"
+    >Powiadomienia włączone na tym urządzeniu</span
+  >
+  } @case ('off') {
+  <i class="pi pi-bell-slash" aria-hidden="true"></i>
+  <span class="lh-push-device__text"
+    >Powiadomienia wyłączone na tym urządzeniu</span
+  >
+  } @case ('lost') {
+  <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+  <span class="lh-push-device__text">Powiadomienia przestały działać</span>
+  } @case ('denied') {
+  <i class="pi pi-ban" aria-hidden="true"></i>
+  <span class="lh-push-device__text"
+    >Powiadomienia zablokowane w przeglądarce</span
+  >
+  } @case ('unconfigured') {
+  <i class="pi pi-info-circle" aria-hidden="true"></i>
+  <span class="lh-push-device__text">Powiadomienia chwilowo niedostępne</span>
+  } @default {
+  <i class="pi pi-info-circle" aria-hidden="true"></i>
+  <span class="lh-push-device__text"
+    >Powiadomienia działają w aplikacji zainstalowanej na telefonie</span
+  >
+  } }
+  <i class="pi pi-angle-right lh-push-device__more" aria-hidden="true"></i>
+</a>
+} @else {
+<section class="lh-push-device" data-testid="push-device">
+  <h2 class="lh-push-device__title">
+    <i class="pi pi-mobile" aria-hidden="true"></i> To urządzenie
+  </h2>
+  @switch (state()) { @case ('unsupported') {
+  <p class="lh-push-device__note" data-testid="push-unsupported">
+    Powiadomienia działają w aplikacji zainstalowanej na telefonie (Dodaj do
+    ekranu głównego).
+  </p>
+  } @case ('unconfigured') {
+  <p class="lh-push-device__note" data-testid="push-unconfigured">
+    Powiadomienia są chwilowo niedostępne. Spróbuj ponownie później.
+  </p>
+  } @case ('denied') {
+  <p class="lh-push-device__note" data-testid="push-denied">
+    Powiadomienia są zablokowane dla tej strony. Odblokuj je w ustawieniach
+    przeglądarki i wróć tutaj.
+  </p>
+  } @case ('lost') {
+  <p class="lh-error" role="alert" data-testid="push-lost">
+    Powiadomienia były tu włączone, ale przestały działać — przypomnienia nie
+    docierają. Włącz je ponownie.
+  </p>
+  <div class="lh-push-device__actions">
+    <p-button
+      label="Zapomnij to urządzenie"
+      severity="secondary"
+      [text]="true"
+      size="small"
+      (onClick)="forget()"
+      data-testid="push-forget"
+    />
+    <p-button
+      label="Włącz ponownie"
+      icon="pi pi-bell"
+      size="small"
+      [loading]="busy()"
+      (onClick)="enable()"
+      data-testid="push-enable"
+    />
+  </div>
+  } @case ('on') {
+  <p class="lh-push-device__note" data-testid="push-on">
+    <i class="pi pi-check-circle lh-push-device__ok" aria-hidden="true"></i>
+    Powiadomienia są włączone na tym urządzeniu.
+  </p>
+  <div class="lh-push-device__actions">
+    <p-button
+      label="Wyłącz"
+      icon="pi pi-bell-slash"
+      severity="secondary"
+      size="small"
+      [loading]="busy()"
+      (onClick)="disable()"
+      data-testid="push-disable"
+    />
+  </div>
+  } @case ('off') {
+  <p class="lh-push-device__note" data-testid="push-off">
+    Powiadomienia są wyłączone na tym urządzeniu.
+  </p>
+  <div class="lh-push-device__actions">
+    <p-button
+      label="Włącz powiadomienia"
+      icon="pi pi-bell"
+      size="small"
+      [loading]="busy()"
+      [disabled]="!vapid.hasValue()"
+      (onClick)="enable()"
+      data-testid="push-enable"
+    />
+  </div>
+  } } @if (error(); as message) {
+  <p class="lh-error" role="alert" data-testid="push-error">{{ message }}</p>
+  }
+</section>
+}

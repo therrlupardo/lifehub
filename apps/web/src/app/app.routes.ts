@@ -70,6 +70,30 @@ export const appRoutes: Route[] = [
           import('./goals/goal-form/goal-form').then((m) => m.GoalForm),
       },
       {
+        // "Powiadomienia" (#120), opened by the cog in the Kokpit header: this
+        // device's push state and the Własne Przypomnienia.
+        path: 'notifications',
+        loadComponent: () =>
+          import('./notifications/notification-settings/notification-settings').then(
+            (m) => m.NotificationSettings,
+          ),
+      },
+      {
+        // Add / edit a Własne Przypomnienie (#120) — the shared form, kind=custom.
+        path: 'notifications/new',
+        loadComponent: () =>
+          import('./notifications/custom-reminder-editor/custom-reminder-editor').then(
+            (m) => m.CustomReminderEditor,
+          ),
+      },
+      {
+        path: 'notifications/:id/edit',
+        loadComponent: () =>
+          import('./notifications/custom-reminder-editor/custom-reminder-editor').then(
+            (m) => m.CustomReminderEditor,
+          ),
+      },
+      {
         // Home-training module (Etap 2, ticket 003/012): routine list.
         path: 'training/routines',
         loadComponent: () =>
@@ -78,7 +102,8 @@ export const appRoutes: Route[] = [
           ),
       },
       {
-        // Web Push reminders (#20, #118): this device + routine NotificationRule CRUD. Declared
+        // Routine reminders (#20, #118): routine NotificationRule CRUD; the device's push
+        // state is a summary linking to /notifications (#120). Declared
         // before `training/routines/:id` only for readability — paths differ.
         path: 'training/reminders',
         loadComponent: () =>

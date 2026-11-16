@@ -1,3 +1,4 @@
+import type { NotificationTarget } from './custom-reminder';
 import type { Rhythm } from './rhythm';
 
 /**
@@ -9,10 +10,10 @@ import type { Rhythm } from './rhythm';
 
 /**
  * Kinds of Przypomnienie, each with its own content provider in the
- * scheduler. `morning-review` / `evening-planning` (#126) and `custom` (#120)
- * join this list with their providers.
+ * scheduler. `morning-review` / `evening-planning` (#126) join this list with
+ * their providers.
  */
-export const NOTIFICATION_KINDS = ['routine'] as const;
+export const NOTIFICATION_KINDS = ['routine', 'custom'] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -35,15 +36,33 @@ export interface RoutineNotificationRuleRequest extends NotificationRuleTiming {
   routineId: string;
 }
 
+/** A Własne Przypomnienie (#120) — static text and the screen a tap opens. */
+export interface CustomNotificationRuleRequest extends NotificationRuleTiming {
+  kind: 'custom';
+  /** Treść — the push title, non-blank (`isValidCustomReminderTitle`). */
+  title: string;
+  /** Dopisek — the push body; `''` for none. */
+  body: string;
+  /** "Dotknięcie otwiera" — a key of `NOTIFICATION_TARGETS`, not a URL. */
+  target: NotificationTarget;
+}
+
 /** Body of `POST /api/notifications/rules` — one shape per kind. */
-export type NotificationRuleRequest = RoutineNotificationRuleRequest;
+export type NotificationRuleRequest =
+  RoutineNotificationRuleRequest | CustomNotificationRuleRequest;
 
 /**
  * Body of `PATCH /api/notifications/rules/:id` — any subset of the timing
- * fields plus the kind's own fields. The kind itself never changes.
+ * fields plus the stored kind's own fields (a routine rule takes `routineId`,
+ * a custom one `title` / `body` / `target`). The kind itself never changes.
  */
 export type UpdateNotificationRuleRequest = Partial<
-  NotificationRuleTiming & { routineId: string }
+  NotificationRuleTiming & {
+    routineId: string;
+    title: string;
+    body: string;
+    target: NotificationTarget;
+  }
 >;
 
 /** A routine rule as listed by the API, with its routine's name. */
@@ -52,8 +71,14 @@ export interface RoutineNotificationRuleView extends RoutineNotificationRuleRequ
   routineName: string;
 }
 
+/** A Własne Przypomnienie as listed by the API. */
+export interface CustomNotificationRuleView extends CustomNotificationRuleRequest {
+  id: string;
+}
+
 /** A rule as listed by `GET /api/notifications/rules[?kind=…]`. */
-export type NotificationRuleView = RoutineNotificationRuleView;
+export type NotificationRuleView =
+  RoutineNotificationRuleView | CustomNotificationRuleView;
 
 // endregion
 
