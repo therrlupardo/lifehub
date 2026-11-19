@@ -36,12 +36,10 @@
       />
     </div>
     } @else if (todayTasks().length === 0) {
-    <p
-      class="lh-evening__card lh-evening__empty"
-      data-testid="evening-today-empty"
-    >
-      Na dziś nie było zadań.
-    </p>
+    <div class="lh-evening__empty" data-testid="evening-today-empty">
+      <i class="lh-evening__empty-icon pi pi-calendar" aria-hidden="true"></i>
+      <p class="lh-evening__empty-title">Na dziś nie było zadań.</p>
+    </div>
     } @else {
     <div class="lh-evening__card">
       <div class="lh-evening__list" role="list">
@@ -50,6 +48,8 @@
           [task]="task"
           [permissions]="todayPermissions"
           [busy]="todayEditor.busyIds().has(task.id)"
+          refAction="preview"
+          (refPreviewed)="previewedRef.set($event)"
           (toggled)="todayEditor.toggle(task)"
           (skipToggled)="toggleSkip(task)"
         />
@@ -86,12 +86,16 @@
       />
     </div>
     } @else if (suggestions().length === 0) {
-    <p
-      class="lh-evening__card lh-evening__empty"
-      data-testid="evening-catch-up-empty"
-    >
-      Nic do nadrobienia.
-    </p>
+    <div class="lh-evening__empty" data-testid="evening-catch-up-empty">
+      <i
+        class="lh-evening__empty-icon pi pi-check-circle"
+        aria-hidden="true"
+      ></i>
+      <p class="lh-evening__empty-title">Nic do nadrobienia.</p>
+      <p class="lh-evening__empty-hint">
+        Wszystko z ostatniego planu jest zrobione albo rozstrzygnięte.
+      </p>
+    </div>
     } @else {
     <p class="lh-evening__hint">
       Jednorazowe z ostatniego ułożonego planu. Odrzucone nie wrócą.
@@ -186,6 +190,8 @@
           [task]="task"
           [permissions]="tomorrowPermissions"
           [busy]="tomorrowEditor.busyIds().has(task.id)"
+          refAction="preview"
+          (refPreviewed)="previewedRef.set($event)"
           (toggled)="tomorrowEditor.toggle(task)"
           (noteSaved)="saveNote(task, $event, row)"
           (removed)="confirmRemove($event, task)"
@@ -193,7 +199,7 @@
         }
       </div>
       } @else {
-      <p class="lh-evening__empty" data-testid="evening-tomorrow-empty">
+      <p class="lh-evening__list-empty" data-testid="evening-tomorrow-empty">
         Na jutro nie ma jeszcze zadań.
       </p>
       }
@@ -267,10 +273,9 @@
     >
       <i class="pi pi-times" pButtonIcon></i>
     </a>
-    }
-    <span class="lh-evening__spacer"></span>
-    @if (step() === 'catch-up' && suggestions().length > 0) {
+    } @if (step() === 'catch-up' && suggestions().length > 0) {
     <p-button
+      class="lh-evening__skip"
       label="Pomiń"
       severity="secondary"
       [text]="true"
@@ -281,6 +286,7 @@
     />
     } @if (isLastStep()) {
     <p-button
+      class="lh-evening__primary"
       label="Zatwierdź"
       icon="pi pi-check"
       [loading]="approving()"
@@ -289,6 +295,7 @@
     />
     } @else {
     <p-button
+      class="lh-evening__primary"
       icon="pi pi-arrow-right"
       ariaLabel="Dalej"
       title="Dalej"
@@ -300,4 +307,9 @@
   </footer>
 
   <p-confirmpopup />
+  <lh-routine-preview
+    [routineId]="previewedRef()?.id ?? null"
+    [fallbackTitle]="previewedRef()?.title ?? ''"
+    (closed)="previewedRef.set(null)"
+  />
 </div>

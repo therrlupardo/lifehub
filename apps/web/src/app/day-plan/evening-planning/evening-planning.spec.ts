@@ -7,6 +7,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import type { CatchUpSuggestionView, DayPlanView } from '@lifehub/domain';
+import type { RoutineDto } from '../../training/training.service';
 import { awaitRequest } from '../../goals/goal-details/http-testing';
 import { makePlan, makeTask } from '../day-plan.fixture';
 import { EveningPlanning } from './evening-planning';
@@ -42,6 +43,43 @@ const TOMORROW_PLAN = makePlan({
   tasks: [
     makeTask({ id: 'plants', title: 'Podlać kwiaty', recurringTaskId: 'rt1' }),
   ],
+});
+
+const ROUTINE: RoutineDto = {
+  id: 'r1',
+  name: 'Rozciąganie 15 min',
+  type: 'stretching',
+  items: [
+    {
+      id: 'i1',
+      order: 0,
+      sets: 2,
+      durationS: 45,
+      reps: null,
+      restS: 15,
+      loadKg: null,
+      exercise: {
+        id: 'ex1',
+        name: 'Kot-krowa',
+        description: '',
+        bodyParts: [],
+        trainingTypes: ['stretching'],
+        helpUrl: null,
+      },
+    },
+  ],
+};
+
+const STRETCH = makeTask({
+  id: 'stretch',
+  title: 'Rozciąganie wieczorne',
+  ref: {
+    kind: 'routine',
+    id: 'r1',
+    title: 'Rozciąganie 15 min',
+    url: '/training/routines/r1',
+    done: false,
+  },
 });
 
 describe('EveningPlanning', () => {
@@ -289,5 +327,53 @@ describe('EveningPlanning', () => {
     await settle(fixture);
 
     expect(byTestId(fixture, 'evening-catch-up-error')).not.toBeNull();
+  });
+
+  it("previews an Odwołanie's routine read-only instead of linking to it", async () => {
+    const fixture = await render(makePlan({ tasks: [STRETCH] }));
+
+    const row = byTestId(fixture, 'task-row-stretch');
+    expect(row?.querySelector('[data-testid="task-row-ref-open"]')).toBeNull();
+    expect(row?.querySelector('a[href^="/training"]')).toBeNull();
+    row
+      ?.querySelector<HTMLElement>(
+        '[data-testid="task-row-ref-preview"] button',
+      )
+      ?.click();
+    TestBed.tick();
+    httpMock.expectOne('/api/training/routines/r1').flush(ROUTINE);
+    await settle(fixture);
+
+    const preview = document.body.querySelector<HTMLElement>(
+      '[data-testid="routine-preview"]',
+    );
+    expect(
+      document.body.querySelector('.p-dialog-title')?.textContent,
+    ).toContain('Rozciąganie 15 min');
+    expect(
+      preview?.querySelector('[data-testid="routine-preview-summary"]')
+        ?.textContent,
+    ).toContain('Rozciąganie, 1 ćwiczenie');
+    expect(
+      preview?.querySelector('[data-testid="routine-preview-items"]')
+        ?.textContent,
+    ).toContain('Kot-krowa');
+    expect(preview?.querySelector('button, a')).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/');
+  });
+
+  it('previews the routine on tomorrow too', async () => {
+    const fixture = await render();
+    await toCatchUp(fixture, []);
+    await toTomorrow(fixture, makePlan({ date: TOMORROW, tasks: [STRETCH] }));
+
+    expect(byTestId(fixture, 'task-row-ref-open')).toBeNull();
+    click(fixture, 'task-row-ref-preview');
+    httpMock.expectOne('/api/training/routines/r1').flush(ROUTINE);
+    await settle(fixture);
+
+    expect(
+      document.body.querySelector('[data-testid="routine-preview-items"]'),
+    ).not.toBeNull();
   });
 });

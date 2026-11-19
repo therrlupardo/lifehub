@@ -7,7 +7,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { TaskView } from '@lifehub/domain';
+import type { TaskRefView, TaskView } from '@lifehub/domain';
 import { ButtonModule } from 'primeng/button';
 import { TextareaModule } from 'primeng/textarea';
 import { TaskCheck } from '../task-check/task-check';
@@ -23,9 +23,16 @@ export interface TaskRowPermissions {
 }
 
 /**
+ * What the Odwołanie action does: `link` opens its object (the routine start
+ * screen), `preview` asks the host to show it read-only without leaving.
+ */
+type TaskRowRefAction = 'link' | 'preview';
+
+/**
  * One Zadanie on the day plan screen: the round check, the title with its
  * kind (Zadanie cykliczne, Nadrobienie), its Odwołanie (#125) and a note
- * preview, then "otwórz" for an Odwołanie and a skip / restore action. A
+ * preview, then "otwórz" (or "podgląd", with `refAction: 'preview'`) for an
+ * Odwołanie and a skip / restore action. A
  * Zadanie whose Odwołanie was done that day reads done and its check is
  * locked — the finished session wins over a manual untick (decision #103). Tapping the title unfolds the note — editable together with
  * removal when `permissions.edit`, read-only otherwise. The row only asks;
@@ -50,12 +57,16 @@ export class TaskRow {
   readonly permissions = input.required<TaskRowPermissions>();
   /** A change of this Zadanie is on its way — controls wait. */
   readonly busy = input(false);
+  /** Link to the Odwołanie's object (default) or emit `refPreviewed`. */
+  readonly refAction = input<TaskRowRefAction>('link');
 
   readonly toggled = output<void>();
   readonly skipToggled = output<void>();
   readonly noteSaved = output<string>();
   /** Carries the click, so the parent can anchor a confirmation to it. */
   readonly removed = output<Event>();
+  /** The Odwołanie to preview, with `refAction: 'preview'`. */
+  readonly refPreviewed = output<TaskRefView>();
 
   protected readonly expanded = signal(false);
   protected readonly noteDraft = signal('');

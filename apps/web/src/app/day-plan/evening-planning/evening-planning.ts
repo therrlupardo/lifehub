@@ -11,6 +11,7 @@ import {
   polishCalendarDay,
   shiftCalendarDay,
   type CatchUpSuggestionView,
+  type TaskRefView,
   type TaskView,
 } from '@lifehub/domain';
 import { ConfirmationService } from 'primeng/api';
@@ -18,6 +19,7 @@ import { ButtonModule } from 'primeng/button';
 import { ConfirmPopup } from 'primeng/confirmpopup';
 import { InputTextModule } from 'primeng/inputtext';
 import { forkJoin, type Observable } from 'rxjs';
+import { RoutinePreview } from '../../training/routine-preview/routine-preview';
 import { apiErrorMessage } from '../../shared/api-error/api-error-message';
 import { dayHeadingLabel } from '../day-plan-calendar';
 import { DayPlanEditor } from '../day-plan-editor';
@@ -50,7 +52,7 @@ const TOMORROW_PERMISSIONS: TaskRowPermissions = {
 
 /**
  * Wieczorne planowanie (#123, prototype #106 variant D) at `/day-plan/evening`:
- * a 3-step wizard with a sticky footer `[← wstecz] … [Pomiń] [→]`.
+ * a 3-step wizard with a footer row `[← wstecz] … [Pomiń] [→]` under the step.
  *
  * 1. Jak poszło dziś? — today's whole list, done ones too; tick or skip.
  * 2. Nadrobić? — Nadrobienie suggestions as cards: ✓ copies onto tomorrow,
@@ -63,12 +65,22 @@ const TOMORROW_PERMISSIONS: TaskRowPermissions = {
  * already Ułożony tomorrow can be revisited the same way — edits save at once
  * and Zatwierdź keeps it Ułożony (the API is idempotent).
  *
+ * An Odwołanie's action previews its routine in a dialog here instead of
+ * opening the routine start screen, so planning is never left half-way.
+ *
  * Steps 2 and 3 fetch their data each time they are entered, so ticking today
  * changes the suggestions and an accepted copy shows up on tomorrow's list.
  */
 @Component({
   selector: 'lh-evening-planning',
-  imports: [ButtonModule, ConfirmPopup, InputTextModule, RouterLink, TaskRow],
+  imports: [
+    ButtonModule,
+    ConfirmPopup,
+    InputTextModule,
+    RouterLink,
+    RoutinePreview,
+    TaskRow,
+  ],
   providers: [ConfirmationService],
   templateUrl: './evening-planning.html',
   styleUrl: './evening-planning.scss',
@@ -273,6 +285,13 @@ export class EveningPlanning {
       accept: () => this.tomorrowEditor.remove(task),
     });
   }
+
+  // endregion
+
+  // region Odwołanie preview
+
+  /** The Odwołanie whose routine is shown read-only; `null` = closed. */
+  protected readonly previewedRef = signal<TaskRefView | null>(null);
 
   // endregion
 

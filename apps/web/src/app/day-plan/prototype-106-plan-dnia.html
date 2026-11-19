@@ -1,0 +1,1603 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Plan dnia — prototyp</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/primeicons@7.0.0/primeicons.css"
+    />
+    <!--
+  PROTOTYPE — throwaway (issue #106). Not production code.
+  Iteracja 2: wygrał B; wariant D = B + oś dni + edytor Rytmu (domyślny).
+  Pytanie: jak mają wyglądać i działać Plan dnia (dziś) i Wieczorne planowanie,
+  i gdzie siedzą w nawigacji / na Pulpicie?
+  Trzy warianty różniące się strukturą (← → albo #a #b #c), każdy z trzema
+  ekranami: Pulpit (kafel „dziś”), Plan dnia, Wieczorne planowanie.
+  Model wg decyzji #102–#105: stany do zrobienia / zrobione / pominięte,
+  Zadania cykliczne (szablon + Rytm), Odwołanie do rutyny (auto-odhaczenie),
+  Nadrobienie = kopia jednorazowego pominiętego z ostatniego Ułożonego planu,
+  Ułożony plan = zatwierdzony w Wieczornym planowaniu. Bez „najważniejszej rzeczy”.
+  Stan w pamięci; panel „Stan” pokazuje go po każdej akcji.
+  Kolory: skóra aurora (apps/web/src/app/theme.ts) — emerald + surface.
+-->
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface-2: #f1f5f9;
+        --border: #e5e9f0;
+        --text: #2b303a;
+        --muted: #7c8698;
+        --primary: #059669;
+        --primary-soft: #d1fae5;
+        --on-primary: #ffffff;
+        --warn: #b45309;
+        --warn-soft: #fef3c7;
+        --danger: #dc2626;
+        --skip: #94a3b8;
+        --shadow: rgba(15, 18, 24, 0.12);
+        --bar-bg: #1a1e26;
+        --bar-fg: #ffffff;
+        --font:
+          -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', Roboto,
+          sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --bg: #08090f;
+          --surface: #14161f;
+          --surface-2: #1b2130;
+          --border: #2c3345;
+          --text: #e8ecf4;
+          --muted: #818ba3;
+          --primary: #34d399;
+          --primary-soft: #0b2e22;
+          --on-primary: #08090f;
+          --warn: #fbbf24;
+          --warn-soft: #33260b;
+          --danger: #f87171;
+          --skip: #5c6478;
+          --shadow: rgba(0, 0, 0, 0.5);
+          --bar-bg: #e8ecf4;
+          --bar-fg: #08090f;
+          color-scheme: dark;
+        }
+      }
+      :root[data-theme='dark'] {
+        --bg: #08090f;
+        --surface: #14161f;
+        --surface-2: #1b2130;
+        --border: #2c3345;
+        --text: #e8ecf4;
+        --muted: #818ba3;
+        --primary: #34d399;
+        --primary-soft: #0b2e22;
+        --on-primary: #08090f;
+        --warn: #fbbf24;
+        --warn-soft: #33260b;
+        --danger: #f87171;
+        --skip: #5c6478;
+        --shadow: rgba(0, 0, 0, 0.5);
+        --bar-bg: #e8ecf4;
+        --bar-fg: #08090f;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font);
+      }
+      body {
+        padding-bottom: 150px;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      .app {
+        max-width: 440px;
+        margin: 0 auto;
+        min-height: 100vh;
+        padding: 16px 16px 96px;
+      }
+      .h1 {
+        font-size: 22px;
+        font-weight: 700;
+        margin: 4px 0 2px;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 13px;
+        margin-bottom: 14px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px 14px;
+        margin-bottom: 12px;
+      }
+      .section-title {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin: 18px 0 6px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .row:last-child {
+        border-bottom: 0;
+      }
+      .check {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 2px solid var(--muted);
+        background: transparent;
+        display: grid;
+        place-items: center;
+        flex: none;
+        padding: 0;
+      }
+      .check.done {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: var(--on-primary);
+      }
+      .check.skipped {
+        border-style: dashed;
+        border-color: var(--skip);
+        color: var(--skip);
+      }
+      .title {
+        flex: 1;
+        min-width: 0;
+      }
+      .title .t {
+        font-size: 15px;
+      }
+      .title .meta {
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 2px;
+      }
+      .done-t {
+        text-decoration: line-through;
+        color: var(--muted);
+      }
+      .skip-t {
+        color: var(--skip);
+      }
+      .chip {
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--surface-2);
+        color: var(--muted);
+        display: inline-flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .chip.ref {
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+      .chip.ok {
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+      .chip.warn {
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+      .icon-btn {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        padding: 6px;
+        border-radius: 8px;
+      }
+      .icon-btn:hover {
+        background: var(--surface-2);
+      }
+      .btn {
+        border: 0;
+        border-radius: 12px;
+        padding: 12px 16px;
+        font-weight: 600;
+        background: var(--surface-2);
+      }
+      .btn.primary {
+        background: var(--primary);
+        color: var(--on-primary);
+      }
+      .btn.block {
+        width: 100%;
+      }
+      .btn.small {
+        padding: 6px 10px;
+        font-size: 13px;
+        border-radius: 9px;
+      }
+      .add {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .add input {
+        flex: 1;
+        min-width: 0;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font: inherit;
+      }
+      .progress {
+        height: 6px;
+        background: var(--surface-2);
+        border-radius: 99px;
+        overflow: hidden;
+        margin: 8px 0 4px;
+      }
+      .progress > i {
+        display: block;
+        height: 100%;
+        background: var(--primary);
+      }
+      .tabbar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 64px;
+        display: flex;
+        justify-content: center;
+        pointer-events: none;
+      }
+      .tabbar nav {
+        pointer-events: auto;
+        width: min(440px, 100%);
+        display: flex;
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+      }
+      .tabbar button {
+        flex: 1;
+        border: 0;
+        background: transparent;
+        padding: 8px 0 10px;
+        font-size: 11px;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+      }
+      .tabbar button i {
+        font-size: 18px;
+      }
+      .tabbar button.on {
+        color: var(--primary);
+      }
+      .tile {
+        cursor: pointer;
+      }
+      .tile .big {
+        font-size: 28px;
+        font-weight: 700;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .stack > * + * {
+        margin-top: 8px;
+      }
+      .catchup {
+        background: var(--warn-soft);
+        border-color: transparent;
+      }
+      .catchup .row {
+        border-color: color-mix(in srgb, var(--warn), transparent 80%);
+      }
+      .steps {
+        display: flex;
+        gap: 6px;
+        margin: 6px 0 16px;
+      }
+      .steps i {
+        flex: 1;
+        height: 4px;
+        border-radius: 99px;
+        background: var(--surface-2);
+      }
+      .steps i.on {
+        background: var(--primary);
+      }
+      .days {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        margin: 0 -16px 12px;
+        padding: 0 16px;
+      }
+      .day {
+        flex: none;
+        width: 64px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        border-radius: 12px;
+        padding: 8px 0;
+        text-align: center;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .day b {
+        display: block;
+        font-size: 18px;
+        color: var(--text);
+      }
+      .day.on {
+        border-color: var(--primary);
+        background: var(--primary-soft);
+      }
+      .day .dot {
+        display: block;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        margin: 4px auto 0;
+        background: transparent;
+      }
+      .day .dot.planned {
+        background: var(--primary);
+      }
+      .day .dot.unplanned {
+        background: var(--skip);
+      }
+      .sticky {
+        position: sticky;
+        bottom: 140px;
+      }
+      .banner {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: var(--primary-soft);
+        color: var(--primary);
+        margin-bottom: 12px;
+        font-size: 14px;
+      }
+      .sheet-hint {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      select {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 10px;
+        padding: 8px;
+        font: inherit;
+      }
+
+      .day .day-check {
+        display: block;
+        font-size: 11px;
+        margin-top: 3px;
+        color: var(--primary);
+        font-weight: 700;
+      }
+      .btn.outline {
+        background: transparent;
+        border: 1px solid var(--border);
+      }
+      .btn.square {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+      }
+      .btn.primary-o {
+        background: transparent;
+        border: 1px solid var(--primary);
+        color: var(--primary);
+      }
+      .btn.danger-o {
+        background: transparent;
+        border: 1px solid var(--danger);
+        color: var(--danger);
+      }
+      .card.item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 8px;
+      }
+      .footer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 64px;
+        z-index: 20;
+        display: flex;
+        justify-content: center;
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+      }
+      .footer-in {
+        width: min(440px, 100%);
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 10px 16px;
+      }
+      .editor {
+        background: var(--surface);
+        border: 1px solid var(--primary);
+        border-radius: 14px;
+        padding: 12px;
+        margin: 8px 0 12px;
+      }
+      .input {
+        width: 100%;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font: inherit;
+      }
+      .seg {
+        display: flex;
+        margin-top: 10px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .seg button {
+        flex: 1;
+        border: 0;
+        background: transparent;
+        padding: 8px 2px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .seg button.on {
+        background: var(--primary);
+        color: var(--on-primary);
+      }
+      .pills {
+        display: flex;
+        gap: 6px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      .pills button {
+        flex: 1;
+        min-width: 36px;
+        border: 1px solid var(--border);
+        background: transparent;
+        border-radius: 9px;
+        padding: 7px 0;
+        font-size: 13px;
+      }
+      .pills.grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+      }
+      .pills button.wide {
+        grid-column: span 4;
+      }
+      .pills button.on {
+        background: var(--primary-soft);
+        border-color: var(--primary);
+        color: var(--primary);
+        font-weight: 600;
+      }
+      /* Prototype chrome — deliberately not part of the design */
+      .proto-bar {
+        position: fixed;
+        left: 50%;
+        bottom: 10px;
+        transform: translateX(-50%);
+        z-index: 50;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        background: var(--bar-bg);
+        color: var(--bar-fg);
+        padding: 6px 8px;
+        border-radius: 999px;
+        box-shadow: 0 6px 24px var(--shadow);
+        font-size: 12px;
+        white-space: nowrap;
+        max-width: calc(100% - 16px);
+        overflow-x: auto;
+      }
+      .proto-bar > *,
+      .proto-bar #screens > * {
+        flex: none;
+      }
+      .proto-bar #screens {
+        display: flex;
+      }
+      .proto-bar button {
+        background: transparent;
+        border: 0;
+        color: inherit;
+        padding: 6px 9px;
+        border-radius: 999px;
+      }
+      .proto-bar button.on {
+        background: color-mix(in srgb, var(--bar-fg), transparent 80%);
+      }
+      .proto-bar .sep {
+        width: 1px;
+        height: 18px;
+        background: color-mix(in srgb, var(--bar-fg), transparent 70%);
+      }
+      .state {
+        position: fixed;
+        right: 10px;
+        top: 10px;
+        width: min(360px, calc(100% - 20px));
+        max-height: 70vh;
+        overflow: auto;
+        z-index: 60;
+        background: var(--bar-bg);
+        color: var(--bar-fg);
+        border-radius: 12px;
+        padding: 10px 12px;
+        font:
+          11px/1.45 ui-monospace,
+          Menlo,
+          monospace;
+        white-space: pre-wrap;
+        box-shadow: 0 6px 24px var(--shadow);
+        display: none;
+      }
+      .state.open {
+        display: block;
+      }
+      .state button {
+        font: 12px var(--font);
+        border: 0;
+        border-radius: 8px;
+        padding: 6px 8px;
+        margin: 0 6px 8px 0;
+        background: color-mix(in srgb, var(--bar-fg), transparent 80%);
+        color: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app" id="app"></div>
+    <div class="tabbar"><nav id="tabbar"></nav></div>
+    <pre class="state" id="state"></pre>
+    <div class="proto-bar">
+      <button id="prev" title="Poprzedni wariant (←)">
+        <i class="pi pi-chevron-left"></i>
+      </button>
+      <span id="variant-label"></span>
+      <button id="next" title="Następny wariant (→)">
+        <i class="pi pi-chevron-right"></i>
+      </button>
+      <span class="sep"></span>
+      <span id="screens"></span>
+      <span class="sep"></span>
+      <button id="toggle-state">Stan</button>
+      <button id="toggle-theme"><i class="pi pi-moon"></i></button>
+      <button id="reset" title="Reset danych">
+        <i class="pi pi-refresh"></i>
+      </button>
+    </div>
+
+    <script>
+      // region data — in-memory state, seeded so every case is visible at once
+      const TODAY = '2026-11-16'; // poniedziałek
+      const TOMORROW = '2026-11-17'; // wtorek
+      const DAY_NAMES = ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'sb'];
+      const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]; // pn … nd
+      const STRIP_DAYS = [
+        '2026-11-14',
+        '2026-11-15',
+        TODAY,
+        TOMORROW,
+        '2026-11-18',
+        '2026-11-19',
+        '2026-11-20',
+        '2026-11-21',
+      ];
+
+      // Rytm: { type: 'daily' } | { type: 'weekdays', weekdays: [1, 5] } | { type: 'monthly', monthDays: [1, 10, 'last'] }
+      function seed() {
+        return {
+          routines: [
+            {
+              id: 'r-stretch',
+              name: 'Rozciąganie poranne',
+              summary: '6 ćwiczeń · ~12 min',
+            },
+            {
+              id: 'r-strength',
+              name: 'Siłowy A',
+              summary: '8 ćwiczeń · ~35 min',
+            },
+          ],
+          templates: [
+            {
+              id: 't1',
+              title: 'Rozciąganie poranne',
+              ref: 'r-stretch',
+              rhythm: { type: 'daily' },
+            },
+            {
+              id: 't2',
+              title: 'Siłowy A',
+              ref: 'r-strength',
+              rhythm: { type: 'weekdays', weekdays: [1, 3, 5] },
+            },
+            {
+              id: 't3',
+              title: 'Podlać kwiaty',
+              ref: null,
+              rhythm: { type: 'weekdays', weekdays: [1, 4] },
+            },
+            {
+              id: 't4',
+              title: 'Wynieść śmieci',
+              ref: null,
+              rhythm: { type: 'weekdays', weekdays: [2] },
+            },
+            {
+              id: 't5',
+              title: 'Sprawdzić finanse',
+              ref: null,
+              rhythm: { type: 'monthly', monthDays: [1] },
+            },
+            {
+              id: 't6',
+              title: 'Opłacić rachunki prywatne',
+              ref: null,
+              rhythm: { type: 'monthly', monthDays: [10] },
+            },
+            {
+              id: 't7',
+              title: 'Opłacić rachunki służbowe',
+              ref: null,
+              rhythm: { type: 'monthly', monthDays: [20] },
+            },
+          ],
+          plans: {
+            '2026-11-14': { plannedAt: '2026-11-13T21:02' },
+            '2026-11-15': { plannedAt: '2026-11-14T21:30' },
+            [TODAY]: { plannedAt: '2026-11-15T21:08' },
+          },
+          tasks: [
+            {
+              id: 50,
+              date: '2026-11-14',
+              title: 'Rozciąganie poranne',
+              templateId: 't1',
+              ref: 'r-stretch',
+              status: 'done',
+              catchUp: null,
+            },
+            {
+              id: 51,
+              date: '2026-11-14',
+              title: 'Umyć auto',
+              templateId: null,
+              ref: null,
+              status: 'skipped',
+              catchUp: 'dismissed',
+            },
+            {
+              id: 52,
+              date: '2026-11-15',
+              title: 'Rozciąganie poranne',
+              templateId: 't1',
+              ref: 'r-stretch',
+              status: 'done',
+              catchUp: null,
+            },
+            {
+              id: 53,
+              date: '2026-11-15',
+              title: 'Zakupy na tydzień',
+              templateId: null,
+              ref: null,
+              status: 'done',
+              catchUp: null,
+            },
+            {
+              id: 1,
+              date: TODAY,
+              title: 'Rozciąganie poranne',
+              templateId: 't1',
+              ref: 'r-stretch',
+              status: 'todo',
+              catchUp: null,
+            },
+            {
+              id: 2,
+              date: TODAY,
+              title: 'Odebrać paczkę z paczkomatu',
+              templateId: null,
+              ref: null,
+              status: 'done',
+              catchUp: null,
+            },
+            {
+              id: 3,
+              date: TODAY,
+              title: 'Zadzwonić do mechanika',
+              templateId: null,
+              ref: null,
+              status: 'todo',
+              catchUp: null,
+            },
+            {
+              id: 4,
+              date: TODAY,
+              title: 'Podlać kwiaty',
+              templateId: 't3',
+              ref: null,
+              status: 'todo',
+              catchUp: null,
+            },
+            {
+              id: 5,
+              date: TODAY,
+              title: 'Zapłacić za prąd',
+              templateId: null,
+              ref: null,
+              status: 'skipped',
+              catchUp: null,
+            },
+            {
+              id: 6,
+              date: TODAY,
+              title: 'Siłowy A',
+              templateId: 't2',
+              ref: 'r-strength',
+              status: 'todo',
+              catchUp: null,
+            },
+          ],
+          trainingDone: [], // routine ids finished today (auto-check via Odwołanie)
+          nextId: 100,
+        };
+      }
+      let state = seed();
+      // endregion
+
+      // region domain rules (mirror of #102–#105)
+      function weekday(date) {
+        return new Date(date + 'T12:00').getDay();
+      }
+      function label(date) {
+        const d = new Date(date + 'T12:00');
+        return `${DAY_NAMES[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}`;
+      }
+      function lastDayOfMonth(date) {
+        const d = new Date(date + 'T12:00');
+        return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      }
+      // Day 29–31 in a shorter month falls on its last day (prototype assumption — to confirm).
+      function matchesRhythm(rhythm, date) {
+        switch (rhythm.type) {
+          case 'daily':
+            return true;
+          case 'weekdays':
+            return rhythm.weekdays.includes(weekday(date));
+          case 'monthly': {
+            const day = new Date(date + 'T12:00').getDate();
+            const last = lastDayOfMonth(date);
+            return rhythm.monthDays.some((monthDay) =>
+              monthDay === 'last'
+                ? day === last
+                : Math.min(monthDay, last) === day,
+            );
+          }
+        }
+      }
+      function describeRhythm(rhythm) {
+        switch (rhythm.type) {
+          case 'daily':
+            return 'codziennie';
+          case 'weekdays':
+            return rhythm.weekdays.length === 7
+              ? 'codziennie'
+              : WEEK_ORDER.filter((d) => rhythm.weekdays.includes(d))
+                  .map((d) => DAY_NAMES[d])
+                  .join(', ');
+          case 'monthly':
+            return (
+              'co miesiąc: ' +
+              [...rhythm.monthDays]
+                .sort(
+                  (a, b) => (a === 'last' ? 99 : a) - (b === 'last' ? 99 : b),
+                )
+                .map((d) => (d === 'last' ? 'ostatni' : d + '.'))
+                .join(', ')
+            );
+        }
+      }
+      // Lazy materialisation of cyclic occurrences: idempotent per (templateId, date); never into the past.
+      function materialise(date) {
+        if (date < TODAY) return;
+        for (const template of state.templates) {
+          if (!matchesRhythm(template.rhythm, date)) continue;
+          if (
+            state.tasks.some(
+              (task) => task.date === date && task.templateId === template.id,
+            )
+          )
+            continue;
+          state.tasks.push({
+            id: state.nextId++,
+            date,
+            title: template.title,
+            templateId: template.id,
+            ref: template.ref,
+            status: 'todo',
+            catchUp: null,
+          });
+        }
+      }
+      function tasksOf(date) {
+        materialise(date);
+        return state.tasks.filter((task) => task.date === date);
+      }
+      // Odwołanie: done is derived — manual OR the routine was finished that day.
+      function effectiveStatus(task) {
+        if (
+          task.status === 'todo' &&
+          task.ref &&
+          task.date === TODAY &&
+          state.trainingDone.includes(task.ref)
+        )
+          return 'done';
+        if (task.status === 'todo' && task.date < TODAY) return 'skipped'; // day is over → pominięte (derived on read)
+        return task.status;
+      }
+      function isAuto(task) {
+        return task.status === 'todo' && effectiveStatus(task) === 'done';
+      }
+      function routineOf(task) {
+        return state.routines.find((routine) => routine.id === task.ref);
+      }
+      // Nadrobienie: one-off tasks from the last Ułożony plan (today counts — undone today = skipped).
+      function catchUpCandidates() {
+        const plannedDates = Object.keys(state.plans)
+          .filter((date) => state.plans[date].plannedAt && date <= TODAY)
+          .sort();
+        const last = plannedDates.at(-1);
+        if (!last) return [];
+        return tasksOf(last).filter(
+          (task) =>
+            !task.templateId &&
+            effectiveStatus(task) !== 'done' &&
+            task.catchUp === null,
+        );
+      }
+      function isPlanned(date) {
+        return Boolean(state.plans[date]?.plannedAt);
+      }
+      function allDone(date) {
+        const list = tasksOf(date);
+        return (
+          list.length > 0 &&
+          list.every((task) => effectiveStatus(task) === 'done')
+        );
+      }
+      // endregion
+
+      // region actions
+      function act(fn) {
+        fn();
+        render();
+      }
+      function toggleDone(id) {
+        act(() => {
+          const task = state.tasks.find((t) => t.id === id);
+          task.status = effectiveStatus(task) === 'done' ? 'todo' : 'done';
+          if (task.status === 'todo')
+            state.trainingDone = state.trainingDone.filter(
+              (r) => r !== task.ref,
+            );
+        });
+      }
+      function toggleSkip(id) {
+        act(() => {
+          const task = state.tasks.find((t) => t.id === id);
+          task.status = task.status === 'skipped' ? 'todo' : 'skipped';
+        });
+      }
+      function removeTask(id) {
+        act(() => {
+          state.tasks = state.tasks.filter((t) => t.id !== id);
+        });
+      }
+      // Rhythm editor draft (one at a time). target = date for a new task, or template id when editing.
+      let draft = null;
+      function emptyDraft(target, template) {
+        return template
+          ? {
+              target,
+              title: template.title,
+              type: template.rhythm.type,
+              weekdays: [...(template.rhythm.weekdays ?? [])],
+              monthDays: [...(template.rhythm.monthDays ?? [])],
+            }
+          : {
+              target,
+              title: '',
+              type: 'once',
+              weekdays: [weekday(target)],
+              monthDays: [new Date(target + 'T12:00').getDate()],
+            };
+      }
+      function openDraft(target) {
+        draft = emptyDraft(
+          target,
+          state.templates.find((t) => t.id === target),
+        );
+        render();
+      }
+      function closeDraft() {
+        draft = null;
+        render();
+      }
+      function draftSet(key, value) {
+        draft[key] = value;
+        render();
+      }
+      function draftToggle(key, value) {
+        const list = draft[key];
+        draft[key] = list.includes(value)
+          ? list.filter((v) => v !== value)
+          : [...list, value];
+        render();
+      }
+      function draftRhythm() {
+        switch (draft.type) {
+          case 'daily':
+            return { type: 'daily' };
+          case 'weekdays':
+            return { type: 'weekdays', weekdays: [...draft.weekdays] };
+          case 'monthly':
+            return { type: 'monthly', monthDays: [...draft.monthDays] };
+          default:
+            return null;
+        }
+      }
+      function saveDraft() {
+        const title = (
+          document.getElementById('draft-title')?.value ?? draft.title
+        ).trim();
+        if (!title) return;
+        act(() => {
+          const rhythm = draftRhythm();
+          const existing = state.templates.find((t) => t.id === draft.target);
+          if (existing) {
+            // Edit affects days without an occurrence yet; materialised ones (today) stay.
+            Object.assign(existing, { title, rhythm });
+          } else if (rhythm) {
+            state.templates.push({
+              id: 't' + state.nextId++,
+              title,
+              ref: null,
+              rhythm,
+            });
+          } else {
+            state.tasks.push({
+              id: state.nextId++,
+              date: draft.target,
+              title,
+              templateId: null,
+              ref: null,
+              status: 'todo',
+              catchUp: null,
+            });
+          }
+          draft = null;
+        });
+      }
+      function deleteTemplate(id) {
+        act(() => {
+          state.templates = state.templates.filter((t) => t.id !== id);
+        });
+      }
+      // Legacy quick-add used by variants A and C.
+      function addTask(date, title) {
+        if (!title.trim()) return;
+        act(() =>
+          state.tasks.push({
+            id: state.nextId++,
+            date,
+            title,
+            templateId: null,
+            ref: null,
+            status: 'todo',
+            catchUp: null,
+          }),
+        );
+      }
+      function acceptCatchUp(id) {
+        act(() => {
+          const task = state.tasks.find((t) => t.id === id);
+          task.catchUp = 'accepted';
+          state.tasks.push({
+            id: state.nextId++,
+            date: TOMORROW,
+            title: task.title,
+            templateId: null,
+            ref: null,
+            status: 'todo',
+            catchUp: null,
+            copiedFrom: id,
+          });
+        });
+      }
+      function dismissCatchUp(id) {
+        act(() => {
+          state.tasks.find((t) => t.id === id).catchUp = 'dismissed';
+        });
+      }
+      function dismissAllCatchUp() {
+        act(() =>
+          catchUpCandidates().forEach((task) => (task.catchUp = 'dismissed')),
+        );
+      }
+      function approvePlan() {
+        act(() => {
+          state.plans[TOMORROW] = { plannedAt: '2026-11-16T21:14' };
+        });
+      }
+      function finishTraining(routineId) {
+        act(() => {
+          if (!state.trainingDone.includes(routineId))
+            state.trainingDone.push(routineId);
+        });
+      }
+      // endregion
+
+      // region shared view pieces (only row-level — layouts belong to variants)
+      function escapeHtml(text) {
+        return text.replace(
+          /[&<>"]/g,
+          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+        );
+      }
+      function taskRow(
+        task,
+        { skippable = true, removable = false, runnable = true } = {},
+      ) {
+        const status = effectiveStatus(task);
+        const routine = routineOf(task);
+        const template = state.templates.find((t) => t.id === task.templateId);
+        const icon =
+          status === 'done'
+            ? '<i class="pi pi-check"></i>'
+            : status === 'skipped'
+              ? '<i class="pi pi-minus" style="font-size:11px"></i>'
+              : '';
+        const meta = [
+          template
+            ? `<span class="chip"><i class="pi pi-replay" style="font-size:10px"></i>${describeRhythm(template.rhythm)}</span>`
+            : '',
+          routine
+            ? `<span class="chip ref"><i class="pi pi-bolt" style="font-size:10px"></i>${routine.summary}</span>`
+            : '',
+          isAuto(task)
+            ? '<span class="chip ok">odhaczone po treningu</span>'
+            : '',
+          task.copiedFrom ? '<span class="chip warn">nadrobione</span>' : '',
+        ].join('');
+        const readonly = task.date < TODAY;
+        return `<div class="row">
+    <button class="check ${status === 'done' ? 'done' : status === 'skipped' ? 'skipped' : ''}" ${readonly ? 'disabled' : `onclick="toggleDone(${task.id})"`} aria-label="Zrobione">${icon}</button>
+    <div class="title"><div class="t ${status === 'done' ? 'done-t' : status === 'skipped' ? 'skip-t' : ''}">${escapeHtml(task.title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div>
+    ${runnable && !readonly && routine && status !== 'done' ? `<button class="icon-btn" title="Otwórz rutynę (/training/routines/${routine.id})" onclick="alert('→ /training/routines/${routine.id} (ekran startu)')"><i class="pi pi-play"></i></button>` : ''}
+    ${skippable && !readonly && status !== 'done' ? `<button class="icon-btn" title="${status === 'skipped' ? 'Przywróć' : 'Pomiń'}" onclick="toggleSkip(${task.id})"><i class="pi ${status === 'skipped' ? 'pi-undo' : 'pi-forward'}"></i></button>` : ''}
+    ${removable ? `<button class="icon-btn" title="Usuń z planu" onclick="removeTask(${task.id})"><i class="pi pi-times"></i></button>` : ''}
+  </div>`;
+      }
+      // Quick add (variants A, C): one-off only.
+      function addForm(date) {
+        return `<form class="add" onsubmit="event.preventDefault(); addTask('${date}', this.title.value)">
+    <input name="title" placeholder="Dodaj zadanie…" autocomplete="off" />
+    <button class="btn primary small" type="submit"><i class="pi pi-plus"></i></button>
+  </form>`;
+      }
+      // Add / edit with Rytm (variant D).
+      function rhythmEditor(target, { submitLabel = 'Dodaj' } = {}) {
+        if (!draft || draft.target !== target) {
+          return `<form class="add" onsubmit="event.preventDefault(); draft = emptyDraft('${target}'); draft.title = this.title.value; saveDraft()">
+      <input name="title" placeholder="Dodaj zadanie…" autocomplete="off" />
+      <button class="btn small outline" type="button" title="Powtarzaj…" onclick="openDraft('${target}'); setTimeout(() => document.getElementById('draft-title').value = this.form.title.value)"><i class="pi pi-replay"></i></button>
+      <button class="btn primary small" type="submit"><i class="pi pi-plus"></i></button>
+    </form>`;
+        }
+        const types = [
+          ['once', 'Raz'],
+          ['daily', 'Codziennie'],
+          ['weekdays', 'Dni tygodnia'],
+          ['monthly', 'Dni miesiąca'],
+        ];
+        const isTemplate = state.templates.some((t) => t.id === target);
+        return `<div class="editor">
+    <input id="draft-title" class="input" placeholder="Nazwa zadania" value="${escapeHtml(draft.title)}" oninput="draft.title = this.value" />
+    <div class="seg">${types
+      .filter(([key]) => !(isTemplate && key === 'once'))
+      .map(
+        ([key, name]) =>
+          `<button class="${draft.type === key ? 'on' : ''}" onclick="draftSet('type', '${key}')">${name}</button>`,
+      )
+      .join('')}</div>
+    ${draft.type === 'weekdays' ? `<div class="pills">${WEEK_ORDER.map((d) => `<button class="${draft.weekdays.includes(d) ? 'on' : ''}" onclick="draftToggle('weekdays', ${d})">${DAY_NAMES[d]}</button>`).join('')}</div>` : ''}
+    ${
+      draft.type === 'monthly'
+        ? `<div class="pills grid">${Array.from({ length: 31 }, (_, i) => i + 1)
+            .map(
+              (d) =>
+                `<button class="${draft.monthDays.includes(d) ? 'on' : ''}" onclick="draftToggle('monthDays', ${d})">${d}</button>`,
+            )
+            .join(
+              '',
+            )}<button class="wide ${draft.monthDays.includes('last') ? 'on' : ''}" onclick="draftToggle('monthDays', 'last')">ostatni</button></div><div class="sheet-hint">29–31 w krótszym miesiącu wypada w jego ostatni dzień.</div>`
+        : ''
+    }
+    <div class="sheet-hint">${draftRhythm() ? 'Zadanie cykliczne: ' + describeRhythm(draftRhythm()) : 'Jednorazowe, na ' + label(target)}</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn small" onclick="closeDraft()">Anuluj</button><button class="btn small primary" style="flex:1" onclick="saveDraft()">${submitLabel}</button></div>
+  </div>`;
+      }
+      function counts(date) {
+        const list = tasksOf(date);
+        const done = list.filter((t) => effectiveStatus(t) === 'done').length;
+        const skipped = list.filter(
+          (t) => effectiveStatus(t) === 'skipped',
+        ).length;
+        return {
+          total: list.length,
+          done,
+          skipped,
+          todo: list.length - done - skipped,
+        };
+      }
+      function catchUpRow(task) {
+        return `<div class="row"><div class="title"><div class="t">${escapeHtml(task.title)}</div><div class="meta">${task.status === 'skipped' ? 'pominięte' : 'niezrobione dziś'} · ${label(task.date)}</div></div>
+    <button class="btn small primary" onclick="acceptCatchUp(${task.id})"><i class="pi pi-plus"></i> na jutro</button>
+    <button class="icon-btn" title="Odrzuć — nie wróci" onclick="dismissCatchUp(${task.id})"><i class="pi pi-times"></i></button></div>`;
+      }
+      function dayStrip(selected, onSelect) {
+        return `<div class="days">${STRIP_DAYS.map((d) => {
+          const marker = allDone(d)
+            ? '<i class="pi pi-check day-check"></i>'
+            : `<span class="dot ${isPlanned(d) ? 'planned' : d < TODAY ? '' : 'unplanned'}"></span>`;
+          return `<button class="day ${d === selected ? 'on' : ''}" onclick="${onSelect}('${d}')">${d === TODAY ? 'dziś' : d === TOMORROW ? 'jutro' : DAY_NAMES[weekday(d)]}<b>${new Date(d + 'T12:00').getDate()}</b>${marker}</button>`;
+        }).join('')}</div>`;
+      }
+      // endregion
+
+      // region Variant A — „Jedna lista”: own tab, evening planning = one scrolling screen
+      const VariantA = {
+        name: 'Jedna lista',
+        tabs: ['home', 'plan'],
+        home() {
+          const c = counts(TODAY);
+          return `<div class="h1">Pulpit</div><div class="sub">${label(TODAY)}</div>
+      <div class="card tile" onclick="go('plan')"><div class="section-title" style="margin-top:0">Plan dnia <i class="pi pi-angle-right"></i></div>
+        <div class="big">${c.done}/${c.total}</div><div class="progress"><i style="width:${c.total ? (100 * c.done) / c.total : 0}%"></i></div>
+        <div class="muted" style="font-size:13px">${tasksOf(TODAY)
+          .filter((t) => effectiveStatus(t) === 'todo')
+          .slice(0, 3)
+          .map((t) => '· ' + escapeHtml(t.title))
+          .join('<br>')}</div></div>
+      <div class="card muted">… pozostałe kafle Pulpitu (streak, cele) …</div>`;
+        },
+        plan() {
+          const list = tasksOf(TODAY);
+          const c = counts(TODAY);
+          const todo = list.filter((t) => effectiveStatus(t) === 'todo');
+          const rest = list.filter((t) => effectiveStatus(t) !== 'todo');
+          return `<div class="h1">Dziś</div><div class="sub">${label(TODAY)} · ${c.done} z ${c.total} zrobione ${isPlanned(TODAY) ? '· <span class="chip ok">Ułożony</span>' : ''}</div>
+      <div class="card">${todo.map((t) => taskRow(t)).join('') || '<div class="muted">Wszystko zrobione 🎉</div>'}${addForm(TODAY)}</div>
+      ${rest.length ? `<div class="section-title">Zrobione i pominięte</div><div class="card">${rest.map((t) => taskRow(t)).join('')}</div>` : ''}
+      <button class="btn block" onclick="go('evening')"><i class="pi pi-moon"></i> Zaplanuj jutro ${isPlanned(TOMORROW) ? '(ułożony)' : ''}</button>`;
+        },
+        evening() {
+          const candidates = catchUpCandidates();
+          return `<div class="h1">Plan na jutro</div><div class="sub">${label(TOMORROW)} · jeden ekran: nadrób → dodaj → zatwierdź</div>
+      ${candidates.length ? `<div class="section-title">Do nadrobienia <button class="btn small" onclick="dismissAllCatchUp()">odrzuć wszystkie</button></div><div class="card catchup">${candidates.map(catchUpRow).join('')}</div>` : ''}
+      <div class="section-title">Jutro</div>
+      <div class="card">${tasksOf(TOMORROW)
+        .map((t) => taskRow(t, { skippable: false, removable: true }))
+        .join('')}${addForm(TOMORROW)}</div>
+      <div class="sticky"><button class="btn primary block" onclick="approvePlan(); go('plan')"><i class="pi pi-check"></i> ${isPlanned(TOMORROW) ? 'Zapisz zmiany' : 'Zatwierdź plan'}</button></div>`;
+        },
+      };
+      // endregion
+
+      // region Variant B — „Kreator”: evening planning as 3 steps, today grouped, entry via Pulpit only
+      let wizardStep = 0;
+      const VariantB = {
+        name: 'Kreator 3 kroki',
+        tabs: ['home'],
+        home() {
+          const c = counts(TODAY);
+          const todo = tasksOf(TODAY).filter(
+            (t) => effectiveStatus(t) === 'todo',
+          );
+          return `<div class="h1">Pulpit</div><div class="sub">${label(TODAY)} — Plan dnia nie ma własnej zakładki, żyje na Pulpicie</div>
+      <div class="card"><div class="section-title" style="margin-top:0">Dziś · ${c.done}/${c.total} <button class="icon-btn" onclick="go('plan')"><i class="pi pi-external-link"></i></button></div>
+        ${
+          todo
+            .slice(0, 4)
+            .map((t) => taskRow(t, { skippable: false }))
+            .join('') || '<div class="muted">Wszystko zrobione</div>'
+        }
+        ${todo.length > 4 ? `<div class="muted" style="font-size:13px;padding-top:6px">+${todo.length - 4} więcej</div>` : ''}</div>
+      ${isPlanned(TOMORROW) ? '<div class="banner"><i class="pi pi-check-circle"></i> Jutro ułożone</div>' : `<div class="banner" style="cursor:pointer" onclick="wizardStep=0; go('evening')"><i class="pi pi-moon"></i> <span style="flex:1">Ułóż plan na jutro${catchUpCandidates().length ? ` · ${catchUpCandidates().length} do nadrobienia` : ''}</span><i class="pi pi-angle-right"></i></div>`}
+      <div class="card muted">… pozostałe kafle Pulpitu …</div>`;
+        },
+        plan() {
+          const list = tasksOf(TODAY);
+          const group = (status, title) => {
+            const items = list.filter((t) => effectiveStatus(t) === status);
+            return items.length
+              ? `<div class="section-title">${title} · ${items.length}</div><div class="card">${items.map((t) => taskRow(t)).join('')}</div>`
+              : '';
+          };
+          return `<div class="h1">Plan dnia</div><div class="sub">${label(TODAY)}</div>
+      ${group('todo', 'Do zrobienia')}${addForm(TODAY)}${group('done', 'Zrobione')}${group('skipped', 'Pominięte')}`;
+        },
+        evening() {
+          const candidates = catchUpCandidates();
+          const todayTodo = tasksOf(TODAY).filter(
+            (t) => effectiveStatus(t) === 'todo',
+          );
+          const steps = [
+            {
+              title: 'Jak poszło dziś?',
+              body: `<div class="sub">Odhacz, co jednak zrobiłeś. Reszta zostanie pominięta.</div><div class="card">${todayTodo.map((t) => taskRow(t)).join('') || '<div class="muted">Wszystko zrobione</div>'}</div>`,
+            },
+            {
+              title: 'Nadrobić?',
+              body: candidates.length
+                ? `<div class="sub">Jednorazowe z ostatniego ułożonego planu. Odrzucone nie wrócą.</div><div class="card catchup">${candidates.map(catchUpRow).join('')}</div><button class="btn small" onclick="dismissAllCatchUp()">Odrzuć wszystkie</button>`
+                : '<div class="card muted">Nic do nadrobienia.</div>',
+            },
+            {
+              title: `Jutro · ${label(TOMORROW)}`,
+              body: `<div class="card">${tasksOf(TOMORROW)
+                .map((t) => taskRow(t, { skippable: false, removable: true }))
+                .join('')}${addForm(TOMORROW)}</div>`,
+            },
+          ];
+          const step = steps[wizardStep];
+          return `<div class="sub">Wieczorne planowanie · krok ${wizardStep + 1}/3</div>
+      <div class="steps">${steps.map((_, i) => `<i class="${i <= wizardStep ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="h1">${step.title}</div>${step.body}
+      <div class="sticky" style="display:flex;gap:8px;margin-top:16px">
+        ${wizardStep > 0 ? '<button class="btn" onclick="wizardStep--; render()"><i class="pi pi-arrow-left"></i></button>' : ''}
+        ${wizardStep < 2 ? '<button class="btn primary block" onclick="wizardStep++; render()">Dalej</button>' : '<button class="btn primary block" onclick="approvePlan(); go(\'home\')"><i class="pi pi-check"></i> Zatwierdź plan</button>'}
+      </div>`;
+        },
+      };
+      // endregion
+
+      // region Variant C — „Oś dni”: own tab with a day strip; evening planning = tomorrow's day + inline banner
+      let selectedDay = TODAY;
+      const VariantC = {
+        name: 'Oś dni',
+        tabs: ['home', 'plan'],
+        home() {
+          const c = counts(TODAY);
+          return `<div class="h1">Pulpit</div><div class="sub">${label(TODAY)}</div>
+      <div class="card tile" onclick="selectedDay=TODAY; go('plan')" style="display:flex;align-items:center;gap:14px">
+        <div style="width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--primary) ${c.total ? (360 * c.done) / c.total : 0}deg, var(--surface-2) 0)"><div style="width:42px;height:42px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-weight:700">${c.todo}</div></div>
+        <div style="flex:1"><div style="font-weight:600">Zostało ${c.todo} zadań</div><div class="muted" style="font-size:13px">${isPlanned(TOMORROW) ? 'jutro ułożone' : 'jutro jeszcze nieułożone'}</div></div><i class="pi pi-angle-right muted"></i></div>
+      <div class="card muted">… pozostałe kafle Pulpitu …</div>`;
+        },
+        plan() {
+          const days = [
+            '2026-11-14',
+            '2026-11-15',
+            TODAY,
+            TOMORROW,
+            '2026-11-18',
+          ];
+          const strip = `<div class="days">${days.map((d) => `<button class="day ${d === selectedDay ? 'on' : ''}" onclick="selectedDay='${d}'; render()">${d === TODAY ? 'dziś' : d === TOMORROW ? 'jutro' : DAY_NAMES[weekday(d)]}<b>${new Date(d + 'T12:00').getDate()}</b><span class="dot ${isPlanned(d) ? 'planned' : d < TODAY ? '' : 'unplanned'}"></span></button>`).join('')}</div>`;
+          const future = selectedDay > TODAY;
+          const past = selectedDay < TODAY;
+          const candidates =
+            future && selectedDay === TOMORROW ? catchUpCandidates() : [];
+          const list = past ? [] : tasksOf(selectedDay);
+          return `${strip}<div class="h1">${selectedDay === TODAY ? 'Dziś' : selectedDay === TOMORROW ? 'Jutro' : label(selectedDay)}</div>
+      <div class="sub">${label(selectedDay)} ${isPlanned(selectedDay) ? '· <span class="chip ok">Ułożony</span>' : future ? '· <span class="chip">nieułożony</span>' : ''}</div>
+      ${past ? '<div class="card muted">Przeszłe dni tylko do podglądu (w prototypie puste).</div>' : ''}
+      ${candidates.length ? `<div class="card catchup"><div class="section-title" style="margin-top:0">Do nadrobienia <button class="btn small" onclick="dismissAllCatchUp()">odrzuć wszystkie</button></div>${candidates.map(catchUpRow).join('')}</div>` : ''}
+      ${past ? '' : `<div class="card">${list.map((t) => taskRow(t, { skippable: !future, removable: future })).join('') || '<div class="muted">Pusto</div>'}${addForm(selectedDay)}</div>`}
+      ${future && selectedDay === TOMORROW ? `<div class="sticky"><button class="btn primary block" onclick="approvePlan()"><i class="pi pi-check"></i> ${isPlanned(TOMORROW) ? 'Ułożony — zapisz zmiany' : 'Zatwierdź plan na jutro'}</button></div>` : ''}`;
+        },
+        evening() {
+          // No separate flow: the push opens the Plan dnia tab on tomorrow.
+          selectedDay = TOMORROW;
+          return (
+            `<div class="banner"><i class="pi pi-info-circle"></i> Push „Ułóż plan na jutro” otwiera zakładkę Plan dnia na dniu „jutro” — nie ma osobnego przepływu.</div>` +
+            this.plan()
+          );
+        },
+      };
+      // endregion
+
+      // region Variant D — „B + oś dni” (iteration after feedback on #106): Plan dnia from Pulpit, day strip, 3-step wizard with sticky footer, Rytm editor
+      let planDay = TODAY;
+      let stepD = 0;
+      function selectPlanDay(date) {
+        planDay = date;
+        draft = null;
+        render();
+      }
+      const VariantD = {
+        name: 'B + oś dni',
+        tabs: ['home'],
+        hideTabbarOn: ['evening'],
+        home() {
+          const c = counts(TODAY);
+          const todo = tasksOf(TODAY).filter(
+            (t) => effectiveStatus(t) === 'todo',
+          );
+          return `<div class="h1">Pulpit</div><div class="sub">${label(TODAY)}</div>
+      <div class="card"><div class="section-title" style="margin-top:0">Dziś · ${c.done}/${c.total} <button class="icon-btn" onclick="planDay=TODAY; go('plan')"><i class="pi pi-external-link"></i></button></div>
+        ${
+          todo
+            .slice(0, 4)
+            .map((t) => taskRow(t, { skippable: false }))
+            .join('') || '<div class="muted">Wszystko zrobione</div>'
+        }
+        ${todo.length > 4 ? `<div class="muted" style="font-size:13px;padding-top:6px">+${todo.length - 4} więcej</div>` : ''}</div>
+      ${isPlanned(TOMORROW) ? '<div class="banner"><i class="pi pi-check-circle"></i> Jutro ułożone</div>' : `<div class="banner" style="cursor:pointer" onclick="stepD=0; go('evening')"><i class="pi pi-moon"></i> <span style="flex:1">Ułóż plan na jutro${catchUpCandidates().length ? ` · ${catchUpCandidates().length} do nadrobienia` : ''}</span><i class="pi pi-angle-right"></i></div>`}
+      <div class="card muted">… pozostałe kafle Pulpitu …</div>`;
+        },
+        plan() {
+          const list = tasksOf(planDay);
+          const past = planDay < TODAY;
+          const group = (status, title) => {
+            const items = list.filter((t) => effectiveStatus(t) === status);
+            return items.length
+              ? `<div class="section-title">${title} · ${items.length}</div><div class="card">${items.map((t) => taskRow(t, { removable: planDay > TODAY, skippable: planDay === TODAY })).join('')}</div>`
+              : '';
+          };
+          return `<div style="display:flex;align-items:center"><div class="h1" style="flex:1">Plan dnia</div><button class="icon-btn" title="Zadania cykliczne" onclick="go('cyclic')"><i class="pi pi-replay"></i></button></div>
+      ${dayStrip(planDay, 'selectPlanDay')}
+      <div class="sub">${label(planDay)} ${isPlanned(planDay) ? '· <span class="chip ok">Ułożony</span>' : planDay > TODAY ? '· <span class="chip">nieułożony</span>' : ''}</div>
+      ${planDay === TOMORROW && !isPlanned(TOMORROW) ? `<div class="banner" style="cursor:pointer" onclick="stepD=0; go('evening')"><i class="pi pi-moon"></i><span style="flex:1">Ułóż plan na jutro</span><i class="pi pi-angle-right"></i></div>` : ''}
+      ${group('todo', 'Do zrobienia')}${past ? '' : rhythmEditor(planDay)}${group('done', 'Zrobione')}${group('skipped', 'Pominięte')}
+      ${list.length === 0 ? '<div class="card muted">Brak zadań.</div>' : ''}`;
+        },
+        evening() {
+          const candidates = catchUpCandidates();
+          const today = tasksOf(TODAY);
+          const steps = [
+            {
+              title: 'Jak poszło dziś?',
+              body: `<div class="sub">Odhacz, co jednak zrobiłeś. Niezrobione zostaną pominięte.</div><div class="card">${today.map((t) => taskRow(t, { runnable: false })).join('')}</div>`,
+            },
+            {
+              title: 'Nadrobić?',
+              body: candidates.length
+                ? `<div class="sub">Jednorazowe z ostatniego ułożonego planu. Odrzucone nie wrócą.</div>${candidates
+                    .map(
+                      (
+                        task,
+                      ) => `<div class="card item"><div class="title"><div class="t">${escapeHtml(task.title)}</div><div class="meta">${task.status === 'skipped' ? 'pominięte' : 'niezrobione dziś'} · ${label(task.date)}</div></div>
+              <button class="btn square outline primary-o" title="Dodaj na jutro" onclick="acceptCatchUp(${task.id})"><i class="pi pi-check"></i></button>
+              <button class="btn square outline danger-o" title="Odrzuć — nie wróci" onclick="dismissCatchUp(${task.id})"><i class="pi pi-times"></i></button></div>`,
+                    )
+                    .join('')}`
+                : '<div class="card muted">Nic do nadrobienia.</div>',
+            },
+            {
+              title: `Jutro · ${label(TOMORROW)}`,
+              body: `<div class="card">${
+                tasksOf(TOMORROW)
+                  .map((t) =>
+                    taskRow(t, {
+                      skippable: false,
+                      removable: true,
+                      runnable: false,
+                    }),
+                  )
+                  .join('') || '<div class="muted">Pusto</div>'
+              }</div>${rhythmEditor(TOMORROW)}`,
+            },
+          ];
+          const step = steps[stepD];
+          const footer = `<div class="footer"><div class="footer-in">
+      ${stepD > 0 ? '<button class="btn square" title="Wstecz" onclick="stepD--; render()"><i class="pi pi-arrow-left"></i></button>' : '<button class="btn square" title="Zamknij" onclick="go(\'home\')"><i class="pi pi-times"></i></button>'}
+      <span style="flex:1"></span>
+      ${stepD === 1 && candidates.length ? '<button class="btn" onclick="dismissAllCatchUp(); stepD++; render()">Pomiń</button>' : ''}
+      ${stepD < 2 ? '<button class="btn square primary" title="Dalej" onclick="stepD++; render()"><i class="pi pi-arrow-right"></i></button>' : '<button class="btn primary" onclick="approvePlan(); planDay = TOMORROW; go(\'plan\')"><i class="pi pi-check"></i> Zatwierdź</button>'}
+    </div></div>`;
+          return `<div class="sub">Wieczorne planowanie · krok ${stepD + 1}/3</div>
+      <div class="steps">${steps.map((_, i) => `<i class="${i <= stepD ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="h1">${step.title}</div>${step.body}${footer}`;
+        },
+        cyclic() {
+          return `<div style="display:flex;align-items:center;gap:6px"><button class="icon-btn" onclick="go('plan')"><i class="pi pi-arrow-left"></i></button><div class="h1" style="flex:1">Zadania cykliczne</div></div>
+      <div class="sub">Zmiana dotyczy dni, które jeszcze nie mają tego zadania w planie.</div>
+      ${state.templates
+        .map((template) =>
+          draft?.target === template.id
+            ? rhythmEditor(template.id, { submitLabel: 'Zapisz' })
+            : `<div class="card item"><div class="title"><div class="t">${escapeHtml(template.title)}</div><div class="meta"><span class="chip"><i class="pi pi-replay" style="font-size:10px"></i>${describeRhythm(template.rhythm)}</span>${template.ref ? `<span class="chip ref"><i class="pi pi-bolt" style="font-size:10px"></i>rutyna</span>` : ''}</div></div>
+            <button class="icon-btn" title="Edytuj" onclick="openDraft('${template.id}')"><i class="pi pi-pencil"></i></button>
+            <button class="icon-btn" title="Usuń" onclick="deleteTemplate('${template.id}')"><i class="pi pi-trash"></i></button></div>`,
+        )
+        .join('')}
+      <div class="section-title">Nowe</div>${rhythmEditor(TODAY)}`;
+        },
+      };
+      // endregion
+
+      // region switcher + chrome
+      const VARIANTS = { d: VariantD, a: VariantA, b: VariantB, c: VariantC };
+      const KEYS = Object.keys(VARIANTS);
+      const SCREENS = {
+        home: 'Pulpit',
+        plan: 'Plan dnia',
+        evening: 'Wieczór',
+        cyclic: 'Cykliczne',
+      };
+      let variant = (location.hash.slice(1) || 'd').toLowerCase();
+      if (!VARIANTS[variant]) variant = 'd';
+      let screen = 'plan';
+
+      function go(next) {
+        screen = next;
+        render();
+        window.scrollTo(0, 0);
+      }
+      function setVariant(key) {
+        variant = key;
+        location.hash = key;
+        wizardStep = 0;
+        stepD = 0;
+        draft = null;
+        selectedDay = TODAY;
+        planDay = TODAY;
+        render();
+      }
+      function cycle(step) {
+        setVariant(
+          KEYS[(KEYS.indexOf(variant) + step + KEYS.length) % KEYS.length],
+        );
+      }
+
+      function render() {
+        const current = VARIANTS[variant];
+        if (!current[screen]) screen = 'plan';
+        document.getElementById('app').innerHTML = current[screen]();
+        document.querySelector('.tabbar').style.display =
+          current.hideTabbarOn?.includes(screen) ? 'none' : '';
+        document.getElementById('variant-label').textContent =
+          `${variant.toUpperCase()} — ${current.name}`;
+        document.getElementById('screens').innerHTML = Object.entries(SCREENS)
+          .map(
+            ([key, name]) =>
+              `<button class="${key === screen ? 'on' : ''}" onclick="go('${key}')">${name}</button>`,
+          )
+          .join('');
+        const tabs = [
+          { key: 'home', icon: 'pi-home', name: 'Pulpit' },
+          { key: 'climb', icon: 'pi-chart-line', name: 'Wspinanie' },
+          { key: 'train', icon: 'pi-bolt', name: 'Trening' },
+          ...(current.tabs.includes('plan')
+            ? [{ key: 'plan', icon: 'pi-list-check', name: 'Plan dnia' }]
+            : []),
+          { key: 'goals', icon: 'pi-flag', name: 'Cele' },
+        ];
+        document.getElementById('tabbar').innerHTML = tabs
+          .map(
+            (tab) =>
+              `<button class="${tab.key === screen || (tab.key === 'plan' && screen === 'evening' && variant !== 'b') ? 'on' : ''}" onclick="${['home', 'plan'].includes(tab.key) ? `go('${tab.key}')` : ''}"><i class="pi ${tab.icon}"></i>${tab.name}</button>`,
+          )
+          .join('');
+        renderState();
+      }
+      function renderState() {
+        const panel = document.getElementById('state');
+        const snapshot = {
+          plans: state.plans,
+          trainingDone: state.trainingDone,
+          catchUpCandidates: catchUpCandidates().map((t) => t.title),
+          today: state.tasks
+            .filter((t) => t.date === TODAY)
+            .map(
+              (t) =>
+                `${effectiveStatus(t).padEnd(7)} ${t.title}${t.templateId ? ' ↻' : ''}${t.ref ? ' →' + t.ref : ''}${t.catchUp ? ' [' + t.catchUp + ']' : ''}`,
+            ),
+          tomorrow: state.tasks
+            .filter((t) => t.date === TOMORROW)
+            .map(
+              (t) =>
+                `${t.status.padEnd(7)} ${t.title}${t.templateId ? ' ↻' : ''}${t.copiedFrom ? ' (kopia #' + t.copiedFrom + ')' : ''}`,
+            ),
+          templates: state.templates.map(
+            (t) =>
+              `${t.title} · ${describeRhythm(t.rhythm)}${t.ref ? ' →' + t.ref : ''}`,
+          ),
+          draft,
+        };
+        panel.innerHTML =
+          `<button onclick="finishTraining('r-stretch')">Symuluj: trening „Rozciąganie” zakończony</button><button onclick="finishTraining('r-strength')">… „Siłowy A”</button>\n` +
+          escapeHtml(JSON.stringify(snapshot, null, 2));
+      }
+      document.getElementById('prev').onclick = () => cycle(-1);
+      document.getElementById('next').onclick = () => cycle(1);
+      document.getElementById('toggle-state').onclick = () =>
+        document.getElementById('state').classList.toggle('open');
+      document.getElementById('reset').onclick = () => {
+        state = seed();
+        wizardStep = 0;
+        stepD = 0;
+        draft = null;
+        selectedDay = TODAY;
+        planDay = TODAY;
+        render();
+      };
+      document.getElementById('toggle-theme').onclick = () => {
+        const root = document.documentElement;
+        const dark = root.dataset.theme
+          ? root.dataset.theme === 'dark'
+          : matchMedia('(prefers-color-scheme: dark)').matches;
+        root.dataset.theme = dark ? 'light' : 'dark';
+      };
+      window.addEventListener('hashchange', () => {
+        const key = location.hash.slice(1);
+        if (VARIANTS[key] && key !== variant) setVariant(key);
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.target.closest('input, textarea, select, [contenteditable]'))
+          return;
+        if (event.key === 'ArrowLeft') cycle(-1);
+        if (event.key === 'ArrowRight') cycle(1);
+      });
+      render();
+      // endregion
+    </script>
+  </body>
+</html>

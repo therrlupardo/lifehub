@@ -4,11 +4,6 @@
 // prefix. Surfaces, text and the accent come from the theme tokens.
 
 .lh-evening {
-  // At least the viewport (shell chrome subtracted via shared tokens), so the
-  // footer rests at the bottom of a short step; a long step scrolls under it.
-  min-height: calc(
-    100dvh - var(--lh-topbar-h) - var(--lh-body-pt) - var(--lh-body-pb)
-  );
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -103,7 +98,37 @@
     padding: 0.25rem 1rem;
   }
 
+  // Empty step: a centred card with an icon, a line and an optional hint.
   &__empty {
+    @include surface;
+
+    display: grid;
+    justify-items: center;
+    gap: 0.375rem;
+    padding: 1.75rem 1.25rem;
+    text-align: center;
+  }
+
+  &__empty-icon {
+    margin-bottom: 0.25rem;
+    font-size: 1.75rem;
+    color: var(--p-primary-color);
+  }
+
+  &__empty-title {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  &__empty-hint {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--p-text-muted-color);
+  }
+
+  // No tasks yet inside tomorrow's card, above the add form.
+  &__list-empty {
     margin: 0;
     padding: 0.75rem 0;
     font-size: 0.875rem;
@@ -156,22 +181,20 @@
     min-width: 0;
   }
 
-  // Pinned to the bottom of the viewport (above the phone tab-bar) while the
-  // step scrolls — the prototype's sticky footer.
+  // A plain row under the step, as in the goal form: back / close on the
+  // left, Pomiń and → / Zatwierdź pushed to the right.
   &__footer {
-    position: sticky;
-    bottom: var(--lh-tabbar-h);
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-top: auto;
-    padding: 0.75rem 0;
-    border-top: 1px solid var(--p-content-border-color);
-    background: var(--p-content-background);
+    @include form-actions;
+
+    margin-top: 0.25rem;
   }
 
-  &__spacer {
-    flex: 1;
+  &__skip,
+  &__primary {
+    margin-left: auto;
+  }
+
+  &__skip + &__primary {
+    margin-left: 0;
   }
 }

@@ -29,7 +29,7 @@
     padding: 0.45rem 0;
     border: 1px solid var(--p-content-border-color);
     border-radius: var(--lh-radius-sm);
-    background: none;
+    background: var(--p-content-background);
     color: var(--p-text-color);
     font: inherit;
     font-size: 0.8125rem;
@@ -51,9 +51,13 @@
 
     &--active {
       border-color: var(--p-primary-color);
-      background: color-mix(in srgb, var(--p-primary-color) 14%, transparent);
-      color: var(--p-primary-color);
+      background: var(--p-primary-color);
+      color: var(--p-primary-contrast-color);
       font-weight: 600;
+
+      &:hover:not(:disabled) {
+        background: var(--p-primary-hover-color);
+      }
     }
 
     &--last {

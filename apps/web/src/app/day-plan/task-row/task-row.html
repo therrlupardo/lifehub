@@ -60,9 +60,20 @@
     </span>
     }
   </button>
-  <!-- region #125: open the Odwołanie's object (the routine start screen) -->
+  <!-- region #125: open the Odwołanie's object, or preview it in place -->
   @if (task().ref; as ref) { @if (permissions().tick && task().status !==
-  'done') {
+  'done') { @switch (refAction()) { @case ('preview') {
+  <p-button
+    icon="pi pi-eye"
+    [text]="true"
+    [rounded]="true"
+    size="small"
+    [ariaLabel]="'Podgląd rutyny: ' + ref.title"
+    title="Podgląd rutyny"
+    (onClick)="refPreviewed.emit(ref)"
+    data-testid="task-row-ref-preview"
+  />
+  } @default {
   <a
     pButton
     class="lh-icon-action"
@@ -76,7 +87,7 @@
   >
     <i class="pi pi-play" pButtonIcon></i>
   </a>
-  } }
+  } } } }
   <!-- endregion -->
   @if (permissions().skip && task().status !== 'done') {
   <p-button

@@ -64,7 +64,7 @@ function modelOf(template: RecurringTaskView): RecurringTaskFormModel {
  * `/day-plan/recurring/:id/edit`, #124): title, note, Rytm (the shared
  * `lh-rhythm-editor`) and an optional Odwołanie to a routine (#125) — the
  * occurrences then tick themselves once the routine is done that day. Laid
- * out like the Przypomnienie form: fields, then a sticky footer with "Usuń"
+ * out like the Przypomnienie form: fields, then an action row with "Usuń"
  * when editing. The API has no single-template read, so editing picks the
  * template out of the list.
  */

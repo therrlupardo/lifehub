@@ -7,6 +7,8 @@
   gap: 1rem;
 
   &__fields {
+    @include form-panel;
+
     display: flex;
     flex-direction: column;
     gap: 1.125rem;
@@ -78,10 +80,10 @@
   }
 
   &__footer {
-    @include sticky-form-footer;
+    @include form-actions;
   }
 
   &__submit {
-    flex: 1;
+    margin-left: auto;
   }
 }

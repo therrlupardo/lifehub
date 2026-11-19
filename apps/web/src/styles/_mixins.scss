@@ -95,16 +95,16 @@
   color: $color;
 }
 
-// A form's action bar pinned to the bottom of the viewport (above the phone
-// tab-bar) while the fields scroll — the prototypes' sticky footer.
-@mixin sticky-form-footer {
-  position: sticky;
-  bottom: var(--lh-tabbar-h);
-  z-index: 2;
+// Form fields grouped on one card, as in the goal form.
+@mixin form-panel {
+  @include surface;
+
+  padding: 1.25rem;
+}
+
+// Action row under a form card: secondary actions left, primary pushed right.
+@mixin form-actions {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--p-content-border-color);
-  background: var(--p-content-background);
 }

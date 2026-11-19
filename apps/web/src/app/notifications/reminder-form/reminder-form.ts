@@ -137,8 +137,8 @@ function modelOfRule(rule: NotificationRuleView): ReminderFormModel {
  * by every kind: hour + minutes on the 15-minute grid, Rytm, the kind's own
  * fields (`routine` → which routine; `custom` → Treść, Dopisek, "Dotknięcie
  * otwiera"; the Plan dnia kinds none), a preview of the push — sample text
- * for the kinds whose text comes from the plan — and a sticky
- * footer with "Usuń" when editing. Saves and deletes through
+ * for the kinds whose text comes from the plan — and an action row
+ * with "Usuń" when editing. Saves and deletes through
  * `NotificationsService`, shows API rejections inline; the host leaves on
  * `saved` / `deleted` / `cancelled`.
  */
