@@ -2,13 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import type {
+  NotificationDefaultsModule,
+  NotificationRuleRequest,
+  NotificationRuleView,
   PushSubscriptionRequest,
-  ReminderRuleRequest,
-  ReminderRuleView,
-  UpdateReminderRuleRequest,
+  UpdateNotificationRuleRequest,
 } from '@lifehub/domain';
 
-/** HTTP client of the notifications API (#20). Wire shapes come from `@lifehub/domain`. */
+/** HTTP client of the notifications API (#20, #118). Wire shapes come from `@lifehub/domain`. */
 @Injectable({ providedIn: 'root' })
 export class NotificationsService {
   private readonly http = inject(HttpClient);
@@ -25,24 +26,36 @@ export class NotificationsService {
     });
   }
 
-  createReminder(request: ReminderRuleRequest): Observable<ReminderRuleView> {
-    return this.http.post<ReminderRuleView>(
-      '/api/notifications/reminders',
+  /** Every rule of the caller, of all kinds. */
+  listRules(): Observable<NotificationRuleView[]> {
+    return this.http.get<NotificationRuleView[]>('/api/notifications/rules');
+  }
+
+  createRule(
+    request: NotificationRuleRequest,
+  ): Observable<NotificationRuleView> {
+    return this.http.post<NotificationRuleView>(
+      '/api/notifications/rules',
       request,
     );
   }
 
-  updateReminder(
+  updateRule(
     id: string,
-    request: UpdateReminderRuleRequest,
-  ): Observable<ReminderRuleView> {
-    return this.http.patch<ReminderRuleView>(
-      `/api/notifications/reminders/${id}`,
+    request: UpdateNotificationRuleRequest,
+  ): Observable<NotificationRuleView> {
+    return this.http.patch<NotificationRuleView>(
+      `/api/notifications/rules/${id}`,
       request,
     );
   }
 
-  removeReminder(id: string): Observable<void> {
-    return this.http.delete<void>(`/api/notifications/reminders/${id}`);
+  removeRule(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/notifications/rules/${id}`);
+  }
+
+  /** Gives the user the module's default rules — once ever; later calls change nothing (#126). */
+  applyDefaults(module: NotificationDefaultsModule): Observable<void> {
+    return this.http.post<void>(`/api/notifications/defaults/${module}`, null);
   }
 }

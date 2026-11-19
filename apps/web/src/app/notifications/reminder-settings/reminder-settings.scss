@@ -46,71 +46,9 @@
     font-weight: 600;
   }
 
-  &__note,
   &__state {
     margin: 0;
     color: var(--p-text-muted-color);
     font-size: 0.875rem;
-  }
-
-  &__ok {
-    color: var(--p-primary-color);
-  }
-
-  &__actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.5rem;
-  }
-
-  &__list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  &__item {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.5rem 0;
-
-    & + & {
-      border-top: 1px solid var(--p-content-border-color);
-    }
-
-    &--off {
-      opacity: 0.55;
-    }
-  }
-
-  &__hour {
-    @include numeric;
-
-    font-size: 1.1rem;
-  }
-
-  &__main {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  &__routine {
-    overflow-wrap: anywhere;
-    font-size: 0.9rem;
-    font-weight: 500;
-  }
-
-  &__days {
-    color: var(--p-text-muted-color);
-    font-size: 0.8125rem;
-  }
-
-  &__item-actions {
-    display: flex;
-    gap: 0.5rem;
   }
 }

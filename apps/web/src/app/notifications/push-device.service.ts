@@ -88,7 +88,7 @@ export class PushDevice {
           severity: 'warn',
           summary: 'Powiadomienia nie działają',
           detail:
-            'Powiadomienia na tym urządzeniu przestały działać. Włącz je ponownie w ustawieniach przypomnień.',
+            'Powiadomienia na tym urządzeniu przestały działać. Włącz je ponownie w Kokpicie → Powiadomienia (zębatka).',
           sticky: true,
         });
       }

@@ -12,10 +12,9 @@ import {
 } from '@lifehub/database';
 import {
   isBodyPart,
-  isSessionComplete,
+  isPlannedSessionComplete,
   isTrainingType,
   matchesSearch,
-  RoutineItem,
   type BodyPart,
   type TrainingType,
 } from '@lifehub/domain';
@@ -46,7 +45,7 @@ interface ExerciseFilter {
 }
 
 /** Routines the user may see and edit: shared templates or their own, never archived. */
-function visibleRoutine(userId: string) {
+export function visibleRoutine(userId: string) {
   return { archivedAt: null, OR: [{ userId: null }, { userId }] };
 }
 
@@ -252,7 +251,7 @@ export class TrainingService {
   /**
    * Deletes a routine. One that already has sessions is ARCHIVED instead
    * (`archivedAt`) — the sessions keep their FK, history and streak — and its
-   * reminder rules are removed, since an archived routine can't be started.
+   * notification rules are removed, since an archived routine can't be started.
    */
   async deleteRoutine(userId: string, id: string): Promise<void> {
     const routine = await this.prisma.routine.findFirst({
@@ -263,13 +262,13 @@ export class TrainingService {
       throw new NotFoundException(`Routine ${id} not found`);
     }
     if (routine._count.sessions === 0) {
-      // Items and reminder rules cascade.
+      // Items and notification rules cascade.
       await this.prisma.routine.delete({ where: { id } });
       this.logger.log(`Deleted routine ${id}`);
       return;
     }
     await this.prisma.$transaction([
-      this.prisma.reminderRule.deleteMany({ where: { routineId: id } }),
+      this.prisma.notificationRule.deleteMany({ where: { routineId: id } }),
       this.prisma.routine.update({
         where: { id },
         data: { archivedAt: new Date() },
@@ -459,15 +458,7 @@ export class TrainingService {
       startedAt: session.startedAt.toISOString(),
       itemsDone: session.itemsDone,
       notes: session.notes,
-      complete: isSessionComplete(
-        { itemsDone: session.itemsDone },
-        // Judged against the plan snapshotted at session start, not the
-        // routine's current items. Completion only depends on item ids — an
-        // id-only shape is enough at runtime; cast for the domain contract.
-        {
-          items: session.plannedItemIds.map((id) => ({ id })) as RoutineItem[],
-        },
-      ),
+      complete: isPlannedSessionComplete(session),
     };
   }
 

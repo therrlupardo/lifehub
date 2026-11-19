@@ -3,10 +3,10 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { DatabaseModule } from '@lifehub/database';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { RemindersModule } from './reminders/reminders.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
-  imports: [DatabaseModule, ScheduleModule.forRoot(), RemindersModule],
+  imports: [DatabaseModule, ScheduleModule.forRoot(), NotificationsModule],
   controllers: [AppController],
   providers: [AppService],
 })

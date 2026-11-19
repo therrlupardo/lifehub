@@ -1,10 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '@lifehub/database';
 import {
-  isSessionComplete,
+  isPlannedSessionComplete,
   qualifiedDaysOf,
   type QualifiedDay,
-  type RoutineItem,
   type TrainingType,
 } from '@lifehub/domain';
 
@@ -36,17 +35,7 @@ export class QualifiedDaysReader {
     const days = qualifiedDaysOf(
       sessions.map((session) => ({
         startedAt: session.startedAt,
-        complete: isSessionComplete(
-          { itemsDone: session.itemsDone },
-          // Judged against the plan snapshotted at session start, so editing
-          // the routine later never rewrites history. Completion only depends
-          // on item ids — cast the id-only shape.
-          {
-            items: session.plannedItemIds.map((id) => ({
-              id,
-            })) as RoutineItem[],
-          },
-        ),
+        complete: isPlannedSessionComplete(session),
       })),
     );
     this.logger.log(

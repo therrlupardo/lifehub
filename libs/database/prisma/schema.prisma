@@ -27,14 +27,17 @@ model User {
   passwordHash String?
   createdAt    DateTime @default(now())
 
-  goals             Goal[]
-  manualEntries     ManualEntry[]
-  gradeScales       GradeScale[]
-  climbingSessions  ClimbingSession[]
-  routines          Routine[]
-  trainingSessions  TrainingSession[]
-  reminderRules     ReminderRule[]
-  pushSubscriptions PushSubscription[]
+  goals                Goal[]
+  manualEntries        ManualEntry[]
+  gradeScales          GradeScale[]
+  climbingSessions     ClimbingSession[]
+  routines             Routine[]
+  trainingSessions     TrainingSession[]
+  notificationRules    NotificationRule[]
+  notificationDefaults NotificationDefaults[]
+  pushSubscriptions    PushSubscription[]
+  dayPlans             DayPlan[]
+  recurringTasks       RecurringTask[]
 }
 
 /// Kształt celu — pokrywa sumy/liczniki (CUMULATIVE) i progi (THRESHOLD).
@@ -226,20 +229,20 @@ enum TrainingType {
 /// owned per-user: exercises are shared reference data, only routines/sessions
 /// carry `userId` (ADR 0001).
 model Exercise {
-  id          String   @id @default(uuid())
-  name        String
-  description String
+  id            String   @id @default(uuid())
+  name          String
+  description   String
   /// Legacy photo URLs — no longer seeded nor shown by the app; kept so no
   /// data is dropped.
-  media       String[]
+  media         String[]
   /// Optional external page explaining the exercise (video, article); the
   /// help view links it only when set — no generated links.
-  helpUrl     String?
+  helpUrl       String?
   /// Body-part keys (`BODY_PARTS` in @lifehub/domain) — picker filter.
   bodyParts     String[] @default([])
   /// TrainingType keys of the routines the exercise is offered to.
   trainingTypes String[] @default([])
-  createdAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
 
   routineItems RoutineItem[]
 }
@@ -259,10 +262,10 @@ model Routine {
   createdAt  DateTime     @default(now())
   archivedAt DateTime?
 
-  user          User?             @relation(fields: [userId], references: [id])
-  items         RoutineItem[]
-  sessions      TrainingSession[]
-  reminderRules ReminderRule[]
+  user              User?              @relation(fields: [userId], references: [id])
+  items             RoutineItem[]
+  sessions          TrainingSession[]
+  notificationRules NotificationRule[]
 
   @@index([userId])
 }
@@ -309,24 +312,48 @@ model TrainingSession {
   @@index([userId, startedAt])
 }
 
-/// A reminder alarm for one routine (ticket 006) — a purely notification-level
-/// entity: an ignored reminder has no domain effect (no streak, no "skipped
-/// session"). The hourly scheduler sends a Web Push for every enabled rule
-/// whose weekday bit and hour match the current Polish time. Owned per-user.
-model ReminderRule {
-  id         String   @id @default(uuid())
-  userId     String
-  routineId  String
-  daysOfWeek Int // bit mask, bit 0 = Monday … bit 6 = Sunday (127 = every day)
-  hour       Int // full local hour 0–23, Europe/Warsaw — no minutes by design
-  enabled    Boolean  @default(true)
-  createdAt  DateTime @default(now())
+/// A Przypomnienie (#104 / #118) — a purely notification-level alarm: an
+/// ignored one has no domain effect (no streak, no "skipped session"). It fires
+/// at `time` (Polish wall clock, 15-minute grid) on the days of its `rhythm`;
+/// the quarter-hourly scheduler asks the content provider of its `kind` for
+/// the text, and a provider returning nothing suppresses the push.
+/// Kind-specific references are nullable columns: `routine` rules point at a
+/// routine (deleting it deletes them); `custom` (#120) rules carry their own
+/// text and the key of the screen a tap opens (`target`, never a URL).
+/// Owned per-user.
+model NotificationRule {
+  id        String   @id @default(uuid())
+  userId    String
+  kind      String // NotificationKind in @lifehub/domain: 'routine', 'custom', 'morning-review', 'evening-planning'
+  rhythm    Json // Rhythm in @lifehub/domain: { type: 'daily' | 'weekdays' | 'monthDays', … }
+  time      String // 'HH:MM', Europe/Warsaw, minutes 00/15/30/45
+  enabled   Boolean  @default(true)
+  routineId String? // set iff kind = 'routine'
+  title     String? // kind = 'custom': Treść, the push title (set iff custom)
+  body      String? // kind = 'custom': Dopisek, the push body (null = none)
+  target    String? // kind = 'custom': NotificationTarget key a tap opens (set iff custom)
+  createdAt DateTime @default(now())
 
-  user    User    @relation(fields: [userId], references: [id])
-  routine Routine @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id])
+  routine Routine? @relation(fields: [routineId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
-  @@index([hour, enabled])
+  @@index([userId, kind])
+  @@index([time, enabled])
+  @@index([routineId])
+}
+
+/// A module's default Przypomnienia were given to the user (#126): written
+/// together with the default rules, once per (user, module), so deleting the
+/// rules never brings them back. `module` is a NotificationDefaultsModule of
+/// @lifehub/domain ('day-plan').
+model NotificationDefaults {
+  userId    String
+  module    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@id([userId, module])
 }
 
 /// One device's Web Push subscription (ticket 006): the push-service endpoint
@@ -342,6 +369,93 @@ model PushSubscription {
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+/// Do zrobienia / zrobione / pominięte (CONTEXT.md → Zadanie). A stored TODO
+/// of a past day reads as SKIPPED — derived on read, never written by a job.
+enum TaskStatus {
+  TODO
+  DONE
+  SKIPPED
+}
+
+/// What became of a Nadrobienie suggestion; once set it never returns.
+enum CatchUpOutcome {
+  ACCEPTED
+  DISMISSED
+}
+
+/// Plan dnia (#121): the Zadania of one Polish calendar day. Its existence is
+/// meaningful — "no plan" ≠ "plan not Ułożony" ≠ "empty plan". `plannedAt`
+/// marks it Ułożony (Wieczorne planowanie). Owned per-user. Model:
+/// docs/day-plan.md.
+model DayPlan {
+  id        String    @id @default(uuid())
+  userId    String
+  date      DateTime  @db.Date // Polish calendar day (Europe/Warsaw)
+  plannedAt DateTime? // set = Ułożony plan
+  createdAt DateTime  @default(now())
+
+  user  User          @relation(fields: [userId], references: [id])
+  tasks DayPlanTask[]
+
+  @@unique([userId, date])
+}
+
+/// Zadanie of a Plan dnia: one-off, or an occurrence of a Zadanie cykliczne
+/// (`recurringTaskId`), materialized once per (template, day) — unique by
+/// (`recurringTaskId`, `dayPlanId`), the plan standing for the day. Deleting
+/// an occurrence only sets `deletedAt`, so it is not materialized again; a
+/// one-off is deleted outright. A Nadrobienie copy points at its original via
+/// `copiedFromId`; the original carries the `catchUpOutcome`.
+model DayPlanTask {
+  id              String          @id @default(uuid())
+  dayPlanId       String
+  title           String
+  note            String?
+  status          TaskStatus      @default(TODO)
+  completedAt     DateTime? // set iff status = DONE; not shown in the UI
+  position        Int // manual order within the plan, ascending
+  recurringTaskId String?
+  copiedFromId    String?         @unique
+  catchUpOutcome  CatchUpOutcome?
+  deletedAt       DateTime? // occurrences only
+  /// Odwołanie (#125): both set or both null. `refKind` is a TaskRefKind of
+  /// @lifehub/domain ('routine'); `refId` the object's id — no FK, a gone
+  /// object just leaves a plain Zadanie. Copied from the template / original.
+  refKind         String?
+  refId           String?
+  createdAt       DateTime        @default(now())
+
+  dayPlan       DayPlan        @relation(fields: [dayPlanId], references: [id], onDelete: Cascade)
+  recurringTask RecurringTask? @relation(fields: [recurringTaskId], references: [id], onDelete: Restrict)
+  copiedFrom    DayPlanTask?   @relation("CatchUp", fields: [copiedFromId], references: [id], onDelete: SetNull)
+  copy          DayPlanTask?   @relation("CatchUp")
+
+  @@unique([recurringTaskId, dayPlanId])
+  @@index([dayPlanId, position])
+}
+
+/// Zadanie cykliczne: a template with a Rytm. Edits reach only days without
+/// an occurrence yet; `active = false` pauses it, `deletedAt` retires it — in
+/// both cases existing occurrences stay. Never hard-deleted. Owned per-user.
+model RecurringTask {
+  id        String    @id @default(uuid())
+  userId    String
+  title     String
+  note      String?
+  rhythm    Json // Rhythm in @lifehub/domain: { type: 'daily' | 'weekdays' | 'monthDays', … }
+  active    Boolean   @default(true)
+  deletedAt DateTime?
+  /// Odwołanie (#125) its occurrences copy — see DayPlanTask.refKind.
+  refKind   String?
+  refId     String?
+  createdAt DateTime  @default(now())
+
+  user        User          @relation(fields: [userId], references: [id])
+  occurrences DayPlanTask[]
 
   @@index([userId])
 }

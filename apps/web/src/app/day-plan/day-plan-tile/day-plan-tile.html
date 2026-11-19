@@ -1,0 +1,92 @@
+<article class="lh-day-plan-tile" data-testid="day-plan-tile">
+  <a
+    class="lh-day-plan-tile__head"
+    routerLink="/day-plan"
+    data-testid="day-plan-tile-open"
+  >
+    <i class="lh-day-plan-tile__icon pi pi-list-check" aria-hidden="true"></i>
+    <h3 class="lh-day-plan-tile__title">Plan dnia · dziś</h3>
+    @if (plan.hasValue() && progress().total > 0) {
+    <span class="lh-day-plan-tile__count" data-testid="day-plan-tile-count">
+      {{ progress().done }}/{{ progress().total }}
+    </span>
+    }
+    <i
+      class="lh-day-plan-tile__chevron pi pi-angle-right"
+      aria-hidden="true"
+    ></i>
+  </a>
+
+  @if (plan.isLoading() && !plan.hasValue()) {
+  <p class="lh-day-plan-tile__note" data-testid="day-plan-tile-loading">
+    Ładowanie planu…
+  </p>
+  } @else if (plan.error()) {
+  <div class="lh-day-plan-tile__error" data-testid="day-plan-tile-error">
+    <p class="lh-day-plan-tile__note lh-day-plan-tile__note--error">
+      Nie udało się wczytać planu dnia.
+    </p>
+    <p-button
+      label="Spróbuj ponownie"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      size="small"
+      (onClick)="plan.reload()"
+    />
+  </div>
+  } @else if (progress().total === 0) {
+  <p class="lh-day-plan-tile__note" data-testid="day-plan-tile-empty">
+    Na dziś nic nie zaplanowano.
+    <a class="lh-day-plan-tile__link" routerLink="/day-plan">Dodaj zadanie</a>
+  </p>
+  } @else {
+  <div
+    class="lh-day-plan-tile__track"
+    role="progressbar"
+    aria-label="Zrobione zadania"
+    [attr.aria-valuenow]="progressPercent()"
+    aria-valuemin="0"
+    aria-valuemax="100"
+  >
+    <span
+      class="lh-day-plan-tile__fill"
+      [style.width.%]="progressPercent()"
+    ></span>
+  </div>
+  @if (listedTasks().length === 0) {
+  <p
+    class="lh-day-plan-tile__note lh-day-plan-tile__note--done"
+    data-testid="day-plan-tile-all-done"
+  >
+    <i class="pi pi-check-circle" aria-hidden="true"></i> Wszystko na dziś
+    zrobione
+  </p>
+  } @else {
+  <ul class="lh-day-plan-tile__list">
+    @for (task of listedTasks(); track task.id) {
+    <li class="lh-day-plan-tile__task" data-testid="day-plan-tile-task">
+      <lh-task-check
+        [status]="task.status"
+        [taskTitle]="task.title"
+        [disabled]="editor.busyIds().has(task.id)"
+        (toggled)="editor.toggle(task)"
+      />
+      <span class="lh-day-plan-tile__task-title">{{ task.title }}</span>
+    </li>
+    }
+  </ul>
+  @if (moreCount() > 0) {
+  <a
+    class="lh-day-plan-tile__link lh-day-plan-tile__more"
+    routerLink="/day-plan"
+    data-testid="day-plan-tile-more"
+  >
+    +{{ moreCount() }} więcej
+  </a>
+  } } @if (editor.error(); as error) {
+  <p class="lh-error" role="alert" data-testid="day-plan-tile-action-error">
+    {{ error }}
+  </p>
+  } }
+</article>

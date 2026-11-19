@@ -1,0 +1,59 @@
+@if (error(); as message) {
+<p class="lh-error" role="alert" data-testid="reminder-list-error">
+  {{ message }}
+</p>
+}
+<ul class="lh-reminder-list">
+  @for (row of rows(); track row.rule.id) { @let rule = row.rule;
+  <li
+    class="lh-reminder-list__item"
+    [class.lh-reminder-list__item--off]="!rule.enabled"
+    [attr.data-testid]="'reminder-' + rule.id"
+  >
+    <b class="lh-reminder-list__time">{{ rule.time }}</b>
+    <span class="lh-reminder-list__main">
+      <span class="lh-reminder-list__title">{{ row.title }}</span>
+      <span class="lh-reminder-list__rhythm"
+        >{{ rule.rhythm | rhythmLabel }}</span
+      >
+    </span>
+    <span class="lh-reminder-list__actions">
+      <p-button
+        [icon]="rule.enabled ? 'pi pi-bell' : 'pi pi-bell-slash'"
+        severity="secondary"
+        [outlined]="true"
+        size="small"
+        [ariaLabel]="
+          rule.enabled ? 'Wstrzymaj przypomnienie' : 'Wznów przypomnienie'
+        "
+        (onClick)="toggleEnabled(rule)"
+        data-testid="reminder-toggle"
+      />
+      <a
+        pButton
+        class="lh-icon-action"
+        [outlined]="true"
+        size="small"
+        [routerLink]="[editPath(), rule.id, 'edit']"
+        aria-label="Edytuj przypomnienie"
+        title="Edytuj"
+        data-testid="reminder-edit"
+      >
+        <i class="pi pi-pencil" pButtonIcon></i>
+      </a>
+      <p-button
+        icon="pi pi-trash"
+        severity="danger"
+        [outlined]="true"
+        size="small"
+        ariaLabel="Usuń przypomnienie"
+        title="Usuń"
+        (onClick)="confirmDelete($event, rule)"
+        data-testid="reminder-delete"
+      />
+    </span>
+  </li>
+  }
+</ul>
+
+<p-confirmpopup />

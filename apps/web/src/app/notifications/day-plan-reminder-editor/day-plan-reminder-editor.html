@@ -1,0 +1,50 @@
+<div class="lh-day-plan-reminder">
+  <lh-back-link [link]="dayPlanPath" label="Plan dnia" />
+  <h1 class="lh-day-plan-reminder__title">
+    {{ ruleId() ? 'Edytuj przypomnienie' : 'Nowe przypomnienie' }}
+  </h1>
+
+  @if (loadFailed()) {
+  <div class="lh-day-plan-reminder__state" data-testid="reminder-load-error">
+    <p>Nie udało się wczytać przypomnienia.</p>
+    <p-button
+      label="Spróbuj ponownie"
+      size="small"
+      severity="secondary"
+      (onClick)="reload()"
+    />
+  </div>
+  } @else if (loading()) {
+  <p class="lh-day-plan-reminder__state" data-testid="reminder-loading">
+    Ładowanie…
+  </p>
+  } @else if (missing()) {
+  <p class="lh-day-plan-reminder__state" data-testid="reminder-missing">
+    Tego przypomnienia już nie ma.
+  </p>
+  } @else { @if (ruleId()) {
+  <p class="lh-day-plan-reminder__kind" data-testid="reminder-kind">
+    {{ kindLabel() }}
+  </p>
+  } @else {
+  <p-selectbutton
+    class="lh-day-plan-reminder__kinds"
+    [options]="kindOptions"
+    optionLabel="label"
+    optionValue="value"
+    [allowEmpty]="false"
+    [ngModel]="kind()"
+    (ngModelChange)="kind.set($event)"
+    ariaLabel="Rodzaj przypomnienia"
+    data-testid="reminder-kind-select"
+  />
+  }
+  <lh-reminder-form
+    [kind]="kind()"
+    [rule]="rule()"
+    (saved)="back()"
+    (deleted)="back()"
+    (cancelled)="back()"
+  />
+  }
+</div>

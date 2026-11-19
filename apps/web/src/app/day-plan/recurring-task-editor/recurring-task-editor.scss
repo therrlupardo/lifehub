@@ -1,0 +1,74 @@
+@use '../../../styles/mixins' as *;
+
+// ViewEncapsulation.None: every selector is scoped by the
+// `lh-recurring-task-editor` prefix. Laid out like `lh-reminder-form`.
+.lh-recurring-task-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 30rem;
+  margin: 0 auto;
+
+  &__title {
+    margin: 0.2rem 0 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  &__state {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin: 0;
+    color: var(--p-text-muted-color);
+    font-size: 0.875rem;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  &__fields {
+    @include form-panel;
+
+    display: flex;
+    flex-direction: column;
+    gap: 1.125rem;
+  }
+
+  &__field {
+    @include field;
+  }
+
+  &__label {
+    @include caption;
+  }
+
+  &__hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+
+    .pi {
+      font-size: 0.625rem;
+    }
+  }
+
+  &__footer {
+    @include form-actions;
+  }
+
+  &__submit {
+    margin-left: auto;
+  }
+}

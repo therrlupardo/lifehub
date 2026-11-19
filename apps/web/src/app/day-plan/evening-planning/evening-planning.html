@@ -1,0 +1,315 @@
+<div class="lh-evening">
+  <p class="lh-evening__kicker" data-testid="evening-step-counter">
+    Wieczorne planowanie · krok {{ stepIndex() + 1 }}/{{ steps.length }}
+  </p>
+  <div class="lh-evening__progress" aria-hidden="true">
+    @for (each of steps; track each; let index = $index) {
+    <i
+      class="lh-evening__progress-segment"
+      [class.lh-evening__progress-segment--on]="index <= stepIndex()"
+    ></i>
+    }
+  </div>
+
+  @switch (step()) {
+  <!-- region step 1: today -->
+  @case ('today') {
+  <section class="lh-evening__step" data-testid="evening-step-today">
+    <h1 class="lh-evening__title">Jak poszło dziś?</h1>
+    <p class="lh-evening__hint">
+      Odhacz, co jednak zrobiłeś. Niezrobione zostaną pominięte.
+    </p>
+    @if (todayPlan.isLoading() && !todayPlan.hasValue()) {
+    <p class="lh-evening__state" data-testid="evening-today-loading">
+      Ładowanie…
+    </p>
+    } @else if (todayPlan.error()) {
+    <div class="lh-evening__state" data-testid="evening-today-error">
+      <p>Nie udało się wczytać dzisiejszego planu.</p>
+      <p-button
+        label="Spróbuj ponownie"
+        icon="pi pi-refresh"
+        severity="secondary"
+        [outlined]="true"
+        size="small"
+        (onClick)="todayPlan.reload()"
+      />
+    </div>
+    } @else if (todayTasks().length === 0) {
+    <div class="lh-evening__empty" data-testid="evening-today-empty">
+      <i class="lh-evening__empty-icon pi pi-calendar" aria-hidden="true"></i>
+      <p class="lh-evening__empty-title">Na dziś nie było zadań.</p>
+    </div>
+    } @else {
+    <div class="lh-evening__card">
+      <div class="lh-evening__list" role="list">
+        @for (task of todayTasks(); track task.id) {
+        <lh-task-row
+          [task]="task"
+          [permissions]="todayPermissions"
+          [busy]="todayEditor.busyIds().has(task.id)"
+          refAction="preview"
+          (refPreviewed)="previewedRef.set($event)"
+          (toggled)="todayEditor.toggle(task)"
+          (skipToggled)="toggleSkip(task)"
+        />
+        }
+      </div>
+    </div>
+    } @if (todayEditor.error(); as error) {
+    <p class="lh-error" role="alert" data-testid="evening-today-action-error">
+      {{ error }}
+    </p>
+    }
+  </section>
+  }
+  <!-- endregion -->
+
+  <!-- region step 2: Nadrobienie -->
+  @case ('catch-up') {
+  <section class="lh-evening__step" data-testid="evening-step-catch-up">
+    <h1 class="lh-evening__title">Nadrobić?</h1>
+    @if (catchUp.isLoading() && !catchUp.hasValue()) {
+    <p class="lh-evening__state" data-testid="evening-catch-up-loading">
+      Ładowanie…
+    </p>
+    } @else if (catchUp.error()) {
+    <div class="lh-evening__state" data-testid="evening-catch-up-error">
+      <p>Nie udało się wczytać podpowiedzi.</p>
+      <p-button
+        label="Spróbuj ponownie"
+        icon="pi pi-refresh"
+        severity="secondary"
+        [outlined]="true"
+        size="small"
+        (onClick)="catchUp.reload()"
+      />
+    </div>
+    } @else if (suggestions().length === 0) {
+    <div class="lh-evening__empty" data-testid="evening-catch-up-empty">
+      <i
+        class="lh-evening__empty-icon pi pi-check-circle"
+        aria-hidden="true"
+      ></i>
+      <p class="lh-evening__empty-title">Nic do nadrobienia.</p>
+      <p class="lh-evening__empty-hint">
+        Wszystko z ostatniego planu jest zrobione albo rozstrzygnięte.
+      </p>
+    </div>
+    } @else {
+    <p class="lh-evening__hint">
+      Jednorazowe z ostatniego ułożonego planu. Odrzucone nie wrócą.
+    </p>
+    <div class="lh-evening__cards">
+      @for (suggestion of suggestions(); track suggestion.taskId) {
+      <article
+        class="lh-evening__card lh-evening__suggestion"
+        [attr.data-testid]="'evening-suggestion-' + suggestion.taskId"
+      >
+        <div class="lh-evening__suggestion-body">
+          <b class="lh-evening__suggestion-title">{{ suggestion.title }}</b>
+          <span class="lh-evening__suggestion-origin">
+            {{ suggestion.origin }}
+          </span>
+          @if (suggestion.note) {
+          <span class="lh-evening__suggestion-note">
+            <i class="pi pi-comment" aria-hidden="true"></i>
+            {{ suggestion.note }}
+          </span>
+          }
+        </div>
+        <p-button
+          icon="pi pi-check"
+          [outlined]="true"
+          [disabled]="decidingIds().has(suggestion.taskId) || dismissingAll()"
+          [ariaLabel]="'Dodaj na jutro: ' + suggestion.title"
+          title="Dodaj na jutro"
+          (onClick)="accept(suggestion)"
+          data-testid="evening-suggestion-accept"
+        />
+        <p-button
+          icon="pi pi-times"
+          severity="danger"
+          [outlined]="true"
+          [disabled]="decidingIds().has(suggestion.taskId) || dismissingAll()"
+          [ariaLabel]="'Odrzuć: ' + suggestion.title"
+          title="Odrzuć — nie wróci"
+          (onClick)="dismiss(suggestion)"
+          data-testid="evening-suggestion-dismiss"
+        />
+      </article>
+      }
+    </div>
+    } @if (catchUpError(); as error) {
+    <p
+      class="lh-error"
+      role="alert"
+      data-testid="evening-catch-up-action-error"
+    >
+      {{ error }}
+    </p>
+    }
+  </section>
+  }
+  <!-- endregion -->
+
+  <!-- region step 3: tomorrow -->
+  @case ('tomorrow') {
+  <section class="lh-evening__step" data-testid="evening-step-tomorrow">
+    <h1 class="lh-evening__title">Jutro · {{ tomorrowLabel }}</h1>
+    @if (tomorrowPlanned()) {
+    <p class="lh-evening__hint" data-testid="evening-tomorrow-planned">
+      <span class="lh-evening__chip">
+        <i class="pi pi-check" aria-hidden="true"></i> Ułożony
+      </span>
+      Zmiany zapisują się od razu.
+    </p>
+    } @if (tomorrowPlan.isLoading() && !tomorrowPlan.hasValue()) {
+    <p class="lh-evening__state" data-testid="evening-tomorrow-loading">
+      Ładowanie…
+    </p>
+    } @else if (tomorrowPlan.error()) {
+    <div class="lh-evening__state" data-testid="evening-tomorrow-error">
+      <p>Nie udało się wczytać planu na jutro.</p>
+      <p-button
+        label="Spróbuj ponownie"
+        icon="pi pi-refresh"
+        severity="secondary"
+        [outlined]="true"
+        size="small"
+        (onClick)="tomorrowPlan.reload()"
+      />
+    </div>
+    } @else {
+    <div class="lh-evening__card">
+      @if (tomorrowTasks().length > 0) {
+      <div class="lh-evening__list" role="list">
+        @for (task of tomorrowTasks(); track task.id) {
+        <lh-task-row
+          #row
+          [task]="task"
+          [permissions]="tomorrowPermissions"
+          [busy]="tomorrowEditor.busyIds().has(task.id)"
+          refAction="preview"
+          (refPreviewed)="previewedRef.set($event)"
+          (toggled)="tomorrowEditor.toggle(task)"
+          (noteSaved)="saveNote(task, $event, row)"
+          (removed)="confirmRemove($event, task)"
+        />
+        }
+      </div>
+      } @else {
+      <p class="lh-evening__list-empty" data-testid="evening-tomorrow-empty">
+        Na jutro nie ma jeszcze zadań.
+      </p>
+      }
+      <form
+        class="lh-evening__add"
+        (submit)="$event.preventDefault(); addTask()"
+        data-testid="evening-add"
+      >
+        <input
+          pInputText
+          class="lh-evening__add-input"
+          name="title"
+          autocomplete="off"
+          placeholder="Dodaj zadanie…"
+          aria-label="Nowe zadanie"
+          maxlength="200"
+          [value]="newTitle()"
+          (input)="newTitle.set($any($event.target).value)"
+          data-testid="evening-add-title"
+        />
+        <p-button
+          type="submit"
+          icon="pi pi-plus"
+          ariaLabel="Dodaj zadanie"
+          title="Dodaj zadanie"
+          [loading]="tomorrowEditor.adding()"
+          [disabled]="newTitle().trim() === ''"
+          data-testid="evening-add-submit"
+        />
+      </form>
+    </div>
+    } @if (tomorrowEditor.error(); as error) {
+    <p
+      class="lh-error"
+      role="alert"
+      data-testid="evening-tomorrow-action-error"
+    >
+      {{ error }}
+    </p>
+    } @if (approveError(); as error) {
+    <p class="lh-error" role="alert" data-testid="evening-approve-error">
+      {{ error }}
+    </p>
+    }
+  </section>
+  }
+  <!-- endregion -->
+  }
+
+  <footer class="lh-evening__footer" data-testid="evening-footer">
+    @if (stepIndex() > 0) {
+    <p-button
+      icon="pi pi-arrow-left"
+      severity="secondary"
+      [outlined]="true"
+      ariaLabel="Wstecz"
+      title="Wstecz"
+      (onClick)="back()"
+      data-testid="evening-back"
+    />
+    } @else {
+    <a
+      pButton
+      class="lh-icon-action"
+      routerLink="/"
+      severity="secondary"
+      [outlined]="true"
+      aria-label="Zamknij"
+      title="Zamknij"
+      data-testid="evening-close"
+    >
+      <i class="pi pi-times" pButtonIcon></i>
+    </a>
+    } @if (step() === 'catch-up' && suggestions().length > 0) {
+    <p-button
+      class="lh-evening__skip"
+      label="Pomiń"
+      severity="secondary"
+      [text]="true"
+      [loading]="dismissingAll()"
+      title="Odrzuć wszystkie i dalej"
+      (onClick)="dismissAllAndContinue()"
+      data-testid="evening-skip"
+    />
+    } @if (isLastStep()) {
+    <p-button
+      class="lh-evening__primary"
+      label="Zatwierdź"
+      icon="pi pi-check"
+      [loading]="approving()"
+      (onClick)="approve()"
+      data-testid="evening-approve"
+    />
+    } @else {
+    <p-button
+      class="lh-evening__primary"
+      icon="pi pi-arrow-right"
+      ariaLabel="Dalej"
+      title="Dalej"
+      [disabled]="dismissingAll()"
+      (onClick)="next()"
+      data-testid="evening-next"
+    />
+    }
+  </footer>
+
+  <p-confirmpopup />
+  <lh-routine-preview
+    [routineId]="previewedRef()?.id ?? null"
+    [fallbackTitle]="previewedRef()?.title ?? ''"
+    (closed)="previewedRef.set(null)"
+  />
+</div>

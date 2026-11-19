@@ -1,0 +1,30 @@
+@if (offerPlanning()) {
+<a
+  class="lh-evening-banner"
+  [routerLink]="eveningPlanningPath"
+  data-testid="evening-banner-plan"
+>
+  <i class="lh-evening-banner__icon pi pi-moon" aria-hidden="true"></i>
+  <span class="lh-evening-banner__text">
+    Ułóż plan na jutro @if (catchUpCount() > 0) {
+    <span
+      class="lh-evening-banner__extra"
+      data-testid="evening-banner-catch-up"
+    >
+      · {{ catchUpCount() }} do nadrobienia
+    </span>
+    }
+  </span>
+  <i class="pi pi-angle-right" aria-hidden="true"></i>
+</a>
+} @else if (showPlanned()) {
+<a
+  class="lh-evening-banner lh-evening-banner--quiet"
+  [routerLink]="['/day-plan', tomorrow]"
+  data-testid="evening-banner-planned"
+>
+  <i class="lh-evening-banner__icon pi pi-check-circle" aria-hidden="true"></i>
+  <span class="lh-evening-banner__text">Jutro ułożone</span>
+  <i class="pi pi-angle-right" aria-hidden="true"></i>
+</a>
+}

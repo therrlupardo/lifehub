@@ -1,0 +1,35 @@
+<div class="lh-routine-reminder">
+  <lh-back-link [link]="remindersPath" label="Przypomnienia" />
+  <h1 class="lh-routine-reminder__title">
+    {{ ruleId() ? 'Edytuj przypomnienie' : 'Nowe przypomnienie' }}
+  </h1>
+
+  @if (loadFailed()) {
+  <div class="lh-routine-reminder__state" data-testid="reminder-load-error">
+    <p>Nie udało się wczytać przypomnienia.</p>
+    <p-button
+      label="Spróbuj ponownie"
+      size="small"
+      severity="secondary"
+      (onClick)="reload()"
+    />
+  </div>
+  } @else if (loading()) {
+  <p class="lh-routine-reminder__state" data-testid="reminder-loading">
+    Ładowanie…
+  </p>
+  } @else if (missing()) {
+  <p class="lh-routine-reminder__state" data-testid="reminder-missing">
+    Tego przypomnienia już nie ma.
+  </p>
+  } @else {
+  <lh-reminder-form
+    kind="routine"
+    [routines]="routines.value()"
+    [rule]="rule()"
+    (saved)="back()"
+    (deleted)="back()"
+    (cancelled)="back()"
+  />
+  }
+</div>

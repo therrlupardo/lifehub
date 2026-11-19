@@ -1,0 +1,34 @@
+<div class="lh-custom-reminder">
+  <lh-back-link [link]="notificationsPath" label="Powiadomienia" />
+  <h1 class="lh-custom-reminder__title">
+    {{ ruleId() ? 'Edytuj przypomnienie' : 'Nowe przypomnienie' }}
+  </h1>
+
+  @if (loadFailed()) {
+  <div class="lh-custom-reminder__state" data-testid="reminder-load-error">
+    <p>Nie udało się wczytać przypomnienia.</p>
+    <p-button
+      label="Spróbuj ponownie"
+      size="small"
+      severity="secondary"
+      (onClick)="reload()"
+    />
+  </div>
+  } @else if (loading()) {
+  <p class="lh-custom-reminder__state" data-testid="reminder-loading">
+    Ładowanie…
+  </p>
+  } @else if (missing()) {
+  <p class="lh-custom-reminder__state" data-testid="reminder-missing">
+    Tego przypomnienia już nie ma.
+  </p>
+  } @else {
+  <lh-reminder-form
+    kind="custom"
+    [rule]="rule()"
+    (saved)="back()"
+    (deleted)="back()"
+    (cancelled)="back()"
+  />
+  }
+</div>
