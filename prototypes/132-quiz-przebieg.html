@@ -6,15 +6,20 @@
 <title>PROTOTYP 132 — przebieg quizu na dużym ekranie</title>
 <!--
   PROTOTYP (do wyrzucenia) — ticket „Prototyp przebiegu quizu na dużym ekranie” (#132).
-  Trzy warianty ramy slajdu, przełączane ?variant=A|B|C (pasek na dole albo klawisz V).
+  Wersja 2 po werdykcie: rama „Transmisja” (szyna z numerami 1–10, bez nazwy sekcji), jasny motyw pod rzutnik.
+  Trzy warianty z pierwszej rundy (A — Pasek, B — Czysto, C — Transmisja) są w historii gałęzi prototypu.
   Przebieg: start → [okładka sekcji → 10 pytań → „teraz odpowiedzi” → 10 odpowiedzi] × 4 → koniec.
   Pozycja w adresie (#/2/5, #/2/odp/5) — w prawdziwej aplikacji to ścieżka quiz.therr.dev/<slug>/2/5.
   Wizualizacje typów są robocze — ich wygląd rozstrzygają tickety 133–136.
 -->
 <style>
   :root {
-    --bg: #0d1511; --bg2: #13201a; --surface: #182a21; --line: #26402f;
-    --ink: #f2f5ef; --muted: #9db3a4; --accent: #f4c84a; --good: #5fd48b; --pitch: #1d6b3d; --pitch2: #1a5f36;
+    /* jasny motyw — czytelniejszy na rzutniku */
+    --bg: #f7f8f4; --surface: #ffffff; --surface-muted: #eef1eb; --line: #d5dcd3; --rail: #e8ece5;
+    --ink: #13201a; --muted: #5a6a5f;
+    --accent: #f4c84a; --accent-ink: #8a5d00; --on-accent: #2a2000;
+    --good: #1f8a4d; --good-soft: #def3e6; --on-good: #ffffff; --bad: #c0392b;
+    --pitch: #2f8a4f; --pitch2: #2a7e48;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -22,112 +27,102 @@
   body.cursor-hidden, body.cursor-hidden * { cursor: none !important; }
 
   #viewport { position: fixed; inset: 0; }
-  #stage { width: 1920px; height: 1080px; position: absolute; left: 50%; top: 50%; transform-origin: center; background: radial-gradient(ellipse at 50% 0%, var(--bg2), var(--bg) 70%); overflow: hidden; }
+  #stage { width: 1920px; height: 1080px; position: absolute; left: 50%; top: 50%; transform-origin: center; background: var(--bg); overflow: hidden; }
   .slide { position: absolute; inset: 0; display: flex; flex-direction: column; }
 
   /* region wspólne elementy treści */
-  .content { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: 40px 120px; gap: 48px; }
-  .question-text { font-size: 72px; line-height: 1.22; font-weight: 650; letter-spacing: -0.01em; text-wrap: balance; overflow: hidden; }
-  .question-text.small { font-size: 44px; color: var(--muted); font-weight: 500; }
-  .fit { overflow: hidden; }
-  .answer-main { font-size: 110px; font-weight: 800; color: var(--accent); line-height: 1.08; text-wrap: balance; }
-  .answer-detail { font-size: 48px; color: var(--muted); margin-top: 20px; text-wrap: balance; }
-  .kind-label { font-size: 30px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--muted); font-weight: 700; }
+  .content { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 40px; }
+  .question-text { flex: none; font-size: 72px; line-height: 1.22; font-weight: 650; letter-spacing: -0.01em; text-wrap: balance; }
+  .question-text.small { font-size: 42px; color: var(--muted); font-weight: 500; }
+  .fit { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .answer-main { font-size: 110px; font-weight: 800; color: var(--good); line-height: 1.08; text-wrap: balance; }
+  .answer-main.compact { font-size: 80px; }
+  .answer-detail { font-size: 48px; color: var(--muted); margin-top: 16px; text-wrap: balance; }
 
   .options { display: grid; gap: 28px; }
   .option { display: flex; align-items: center; gap: 36px; background: var(--surface); border: 3px solid var(--line); border-radius: 24px; padding: 26px 40px; font-size: 60px; font-weight: 650; }
-  .option .letter { width: 92px; height: 92px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--line); font-size: 52px; font-weight: 800; }
-  .option.correct { border-color: var(--good); background: #173a26; }
-  .option.correct .letter { background: var(--good); color: #062512; }
-  .option.wrong { opacity: 0.35; }
+  .option .letter { width: 92px; height: 92px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--surface-muted); font-size: 52px; font-weight: 800; }
+  .options.compact { gap: 18px; }
+  .options.compact .option { padding: 16px 36px; font-size: 52px; }
+  .options.compact .option .letter { width: 76px; height: 76px; font-size: 44px; }
+  .option.correct { border-color: var(--good); background: var(--good-soft); }
+  .option.correct .letter { background: var(--good); color: var(--on-good); }
+  .option.wrong { opacity: 0.4; }
 
   .names { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
   .name-card { background: var(--surface); border: 3px solid var(--line); border-radius: 28px; padding: 60px 30px; text-align: center; font-size: 64px; font-weight: 750; line-height: 1.1; }
 
-  .answer-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 60px; font-size: 56px; font-weight: 650; }
+  .answer-list { display: flex; flex-direction: column; gap: 10px; font-size: 54px; font-weight: 650; padding: 0; margin: 0; }
   .answer-list li { list-style: none; display: flex; gap: 24px; align-items: baseline; }
-  .answer-list li span { color: var(--accent); font-weight: 800; min-width: 60px; }
+  .answer-list li span { color: var(--good); font-weight: 800; min-width: 70px; }
 
   .trophies { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px 40px; }
-  .trophy { display: flex; align-items: center; gap: 26px; background: var(--surface); border-radius: 20px; padding: 22px 32px; font-size: 48px; font-weight: 600; }
-  .trophy i { color: var(--accent); font-style: normal; font-size: 48px; }
+  .trophy { display: flex; align-items: center; gap: 26px; background: var(--surface); border: 2px solid var(--line); border-radius: 20px; padding: 22px 32px; font-size: 48px; font-weight: 600; }
+  .trophy i { font-style: normal; font-size: 48px; }
+  .trophies.compact { gap: 12px 30px; }
+  .trophies.compact .trophy { padding: 10px 24px; font-size: 36px; }
+  .trophies.compact .trophy i { font-size: 34px; }
 
   .career { display: flex; flex-wrap: wrap; align-items: center; gap: 22px 18px; }
   .club { background: var(--surface); border: 3px solid var(--line); border-radius: 22px; padding: 26px 40px; font-size: 58px; font-weight: 700; }
   .career .arrow { font-size: 52px; color: var(--muted); }
+  .career.compact { gap: 14px 12px; }
+  .career.compact .club { padding: 16px 28px; font-size: 44px; }
+  .career.compact .arrow { font-size: 40px; }
 
-  table.stats { border-collapse: collapse; font-size: 40px; width: 100%; }
-  table.stats th { text-align: left; color: var(--muted); font-weight: 600; font-size: 30px; text-transform: uppercase; letter-spacing: 0.1em; padding: 0 24px 14px; border-bottom: 3px solid var(--line); }
-  table.stats td { padding: 14px 24px; border-bottom: 2px solid var(--line); }
-  .goal { color: var(--good); font-weight: 800; } .miss { color: #ff7b6b; font-weight: 800; }
-  .sample-badge { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); background: #7a2a1c; color: #ffd9cf; font-size: 22px; font-weight: 700; padding: 6px 18px; border-radius: 999px; letter-spacing: 0.06em; z-index: 5; }
+  table.stats { border-collapse: collapse; font-size: 40px; width: 100%; background: var(--surface); border-radius: 16px; }
+  table.stats th { text-align: left; color: var(--muted); font-weight: 650; font-size: 28px; text-transform: uppercase; letter-spacing: 0.1em; padding: 14px 24px; border-bottom: 3px solid var(--line); }
+  table.stats td { padding: 12px 24px; border-bottom: 2px solid var(--line); }
+  table.stats.compact { font-size: 30px; }
+  table.stats.compact th { font-size: 22px; padding: 8px 20px; }
+  table.stats.compact td { padding: 6px 20px; }
+  .goal { color: var(--good); font-weight: 800; } .miss { color: var(--bad); font-weight: 800; }
+  .sample-badge { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: #fde2dc; color: #8a2414; font-size: 22px; font-weight: 700; padding: 6px 18px; border-radius: 999px; letter-spacing: 0.06em; z-index: 5; }
 
-  .pitch { position: relative; flex: 1; min-height: 0; border-radius: 28px; border: 5px solid rgba(255,255,255,0.55);
+  .pitch { position: relative; flex: 1; min-height: 0; border-radius: 28px; border: 5px solid rgba(255,255,255,0.7);
     background: repeating-linear-gradient(90deg, var(--pitch) 0 8.33%, var(--pitch2) 8.33% 16.66%); }
-  .pitch::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 5px solid rgba(255,255,255,0.55); }
-  .pitch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; transform: translate(-50%,-50%); border: 5px solid rgba(255,255,255,0.55); border-radius: 50%; }
-  .box { position: absolute; top: 28%; bottom: 28%; width: 9%; border: 5px solid rgba(255,255,255,0.55); }
+  .pitch::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 5px solid rgba(255,255,255,0.7); }
+  .pitch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; transform: translate(-50%,-50%); border: 5px solid rgba(255,255,255,0.7); border-radius: 50%; }
+  .box { position: absolute; top: 28%; bottom: 28%; width: 9%; border: 5px solid rgba(255,255,255,0.7); }
   .box.left { left: -5px; border-left: none; } .box.right { right: -5px; border-right: none; }
   .player { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 2; width: 220px; }
   .player .dot { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; font-weight: 900; border: 4px solid #fff; }
-  .player .label { font-size: 32px; font-weight: 750; text-align: center; line-height: 1.05; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
-  .player.hidden .dot { background: var(--accent) !important; color: #2a2000; }
+  .player .label { font-size: 32px; font-weight: 750; text-align: center; line-height: 1.05; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.7); }
+  .player.hidden .dot { background: var(--accent) !important; color: var(--on-accent); }
   .player.hidden .label { color: var(--accent); }
-  .player.revealed .label { color: var(--accent); background: rgba(0,0,0,0.55); padding: 2px 10px; border-radius: 10px; }
+  .player.revealed .label { color: var(--on-accent); background: var(--accent); text-shadow: none; padding: 2px 12px; border-radius: 10px; }
   .team-heads { display: flex; justify-content: space-between; font-size: 44px; font-weight: 800; padding: 0 10px; }
-  .missing { font-size: 44px; color: #ffb4a6; background: #3a1913; border-radius: 20px; padding: 30px 40px; }
+  .missing { font-size: 44px; color: #8a2414; background: #fde2dc; border-radius: 20px; padding: 30px 40px; }
   /* endregion */
 
   /* region ekrany ramowe */
   .frame { align-items: center; justify-content: center; text-align: center; gap: 36px; }
   .frame h1 { font-size: 140px; margin: 0; font-weight: 850; letter-spacing: -0.02em; line-height: 1; }
   .frame h2 { font-size: 64px; margin: 0; color: var(--muted); font-weight: 600; }
-  .frame .eyebrow { font-size: 40px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent); font-weight: 800; }
+  .frame .eyebrow { font-size: 40px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent-ink); font-weight: 800; }
   .frame .rounds { display: flex; gap: 24px; margin-top: 30px; }
-  .frame .rounds div { background: var(--surface); border-radius: 20px; padding: 22px 34px; font-size: 36px; font-weight: 650; }
-  .frame .rounds div b { color: var(--accent); margin-right: 14px; }
+  .frame .rounds div { background: var(--surface); border: 2px solid var(--line); border-radius: 20px; padding: 22px 34px; font-size: 36px; font-weight: 650; }
+  .frame .rounds div b { color: var(--accent-ink); margin-right: 14px; }
   .frame .hint { position: absolute; bottom: 50px; font-size: 26px; color: var(--muted); }
-  .frame.answers-turn { background: radial-gradient(ellipse at 50% 40%, #2b4a1c, var(--bg) 70%); }
-  .frame.answers-turn h1 { color: var(--accent); }
+  .frame.answers-turn { background: var(--good-soft); }
+  .frame.answers-turn h1 { color: var(--good); }
+  .frame.answers-turn .eyebrow { color: var(--good); }
   /* endregion */
 
-  /* region wariant A — pasek */
-  .chrome-a-top { display: flex; justify-content: space-between; align-items: center; padding: 40px 120px 0; font-size: 38px; font-weight: 700; color: var(--muted); }
-  .chrome-a-top .number { color: var(--ink); font-size: 54px; font-weight: 850; }
-  .chrome-a-top .number.answer { color: var(--good); }
-  .chrome-a-bottom { padding: 0 120px 44px; display: flex; gap: 20px; }
-  .chrome-a-bottom .pill { background: var(--surface); border-radius: 999px; padding: 12px 30px; font-size: 32px; font-weight: 650; color: var(--muted); }
-  .chrome-a-bottom .pill b { color: var(--accent); }
-  /* endregion */
-
-  /* region wariant B — czysto */
-  .watermark { position: absolute; right: 60px; bottom: -80px; font-size: 520px; font-weight: 900; color: rgba(255,255,255,0.045); line-height: 1; pointer-events: none; }
-  .watermark.answer { color: rgba(95,212,139,0.07); }
-  .chrome-b-dots { position: absolute; bottom: 46px; left: 0; right: 0; display: flex; justify-content: center; gap: 22px; }
-  .chrome-b-dots i { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.15); }
-  .chrome-b-dots i.done { background: rgba(255,255,255,0.45); }
-  .chrome-b-dots i.current { background: var(--accent); transform: scale(1.5); }
-  .chrome-b-dots.answer i.current { background: var(--good); }
-  .chrome-b-corner { position: absolute; top: 44px; left: 120px; font-size: 64px; font-weight: 900; color: var(--accent); }
-  .chrome-b-corner.answer { color: var(--good); }
-  .chrome-b-corner small { font-size: 30px; color: var(--muted); font-weight: 600; margin-left: 18px; }
-  /* endregion */
-
-  /* region wariant C — transmisja */
-  .variant-c { flex-direction: row; }
-  .rail { width: 220px; flex: none; background: #0a110d; border-right: 3px solid var(--line); display: flex; flex-direction: column; align-items: center; padding: 40px 0; gap: 16px; }
-  .rail .round-name { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 34px; font-weight: 800; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; flex: 1; text-align: center; }
-  .rail .cell { width: 100px; height: 62px; border-radius: 14px; display: grid; place-items: center; font-size: 34px; font-weight: 800; background: var(--surface); color: var(--muted); }
+  /* region rama slajdu — szyna z numerami */
+  .framed { flex-direction: row; }
+  .rail { width: 200px; flex: none; background: var(--rail); border-right: 3px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  .rail .cell { width: 100px; height: 66px; border-radius: 14px; display: grid; place-items: center; font-size: 36px; font-weight: 800; background: var(--surface); color: var(--muted); }
   .rail .cell.done { color: var(--ink); }
-  .rail .cell.current { background: var(--accent); color: #2a2000; transform: scale(1.12); }
-  .rail.answer .cell.current { background: var(--good); color: #062512; }
-  .rail .mode { font-size: 24px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+  .rail .cell.current { background: var(--accent); color: var(--on-accent); transform: scale(1.14); }
+  .rail.answer .cell.current { background: var(--good); color: var(--on-good); }
+  .rail .mode { font-size: 24px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-ink); margin-bottom: 6px; }
   .rail.answer .mode { color: var(--good); }
-  .variant-c .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .lower-third { margin: 44px 100px 0; align-self: flex-start; display: flex; align-items: stretch; font-size: 34px; font-weight: 750; border-radius: 12px; overflow: hidden; }
-  .lower-third .kind { background: var(--accent); color: #2a2000; padding: 12px 28px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .framed .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 40px 100px 50px; gap: 30px; }
+  .lower-third { align-self: flex-start; display: flex; align-items: stretch; font-size: 34px; font-weight: 750; border-radius: 12px; overflow: hidden; border: 2px solid var(--line); }
+  .lower-third .kind { background: var(--accent); color: var(--on-accent); padding: 12px 28px; text-transform: uppercase; letter-spacing: 0.08em; }
   .lower-third .score { background: var(--surface); padding: 12px 28px; color: var(--muted); }
-  .variant-c .content { padding: 30px 100px 60px; }
+  .rail.answer + .main .lower-third .kind { background: var(--good); color: var(--on-good); }
   /* endregion */
 
   /* region przegląd (Esc) */
@@ -140,7 +135,7 @@
   #overview button.ans { border-color: #2f6a45; }
   /* endregion */
 
-  /* region przełącznik wariantów (narzędzie prototypu, nie część projektu) */
+  /* region pasek stanu (narzędzie prototypu, nie część projektu) */
   #switcher { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; background: #fff; color: #111; border-radius: 999px; padding: 6px 10px; box-shadow: 0 6px 24px rgba(0,0,0,0.5); font: 13px/1.2 system-ui, sans-serif; transition: opacity 0.3s; }
   #switcher button { border: none; background: #eee; border-radius: 999px; width: 28px; height: 28px; cursor: pointer; font-size: 14px; }
   #switcher .label { font-weight: 700; min-width: 170px; text-align: center; }
@@ -153,9 +148,6 @@
 <div id="viewport"><div id="stage"></div></div>
 <div id="overview"></div>
 <div id="switcher">
-  <button id="previousVariant" title="Poprzedni wariant (Shift+V)">◀</button>
-  <span class="label" id="variantLabel"></span>
-  <button id="nextVariant" title="Następny wariant (V)">▶</button>
   <span class="state" id="stateLabel"></span>
   <button id="fullscreenButton" title="Pełny ekran (F)">⛶</button>
 </div>
@@ -763,72 +755,90 @@ function questionBody(question) {
   const data = STRUCTURED[question.id] || {};
   switch (question.type) {
     case 'abc':
-      return `<div class="question-text fit" data-max="72">${escapeHtml(question.question)}</div>
-        <div class="options">${question.options.map((option, optionIndex) => `<div class="option"><span class="letter">${LETTERS[optionIndex]}</span>${escapeHtml(option)}</div>`).join('')}</div>`;
-    case 'wspolny-klub': {
-      const names = /grali[^:]*:\s*(.*)\?$/.exec(question.question)[1].split(/,\s*|\s+i\s+/);
-      return `<div class="question-text">W jakim klubie grali wszyscy trzej?</div>
-        <div class="names">${names.map((name) => `<div class="name-card">${escapeHtml(name)}</div>`).join('')}</div>`;
-    }
+      return `<div class="question-text">${escapeHtml(question.question)}</div>${optionsHtml(question, false)}`;
+    case 'wspolny-klub':
+      return `<div class="question-text">W jakim klubie grali wszyscy trzej?</div>${namesHtml(question)}`;
     case 'trofea':
-      return `<div class="question-text">${escapeHtml(question.question)}</div>
-        <div class="trophies">${question.list.map((trophy) => `<div class="trophy"><i>🏆</i>${escapeHtml(trophy)}</div>`).join('')}</div>`;
+      return `<div class="question-text">${escapeHtml(question.question)}</div>${trophiesHtml(question, false)}`;
     case 'wojaze':
-      return `<div class="question-text">Czyje to wojaże?</div>${careerHtml(data)}`;
+      return `<div class="question-text">Czyje to wojaże?</div>${careerHtml(data, false)}`;
     case 'statystyki':
-      return `<div class="question-text">${escapeHtml(question.question)}</div>${statsHtml(data)}`;
+      return `<div class="question-text">${escapeHtml(question.question)}</div>${statsHtml(data, false)}`;
     case 'sklady':
       return pitchHtml(question, data, false);
     case 'kim-jestem':
-      return `<div class="question-text fit" data-max="64" style="font-weight:550;flex:1">${escapeHtml(question.question)}</div>`;
+      return `<div class="question-text fit" data-max="64" style="font-weight:550">${escapeHtml(question.question)}</div>`;
     default:
-      return `<div class="question-text fit" data-max="84">${escapeHtml(question.question)}</div>`;
+      return `<div class="question-text">${escapeHtml(question.question)}</div>`;
   }
 }
 
+// Slajd odpowiedzi powtarza materiał pytania (lista, tabela, kluby), żeby było widać, skąd się wzięła odpowiedź.
 function answerBody(question) {
   const data = STRUCTURED[question.id] || {};
   const prompt = `<div class="question-text small">${escapeHtml(questionPrompt(question))}</div>`;
+  const answerHeadline = (compact) => {
+    const { main, detail } = splitAnswer(question.answer);
+    return `<div><div class="answer-main ${compact ? 'compact' : ''}">${escapeHtml(main)}</div>${detail ? `<div class="answer-detail">${escapeHtml(detail)}</div>` : ''}</div>`;
+  };
   switch (question.type) {
-    case 'abc': {
-      const correctIndex = question.options.findIndex((option) => question.answer.startsWith(option));
-      const detail = question.answer.slice(question.options[correctIndex].length).replace(/^\s*[(–-]\s*|\)$/g, '');
-      return `${prompt}<div class="options">${question.options.map((option, optionIndex) => `<div class="option ${optionIndex === correctIndex ? 'correct' : 'wrong'}"><span class="letter">${LETTERS[optionIndex]}</span>${escapeHtml(option)}</div>`).join('')}</div>
-        ${detail ? `<div class="answer-detail">${escapeHtml(detail)}</div>` : ''}`;
-    }
+    case 'abc':
+      return `${prompt}${optionsHtml(question, true)}`;
     case 'wymien': {
       const items = question.answer;
       const count = /^\d+$/.test(items[0]) ? items[0] : null;
       const list = count ? items.slice(1) : items;
-      return `${prompt}${count ? `<div class="answer-main">${count}</div>` : ''}
-        <ul class="answer-list" style="padding:0;margin:0">${list.map((item, itemIndex) => `<li><span>${itemIndex + 1}.</span>${escapeHtml(item)}</li>`).join('')}</ul>`;
+      return `${prompt}${count ? `<div class="answer-main compact">${count}</div>` : ''}
+        <ul class="answer-list">${list.map((item, itemIndex) => `<li><span>${itemIndex + 1}.</span>${escapeHtml(item)}</li>`).join('')}</ul>`;
     }
     case 'sklady':
       return pitchHtml(question, data, true);
     case 'wojaze':
-      return `<div class="answer-main">${escapeHtml(question.answer)}</div>${careerHtml(data, true)}`;
+      return `${answerHeadline(false)}${careerHtml(data, true)}`;
     case 'trofea':
+      return `${answerHeadline(true)}${trophiesHtml(question, true)}`;
     case 'statystyki':
+      return `${answerHeadline(true)}${statsHtml(data, true)}`;
     case 'wspolny-klub':
+      return `${namesHtml(question, true)}${answerHeadline(false)}`;
     case 'kim-jestem':
     case 'liczba':
-    default: {
-      const { main, detail } = splitAnswer(question.answer);
-      return `${prompt}<div><div class="answer-main">${escapeHtml(main)}</div>${detail ? `<div class="answer-detail">${escapeHtml(detail)}</div>` : ''}</div>`;
-    }
+    default:
+      return `${prompt}${answerHeadline(false)}`;
   }
+}
+
+function optionsHtml(question, revealed) {
+  const correctIndex = revealed ? question.options.findIndex((option) => question.answer.startsWith(option)) : -1;
+  const rest = revealed ? question.answer.slice(question.options[correctIndex].length).replace(/^\s*[–-]\s*/, '').trim() : '';
+  const detail = /^\(.*\)$/.test(rest) ? rest.slice(1, -1) : rest;
+  const compact = revealed || question.options.length > 3;
+  const options = question.options.map((option, optionIndex) => {
+    const state = !revealed ? '' : optionIndex === correctIndex ? 'correct' : 'wrong';
+    return `<div class="option ${state}"><span class="letter">${LETTERS[optionIndex]}</span>${escapeHtml(option)}</div>`;
+  }).join('');
+  return `<div class="options ${compact ? 'compact' : ''}">${options}</div>${detail ? `<div class="answer-detail">${escapeHtml(detail)}</div>` : ''}`;
+}
+
+function namesHtml(question, compact) {
+  const names = /grali[^:]*:\s*(.*)\?$/.exec(question.question)[1].split(/,\s*|\s+i\s+/);
+  const style = compact ? ' style="padding:30px;font-size:48px"' : '';
+  return `<div class="names">${names.map((name) => `<div class="name-card"${style}>${escapeHtml(name)}</div>`).join('')}</div>`;
+}
+
+function trophiesHtml(question, compact) {
+  return `<div class="trophies ${compact ? 'compact' : ''}">${question.list.map((trophy) => `<div class="trophy"><i>🏆</i>${escapeHtml(trophy)}</div>`).join('')}</div>`;
 }
 
 function careerHtml(data, compact) {
   if (!data.clubs) return '<div class="missing">Brak listy klubów w banku</div>';
-  const style = compact ? ' style="transform:scale(0.8);transform-origin:left top"' : '';
-  return `<div class="career"${style}>${data.clubs.map((club, clubIndex) => `${clubIndex ? '<span class="arrow">→</span>' : ''}<span class="club">${escapeHtml(club)}</span>`).join('')}</div>`;
+  return `<div class="career ${compact ? 'compact' : ''}">${data.clubs.map((club, clubIndex) => `${clubIndex ? '<span class="arrow">→</span>' : ''}<span class="club">${escapeHtml(club)}</span>`).join('')}</div>`;
 }
 
-function statsHtml(data) {
+function statsHtml(data, compact) {
   if (!data.rows) return '<div class="missing">Brak danych statystyk w banku</div>';
   const cell = (value) => value === 'v' ? '<span class="goal">✔ gol</span>' : value === 'x' ? '<span class="miss">✘ pudło</span>' : escapeHtml(value);
-  return `<table class="stats"><thead><tr>${data.columns.map((column) => `<th>${column}</th>`).join('')}</tr></thead>
+  return `<table class="stats ${compact ? 'compact' : ''}"><thead><tr>${data.columns.map((column) => `<th>${column}</th>`).join('')}</tr></thead>
     <tbody>${data.rows.map((row) => `<tr>${row.map((value) => `<td>${cell(value)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
@@ -856,49 +866,21 @@ function pitchHtml(question, data, revealed) {
       }
     });
   });
-  return `<div class="team-heads"><span>${data.home.name}</span><span style="color:var(--accent)">${data.header.score}</span><span>${data.away.name}</span></div>
-    <div style="text-align:center;font-size:34px;color:var(--muted);margin-top:-36px">${data.header.competition} · ${data.header.date} · ${data.header.place}</div>
+  return `<div class="team-heads"><span>${data.home.name}</span><span>${data.header.score}</span><span>${data.away.name}</span></div>
+    <div style="text-align:center;font-size:34px;color:var(--muted);margin-top:-30px">${data.header.competition} · ${data.header.date} · ${data.header.place}</div>
     <div class="pitch"><div class="box left"></div><div class="box right"></div>${players.join('')}</div>`;
 }
 // endregion
 
-// region ramy wariantów
-const VARIANTS = {
-  A: { name: 'Pasek z numerem i punktacją', render: renderVariantA },
-  B: { name: 'Czysto, numer jako tło', render: renderVariantB },
-  C: { name: 'Transmisja z listą pytań', render: renderVariantC },
-};
-
-function renderVariantA(slide, question, body) {
-  const round = QUIZ.rounds[slide.round];
-  const answer = slide.kind === 'answer';
-  return `<div class="slide">
-    <div class="chrome-a-top"><span>${escapeHtml(round.name)}${answer ? ' · odpowiedzi' : ''}</span><span class="number ${answer ? 'answer' : ''}">${slide.index + 1} / ${round.questions.length}</span></div>
-    <div class="content">${body}</div>
-    <div class="chrome-a-bottom"><span class="pill">${TYPE_NAMES[question.type]}</span><span class="pill"><b>★</b> ${escapeHtml(scoringText(question))}</span></div>
-  </div>`;
-}
-
-function renderVariantB(slide, question, body) {
-  const round = QUIZ.rounds[slide.round];
-  const answer = slide.kind === 'answer';
-  const dots = round.questions.map((_, dotIndex) => `<i class="${dotIndex === slide.index ? 'current' : dotIndex < slide.index ? 'done' : ''}"></i>`).join('');
-  return `<div class="slide">
-    <div class="watermark ${answer ? 'answer' : ''}">${slide.index + 1}</div>
-    <div class="chrome-b-corner ${answer ? 'answer' : ''}">${slide.index + 1}${answer ? '<small>odpowiedź</small>' : ''}</div>
-    <div class="content" style="padding-top:140px;padding-bottom:110px">${body}</div>
-    <div class="chrome-b-dots ${answer ? 'answer' : ''}">${dots}</div>
-  </div>`;
-}
-
-function renderVariantC(slide, question, body) {
+// region rama slajdu — szyna z numerami 1–10, etykieta typu i punktacji nad treścią
+function renderFramedSlide(slide, question, body) {
   const round = QUIZ.rounds[slide.round];
   const answer = slide.kind === 'answer';
   const cells = round.questions.map((_, cellIndex) => `<div class="cell ${cellIndex === slide.index ? 'current' : cellIndex < slide.index ? 'done' : ''}">${cellIndex + 1}</div>`).join('');
-  return `<div class="slide variant-c">
-    <div class="rail ${answer ? 'answer' : ''}"><div class="mode">${answer ? 'Odp.' : 'Pyt.'}</div>${cells}<div class="round-name">${escapeHtml(round.name)}</div></div>
+  return `<div class="slide framed">
+    <div class="rail ${answer ? 'answer' : ''}"><div class="mode">${answer ? 'Odp.' : 'Pyt.'}</div>${cells}</div>
     <div class="main">
-      <div class="lower-third"><span class="kind">${TYPE_NAMES[question.type]}</span><span class="score">${escapeHtml(scoringText(question))}</span></div>
+      <div class="lower-third"><span class="kind">${answer ? 'Odpowiedź' : TYPE_NAMES[question.type]}</span><span class="score">${escapeHtml(scoringText(question))}</span></div>
       <div class="content">${body}</div>
     </div>
   </div>`;
@@ -909,7 +891,7 @@ function renderFrame(slide) {
     case 'start':
       return `<div class="slide frame"><div class="eyebrow">Domek Paladyński</div><h1>${escapeHtml(QUIZ.title)}</h1>
         <div class="rounds">${QUIZ.rounds.map((round, roundIndex) => `<div><b>${roundIndex + 1}</b>${escapeHtml(round.name)}</div>`).join('')}</div>
-        <div class="hint">→ / spacja / pilot: dalej · ← wstecz · Home: początek sekcji · Esc: przegląd · F: pełny ekran · V: wariant</div></div>`;
+        <div class="hint">→ / spacja / pilot: dalej · ← wstecz · Home: początek sekcji · Esc: przegląd · F: pełny ekran</div></div>`;
     case 'cover': {
       const round = QUIZ.rounds[slide.round];
       return `<div class="slide frame"><div class="eyebrow">Sekcja ${slide.round + 1} z ${QUIZ.rounds.length}</div><h1>${escapeHtml(round.name)}</h1>
@@ -927,7 +909,6 @@ function renderFrame(slide) {
 // endregion
 
 // region stan i nawigacja
-let variant = new URLSearchParams(location.search).get('variant') || 'A';
 let position = Math.max(0, SLIDES.findIndex((slide) => slide.hash === location.hash));
 
 function render() {
@@ -937,14 +918,13 @@ function render() {
     const question = QUIZ.rounds[slide.round].questions[slide.index];
     const body = slide.kind === 'question' ? questionBody(question) : answerBody(question);
     const sample = STRUCTURED[question.id]?.sample ? '<div class="sample-badge">DANE POGLĄDOWE — prawdziwe dane w ticketach typów</div>' : '';
-    html = VARIANTS[variant].render(slide, question, body) + sample;
+    html = renderFramedSlide(slide, question, body) + sample;
   } else {
     html = renderFrame(slide);
   }
   stage.innerHTML = html;
   stage.querySelectorAll('.fit').forEach(fitText);
   if (location.hash !== slide.hash) history.replaceState(null, '', location.pathname + location.search + slide.hash);
-  variantLabel.textContent = `${variant} — ${VARIANTS[variant].name}`;
   const question = slide.round !== undefined && slide.index !== undefined ? QUIZ.rounds[slide.round].questions[slide.index] : null;
   stateLabel.textContent = `${slide.hash}  [${slide.kind}${question ? ' · ' + question.id + ' · ' + question.type : ''}]  ${position + 1}/${SLIDES.length}`;
   renderOverview();
@@ -973,15 +953,6 @@ function roundStart() {
   go(target);
 }
 
-function setVariant(step) {
-  const keys = Object.keys(VARIANTS);
-  variant = keys[(keys.indexOf(variant) + step + keys.length) % keys.length];
-  const parameters = new URLSearchParams(location.search);
-  parameters.set('variant', variant);
-  history.replaceState(null, '', location.pathname + '?' + parameters + location.hash);
-  render();
-}
-
 function renderOverview() {
   overview.innerHTML = `<div style="display:flex;justify-content:space-between"><b>Przegląd — kliknij, żeby skoczyć (Esc zamyka). Tylko dla prowadzącego.</b></div>` +
     QUIZ.rounds.map((round, roundIndex) => {
@@ -1003,7 +974,6 @@ overview.addEventListener('click', (event) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' || event.key === 'g') { overview.classList.toggle('open'); return; }
-  if (event.key === 'v' || event.key === 'V') { setVariant(event.shiftKey ? -1 : 1); return; }
   if (event.key === 'f') { toggleFullscreen(); return; }
   switch (event.key) {
     case 'ArrowRight': case 'PageDown': case ' ': case 'Enter': event.preventDefault(); go(position + 1); break;
@@ -1017,9 +987,8 @@ function toggleFullscreen() {
   else document.documentElement.requestFullscreen().catch((error) => console.warn('Pełny ekran niedostępny', error));
 }
 
+window.addEventListener('hashchange', () => { position = Math.max(0, SLIDES.findIndex((slide) => slide.hash === location.hash)); render(); });
 window.addEventListener('popstate', () => { position = Math.max(0, SLIDES.findIndex((slide) => slide.hash === location.hash)); render(); });
-previousVariant.onclick = () => setVariant(-1);
-nextVariant.onclick = () => setVariant(1);
 fullscreenButton.onclick = toggleFullscreen;
 
 let cursorTimer;
