@@ -10,15 +10,12 @@
 # The web UI is published on the host (WEB_PORT, default 8080) for local/LAN
 # access.
 #
-# Public access (#68): the `cloudflared` service runs a Cloudflare Quick Tunnel
-# to web:80 — HTTPS on a random *.trycloudflare.com address, no domain, no open
-# ports. Read the current address with:
-#   docker compose logs cloudflared | grep trycloudflare.com
-# The address changes whenever the cloudflared container is recreated or
-# restarted (incl. a Pi reboot) → reinstall the PWA and log in again. App
-# deploys (`pull && up -d`) leave it alone, because its image is pinned to a
-# fixed version that `pull` never changes. A named tunnel on our own domain
-# (stable address) is #69.
+# Public access (#69): the `cloudflared` service runs a named Cloudflare Tunnel
+# to web:80 — HTTPS on our own domain, no open ports. Opt-in (so a local
+# `docker compose up` doesn't need a token): on the Pi set in `.env`
+#   COMPOSE_PROFILES=tunnel
+#   CLOUDFLARE_TUNNEL_TOKEN=<Zero Trust → Networks → Tunnels → token>
+# and point the tunnel's Public Hostname to http://web:80.
 # BEFORE exposing: set a strong APP_PASSWORD and AUTH_SECRET in `.env`
 # (e.g. `openssl rand -hex 32`) — the compose defaults below are public.
 # POST /api/auth/login is rate-limited per client IP.
@@ -113,13 +110,14 @@ services:
       api:
         condition: service_healthy
 
-  # Quick Tunnel → web (see header). Pinned tag on purpose: a moving tag would
-  # let `docker compose pull` recreate this container on every app deploy and
-  # hand out a new public address. Bump deliberately.
+  # Named tunnel → web (see header). Pinned tag: bump deliberately.
   cloudflared:
-    image: cloudflare/cloudflared:2026.9.3
+    image: cloudflare/cloudflared:2026.11.2
     restart: unless-stopped
-    command: tunnel --no-autoupdate --url http://web:80
+    profiles: [tunnel]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on:
       - web
 
