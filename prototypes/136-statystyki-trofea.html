@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYP 136 — Statystyki i Lista trofeów</title>
+<!--
+  PROTOTYP (do wyrzucenia) — ticket „Prototyp Statystyk i Listy trofeów” (#136).
+  Pytanie: jak wyglądają „Czyje to statystyki?” i „Czyja lista trofeów?” na TV i jaki kształt danych tego potrzebuje.
+  Statystyki: ogólna tabela { columns: [{ label, kind }], rows }; rodzaje komórek: text, number, outcome, goals, cards.
+  Trofea: [{ trophy, seasons: [] }] w kolejności autora, bez grupowania; sam tekst.
+  Odpowiedź: samo nazwisko, materiał zostaje.
+  DANE POGLĄDOWE — wiersze pl-20 i rr-16 wymyślone; trofea pl-15 i le-12 z banku.
+-->
+<style>
+
+  :root {
+    --bg: #f7f8f4; --surface: #ffffff; --line: #d5dcd3; --rail: #e8ece5;
+    --ink: #13201a; --muted: #5a6a5f;
+    --accent: #f4c84a; --accent-ink: #8a5d00; --on-accent: #2a2000;
+    --good: #1f8a4d; --on-good: #ffffff;
+    --pitch: #2f8a4f; --pitch2: #2a7e48; --pitch-line: rgba(255,255,255,0.7);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #viewport { position: fixed; inset: 0; }
+  #stage { width: 1920px; height: 1080px; position: absolute; left: 50%; top: 50%; transform-origin: center; background: var(--bg); overflow: hidden; }
+  .slide { position: absolute; inset: 0; display: flex; }
+
+  /* region rama slajdu */
+  .rail { width: 200px; flex: none; background: var(--rail); border-right: 3px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  .rail .cell { width: 100px; height: 66px; border-radius: 14px; display: grid; place-items: center; font-size: 36px; font-weight: 800; background: var(--surface); color: var(--muted); }
+  .rail .cell.done { color: var(--ink); }
+  .rail .cell.current { background: var(--accent); color: var(--on-accent); transform: scale(1.14); }
+  .rail.answer .cell.current { background: var(--good); color: var(--on-good); }
+  .rail .mode { font-size: 24px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-ink); margin-bottom: 6px; }
+  .rail.answer .mode { color: var(--good); }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 32px 70px 40px; gap: 20px; }
+  .lower-third { align-self: flex-start; display: flex; font-size: 34px; font-weight: 750; border-radius: 12px; overflow: hidden; border: 2px solid var(--line); }
+  .lower-third .kind { background: var(--accent); color: var(--on-accent); padding: 12px 28px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .lower-third .score { background: var(--surface); padding: 12px 28px; color: var(--muted); }
+  .rail.answer + .main .lower-third .kind { background: var(--good); color: var(--on-good); }
+  .sample-badge { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: #fde2dc; color: #8a2414; font-size: 22px; font-weight: 700; padding: 6px 18px; border-radius: 999px; letter-spacing: 0.06em; z-index: 5; }
+  /* endregion */
+
+  /* region pasek prototypu */
+  #switcher { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; background: #fff; color: #111; border-radius: 999px; padding: 6px 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.5); font: 13px/1.2 system-ui, sans-serif; white-space: nowrap; }
+  #switcher button { border: none; background: #eee; border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; }
+  #switcher button.on { background: #13201a; color: #fff; }
+  #switcher .sep { width: 1px; height: 22px; background: #ddd; }
+  #state { font-family: ui-monospace, monospace; color: #555; }
+  /* endregion */
+
+  /* region pytanie */
+  .question-text { font-size: 64px; font-weight: 800; line-height: 1.1; }
+  .question-text.small { font-size: 44px; color: var(--muted); font-weight: 700; }
+  .answer-main { font-size: 110px; font-weight: 850; color: var(--good); line-height: 1; }
+  /* endregion */
+
+  /* region tabela statystyk */
+  .stats { border-collapse: separate; border-spacing: 0; background: var(--surface); border: 2px solid var(--line); border-radius: 18px; overflow: hidden; width: 100%; }
+  .stats th { font-size: 26px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); text-align: left; padding: 14px 30px; border-bottom: 2px solid var(--line); background: var(--rail); }
+  .stats td { font-size: 38px; font-weight: 650; padding: 9px 30px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .stats tr:last-child td { border-bottom: none; }
+  .stats td.number, .stats th.number { text-align: center; }
+  .stats .muted { color: var(--muted); font-weight: 500; }
+  .stats .scored { color: var(--good); font-weight: 800; }
+  .stats .missed { color: #b3261e; font-weight: 800; }
+  .card { display: inline-block; width: 22px; height: 32px; border-radius: 4px; vertical-align: middle; margin-right: 6px; }
+  .card.yellow { background: #f2c230; } .card.red { background: #d3302a; }
+  .stats-wrap > .stats { flex: 1; width: auto; }
+  .stats-wrap { display: flex; gap: 50px; align-items: flex-start; }
+  .summary { display: flex; flex-direction: column; gap: 18px; }
+  .summary div { font-size: 54px; font-weight: 850; background: var(--surface); border: 2px solid var(--line); border-radius: 18px; padding: 20px 36px; }
+  .summary .scored { color: var(--good); } .summary .missed { color: #b3261e; }
+  .stats.dense td { font-size: 32px; padding: 6px 26px; }
+  /* endregion */
+
+  /* region lista trofeów */
+  .trophies { display: grid; gap: 14px 60px; align-content: start; }
+  .trophies.columns-2 { grid-template-columns: 1fr 1fr; grid-auto-flow: column; }
+  .trophy { font-size: 46px; font-weight: 650; padding: 14px 30px; background: var(--surface); border: 2px solid var(--line); border-radius: 14px; display: flex; justify-content: space-between; gap: 40px; }
+  .trophy .seasons { color: var(--accent-ink); font-weight: 800; white-space: nowrap; }
+  .trophies.plain .trophy { background: none; border: none; border-bottom: 2px solid var(--line); border-radius: 0; padding: 10px 6px; }
+  .trophies.inline .trophy { justify-content: flex-start; gap: 22px; }
+  /* endregion */
+
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage"></div></div>
+<div id="switcher"></div>
+<script>
+// region dane — statystyki jako ogólna tabela { columns: [{ label, kind }], rows: [[...]] }, trofea jako [{ trophy, seasons }]
+// Rodzaje komórek: text · number · outcome ('v' trafiony / 'x' pudło) · goals (liczba) · cards ('', 'y', 'yy', 'r', 'yr')
+const QUESTIONS = [
+  {
+    id: 'pl-20', type: 'statystyki', scoring: '1 pkt', sample: true,
+    question: 'Czyja to statystyka rzutów karnych?', answer: 'Raheem Sterling',
+    columns: [{ label: 'Data', kind: 'text' }, { label: 'Rozgrywki', kind: 'text' }, { label: 'Przeciwnik', kind: 'text' }, { label: 'Karny', kind: 'outcome' }],
+    rows: [
+      ['14.03.2015', 'Premier League', 'Burnley', 'x'],
+      ['02.12.2017', 'Premier League', 'West Ham', 'v'],
+      ['09.02.2019', 'Premier League', 'Chelsea', 'x'],
+      ['30.11.2019', 'Premier League', 'Newcastle', 'x'],
+      ['21.12.2019', 'Premier League', 'Leicester', 'v'],
+      ['15.02.2020', 'Liga Mistrzów', 'Real Madryt', 'x'],
+      ['07.07.2021', 'Euro 2020', 'Dania', 'v'],
+      ['27.11.2021', 'Premier League', 'West Ham', 'x'],
+      ['02.10.2022', 'Premier League', 'Southampton', 'x'],
+      ['11.05.2024', 'Premier League', 'Nottingham', 'v'],
+    ],
+  },
+  {
+    id: 'rr-16', type: 'statystyki', scoring: '1 pkt', sample: true,
+    question: 'Czyje to ostatnie mecze w reprezentacji?', answer: 'Karol Świderski',
+    columns: [{ label: 'Data', kind: 'text' }, { label: 'Rywal', kind: 'text', optional: true }, { label: 'Wynik', kind: 'text' }, { label: 'Min.', kind: 'number' }, { label: 'Gole', kind: 'goals' }, { label: 'Kartki', kind: 'cards' }],
+    rows: [
+      ['10.10.2026', 'Szkocja', '1:1', '90', 1, ''],
+      ['13.10.2026', 'Chorwacja', '0:2', '62', 0, 'y'],
+      ['14.11.2026', 'Portugalia', '1:3', '23', 0, ''],
+      ['17.11.2026', 'Szkocja', '2:1', '71', 2, ''],
+      ['05.09.2025', 'Holandia', '1:1', '15', 0, ''],
+      ['08.09.2025', 'Finlandia', '3:1', '90', 1, 'y'],
+      ['09.10.2025', 'Nowa Zelandia', '1:0', '45', 0, ''],
+      ['12.10.2025', 'Litwa', '2:0', '68', 1, ''],
+      ['14.11.2025', 'Holandia', '1:1', '8', 0, ''],
+      ['17.11.2025', 'Malta', '3:2', '90', 0, 'r'],
+    ],
+  },
+  {
+    id: 'pl-15', type: 'trofea', scoring: '1 pkt',
+    question: 'Czyja to lista trofeów?', answer: 'James Milner',
+    list: [
+      { trophy: 'Puchar Anglii', seasons: ['10/11'] },
+      { trophy: 'Mistrz Anglii', seasons: ['11/12'] },
+      { trophy: 'Puchar Ligi', seasons: ['13/14'] },
+      { trophy: 'Mistrz Anglii', seasons: ['13/14'] },
+      { trophy: 'Liga Mistrzów', seasons: ['18/19'] },
+      { trophy: 'Klubowe Mistrzostwo Świata', seasons: ['2019'] },
+      { trophy: 'Mistrz Anglii', seasons: ['19/20'] },
+      { trophy: 'Puchar Anglii', seasons: ['21/22'] },
+    ],
+  },
+  {
+    id: 'le-12', type: 'trofea', scoring: '1 pkt',
+    question: 'Czyja to lista trofeów?', answer: 'Zlatan Ibrahimović',
+    list: [
+      { trophy: 'Mistrz Holandii', seasons: ['01/02', '03/04'] },
+      { trophy: 'Mistrz Włoch', seasons: ['06/07', '07/08', '08/09'] },
+      { trophy: 'Mistrz Hiszpanii', seasons: ['09/10'] },
+      { trophy: 'Mistrz Włoch', seasons: ['10/11'] },
+      { trophy: 'Mistrz Francji', seasons: ['12/13', '13/14', '14/15', '15/16'] },
+      { trophy: 'Liga Europy', seasons: ['16/17'] },
+      { trophy: 'Mistrz Włoch', seasons: ['21/22'] },
+    ],
+  },
+];
+// endregion
+
+// region stan prototypu (z adresu)
+const parameters = new URLSearchParams(location.search);
+const state = {
+  question: Number(parameters.get('p') || 0),
+  answer: parameters.get('odp') === '1',
+  summary: parameters.get('pods') === '1',
+  opponent: parameters.get('rywal') === '1',
+  trophyStyle: parameters.get('t') || 'kafle',
+  trophyColumns: parameters.get('k') || 'auto',
+};
+// endregion
+
+// region statystyki
+function cellHtml(value, kind) {
+  switch (kind) {
+    case 'outcome': return value === 'v' ? '<span class="scored">✔ gol</span>' : '<span class="missed">✘ pudło</span>';
+    case 'goals': return value ? '⚽'.repeat(value) : '<span class="muted">–</span>';
+    case 'cards': return value ? [...value].map((card) => `<span class="card ${card === 'r' ? 'red' : 'yellow'}"></span>`).join('') : '<span class="muted">–</span>';
+    case 'number': return `${value}'`;
+    default: return value;
+  }
+}
+
+function statsHtml(question) {
+  const visible = question.columns.map((column, index) => ({ ...column, index })).filter((column) => !column.optional || state.opponent);
+  const numeric = (kind) => kind !== 'text' ? 'number' : '';
+  const table = `<table class="stats ${question.rows.length > 10 ? 'dense' : ''}">
+    <thead><tr>${visible.map((column) => `<th class="${numeric(column.kind)}">${column.label}</th>`).join('')}</tr></thead>
+    <tbody>${question.rows.map((row) => `<tr>${visible.map((column) => `<td class="${numeric(column.kind)}">${cellHtml(row[column.index], column.kind)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const outcomeIndex = question.columns.findIndex((column) => column.kind === 'outcome');
+  if (outcomeIndex < 0 || !state.summary) return table;
+  const scored = question.rows.filter((row) => row[outcomeIndex] === 'v').length;
+  return `<div class="stats-wrap">${table}<div class="summary"><div class="scored">✔ ${scored}</div><div class="missed">✘ ${question.rows.length - scored}</div></div></div>`;
+}
+// endregion
+
+// region trofea
+function trophiesHtml(question) {
+  const twoColumns = state.trophyColumns === '2' || (state.trophyColumns === 'auto' && question.list.length > 8);
+  const style = state.trophyStyle === 'kafle' ? '' : state.trophyStyle;
+  const rows = Math.ceil(question.list.length / 2);
+  return `<div class="trophies ${style} ${twoColumns ? 'columns-2' : ''}" style="${twoColumns ? `grid-template-rows: repeat(${rows}, auto)` : ''}">
+    ${question.list.map((entry) => `<div class="trophy"><span>${entry.trophy}</span><span class="seasons">${entry.seasons.join(', ')}</span></div>`).join('')}</div>`;
+}
+// endregion
+
+// region render
+function render() {
+  const question = QUESTIONS[state.question];
+  const cells = QUESTIONS.map((_, index) => `<div class="cell ${index === state.question ? 'current' : index < state.question ? 'done' : ''}">${index + 1}</div>`).join('');
+  const material = question.type === 'statystyki' ? statsHtml(question) : trophiesHtml(question);
+  const head = state.answer ? `<div class="answer-main">${question.answer}</div>` : `<div class="question-text">${question.question}</div>`;
+  const kind = question.type === 'statystyki' ? 'Czyje to statystyki?' : 'Czyja lista trofeów?';
+  document.getElementById('stage').innerHTML = `<div class="slide">
+    <div class="rail ${state.answer ? 'answer' : ''}"><div class="mode">${state.answer ? 'Odp.' : 'Pyt.'}</div>${cells}</div>
+    <div class="main"><div class="lower-third"><span class="kind">${state.answer ? 'Odpowiedź' : kind}</span><span class="score">${question.scoring}</span></div>
+    ${head}${material}</div></div>
+    ${question.sample ? '<div class="sample-badge">DANE POGLĄDOWE — wiersze wymyślone, liczy się kształt</div>' : ''}`;
+  renderSwitcher();
+  const query = new URLSearchParams({ p: state.question, odp: state.answer ? 1 : 0, pods: state.summary ? 1 : 0, rywal: state.opponent ? 1 : 0, t: state.trophyStyle, k: state.trophyColumns });
+  history.replaceState(null, '', '?' + query);
+}
+
+function renderSwitcher() {
+  const choice = (key, value, label) => `<button class="${state[key] === value ? 'on' : ''}" data-key="${key}" data-value="${value}">${label}</button>`;
+  const toggle = (key, label) => `<button class="${state[key] ? 'on' : ''}" data-toggle="${key}">${label}</button>`;
+  const question = QUESTIONS[state.question];
+  const controls = question.type === 'statystyki'
+    ? toggle('summary', 'Podsumowanie ✔/✘') + toggle('opponent', 'Kolumna rywala')
+    : choice('trophyStyle', 'kafle', 'Kafle') + choice('trophyStyle', 'plain', 'Lista') + choice('trophyStyle', 'inline', 'Sezon przy nazwie') +
+      '<span class="sep"></span>' + choice('trophyColumns', 'auto', 'Kolumny: auto') + choice('trophyColumns', '1', '1') + choice('trophyColumns', '2', '2');
+  document.getElementById('switcher').innerHTML = controls +
+    '<span class="sep"></span>' + toggle('answer', 'Odpowiedź') +
+    `<span class="sep"></span><button data-step="-1">◀</button><span id="state">${question.id}</span><button data-step="1">▶</button>`;
+}
+
+document.getElementById('switcher').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.key) state[button.dataset.key] = button.dataset.value;
+  if (button.dataset.toggle) state[button.dataset.toggle] = !state[button.dataset.toggle];
+  if (button.dataset.step) state.question = (state.question + Number(button.dataset.step) + QUESTIONS.length) % QUESTIONS.length;
+  render();
+});
+
+document.addEventListener('keydown', (event) => {
+  switch (event.key) {
+    case 'ArrowRight': case ' ':
+      if (state.answer) { state.answer = false; state.question = (state.question + 1) % QUESTIONS.length; } else state.answer = true;
+      break;
+    case 'ArrowLeft':
+      if (state.answer) state.answer = false; else { state.answer = true; state.question = (state.question - 1 + QUESTIONS.length) % QUESTIONS.length; }
+      break;
+    default: return;
+  }
+  render();
+});
+
+function scaleStage() {
+  const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+  document.getElementById('stage').style.transform = `translate(-50%, -50%) scale(${scale})`;
+}
+window.addEventListener('resize', scaleStage);
+scaleStage();
+render();
+// endregion
+</script>
+</body>
+</html>

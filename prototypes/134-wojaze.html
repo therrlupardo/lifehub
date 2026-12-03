@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYP 134 — Wojaże</title>
+<!--
+  PROTOTYP (do wyrzucenia) — ticket „Prototyp Wojaży” (#134).
+  Pytanie: jak pokazać historię transferów z zakrytym nazwiskiem i jaki kształt danych tego potrzebuje.
+  Warianty układu (?v=): tabela (jak Transfermarkt) · os (oś czasu z okresami w klubach) · kafle (kluby ze strzałkami).
+  Przełączniki: lata, kwoty, wypożyczenia — żeby zobaczyć, ile szczegółu pomaga, a ile zdradza.
+  Dane: kształt „klub startowy + lista transferów”; okresy w klubach są z niego wyliczane.
+  DANE POGLĄDOWE — daty i kwoty z pamięci, do weryfikacji przy imporcie.
+-->
+<style>
+  :root {
+    --bg: #f7f8f4; --surface: #ffffff; --surface-muted: #eef1eb; --line: #d5dcd3; --rail: #e8ece5;
+    --ink: #13201a; --muted: #5a6a5f;
+    --accent: #f4c84a; --accent-ink: #8a5d00; --on-accent: #2a2000;
+    --good: #1f8a4d; --good-soft: #def3e6; --on-good: #ffffff; --bad: #c0392b; --loan: #2f6fb5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #viewport { position: fixed; inset: 0; }
+  #stage { width: 1920px; height: 1080px; position: absolute; left: 50%; top: 50%; transform-origin: center; background: var(--bg); overflow: hidden; }
+  .slide { position: absolute; inset: 0; display: flex; }
+
+  /* region rama slajdu */
+  .rail { width: 200px; flex: none; background: var(--rail); border-right: 3px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  .rail .cell { width: 100px; height: 66px; border-radius: 14px; display: grid; place-items: center; font-size: 36px; font-weight: 800; background: var(--surface); color: var(--muted); }
+  .rail .cell.done { color: var(--ink); }
+  .rail .cell.current { background: var(--accent); color: var(--on-accent); transform: scale(1.14); }
+  .rail.answer .cell.current { background: var(--good); color: var(--on-good); }
+  .rail .mode { font-size: 24px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-ink); margin-bottom: 6px; }
+  .rail.answer .mode { color: var(--good); }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 40px 100px 50px; gap: 30px; }
+  .lower-third { align-self: flex-start; display: flex; font-size: 34px; font-weight: 750; border-radius: 12px; overflow: hidden; border: 2px solid var(--line); }
+  .lower-third .kind { background: var(--accent); color: var(--on-accent); padding: 12px 28px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .lower-third .score { background: var(--surface); padding: 12px 28px; color: var(--muted); }
+  .rail.answer + .main .lower-third .kind { background: var(--good); color: var(--on-good); }
+  .content { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 36px; }
+  .question-text { font-size: 72px; line-height: 1.2; font-weight: 650; }
+  .answer-main { font-size: 110px; font-weight: 800; color: var(--good); line-height: 1.05; }
+  .answer-main.compact { font-size: 84px; }
+  .sample-badge { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: #fde2dc; color: #8a2414; font-size: 22px; font-weight: 700; padding: 6px 18px; border-radius: 999px; letter-spacing: 0.06em; z-index: 5; }
+  .loan-tag { display: inline-block; font-size: 0.55em; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--loan); border: 2px solid var(--loan); border-radius: 8px; padding: 2px 8px; vertical-align: middle; margin-left: 12px; }
+  .answer-split { display: grid; grid-template-columns: 420px 1fr; gap: 60px; align-items: center; }
+  .answer-split .career { --chip-font: 40px !important; gap: 16px 12px; }
+  .answer-split .chip { padding: 14px 24px; }
+  .answer-split .career .arrow { font-size: 38px; }
+  /* endregion */
+
+  /* region wariant: tabela */
+  table.transfers { border-collapse: collapse; width: 100%; background: var(--surface); border-radius: 18px; overflow: hidden; font-size: var(--row-font, 46px); }
+  table.transfers th { text-align: left; color: var(--muted); font-size: 26px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; padding: 14px 28px; border-bottom: 3px solid var(--line); }
+  table.transfers td { padding: var(--row-pad, 14px) 28px; border-bottom: 2px solid var(--line); font-weight: 650; white-space: nowrap; }
+  table.transfers td.when, table.transfers td.fee { color: var(--muted); font-weight: 600; }
+  table.transfers td.arrow { color: var(--muted); padding: 0 4px; }
+  table.transfers tr.loan td.to { color: var(--loan); }
+  /* endregion */
+
+  /* region wariant: oś czasu */
+  .timeline { display: flex; flex-direction: column; gap: var(--row-gap, 16px); }
+  .stint { display: grid; grid-template-columns: 300px 1fr; align-items: center; gap: 30px; }
+  .stint .years { font-size: var(--stint-years, 40px); color: var(--muted); font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+  .stint .club { position: relative; background: var(--surface); border: 3px solid var(--line); border-left: 14px solid var(--accent); border-radius: 16px; padding: var(--stint-pad, 14px) 30px; font-size: var(--stint-font, 50px); font-weight: 750; }
+  .stint.loan .club { border-left-color: var(--loan); border-style: dashed; border-left-style: solid; }
+  .stint .fee { position: absolute; right: 26px; top: 50%; transform: translateY(-50%); font-size: 0.62em; color: var(--muted); font-weight: 600; }
+  /* endregion */
+
+  /* region wariant: kafle */
+  .career { display: flex; flex-wrap: wrap; align-items: center; gap: 26px 18px; }
+  .chip { background: var(--surface); border: 3px solid var(--line); border-radius: 22px; padding: 22px 36px; font-size: var(--chip-font, 56px); font-weight: 750; text-align: center; line-height: 1.1; }
+  .chip small { display: block; font-size: 0.55em; color: var(--muted); font-weight: 600; margin-top: 6px; }
+  .chip.loan { border-color: var(--loan); border-style: dashed; }
+  .career .arrow { font-size: 50px; color: var(--muted); }
+  /* endregion */
+
+  /* region pasek prototypu */
+  #switcher { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; background: #fff; color: #111; border-radius: 999px; padding: 6px 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.5); font: 13px/1.2 system-ui, sans-serif; white-space: nowrap; }
+  #switcher button { border: none; background: #eee; border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; }
+  #switcher button.on { background: #13201a; color: #fff; }
+  #switcher .sep { width: 1px; height: 22px; background: #ddd; }
+  #state { font-family: ui-monospace, monospace; color: #555; }
+  /* endregion */
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage"></div></div>
+<div id="switcher"></div>
+<script>
+// region dane — kształt: klub startowy + transfery (data RRRR-MM, klub docelowy, kwota w mln €, wypożyczenie). POGLĄDOWE.
+const PLAYERS = [
+  { id: 'wo-08', answer: 'Carlos Tevez', startClub: 'Boca Juniors', startYear: 2001, transfers: [
+    { date: '2005-01', to: 'Corinthians', fee: 19.6 },
+    { date: '2006-08', to: 'West Ham', fee: null },
+    { date: '2007-08', to: 'Manchester United', loan: true },
+    { date: '2009-07', to: 'Manchester City', fee: 29.5 },
+    { date: '2013-07', to: 'Juventus', fee: 12 },
+    { date: '2015-07', to: 'Boca Juniors', fee: 6.5 },
+    { date: '2017-01', to: 'Shanghai Shenhua', fee: 11 },
+    { date: '2018-01', to: 'Boca Juniors', fee: 0 },
+  ] },
+  { id: 'wo-09', answer: 'Radamel Falcao', startClub: 'River Plate', startYear: 2005, transfers: [
+    { date: '2009-07', to: 'FC Porto', fee: 3.9 },
+    { date: '2011-08', to: 'Atlético Madryt', fee: 40 },
+    { date: '2013-07', to: 'AS Monaco', fee: 60 },
+    { date: '2014-09', to: 'Manchester United', loan: true, fee: 8 },
+    { date: '2015-08', to: 'Chelsea', loan: true },
+    { date: '2016-07', to: 'AS Monaco', returnFromLoan: true },
+    { date: '2019-09', to: 'Galatasaray', fee: 0 },
+    { date: '2021-09', to: 'Rayo Vallecano', fee: 0 },
+    { date: '2024-07', to: 'Millonarios', fee: 0 },
+  ] },
+  { id: 'wo-11', answer: 'Javier Zanetti', startClub: 'Talleres', startYear: 1992, transfers: [
+    { date: '1993-07', to: 'Banfield', fee: null },
+    { date: '1995-07', to: 'Inter Mediolan', fee: 1.9 },
+  ] },
+  { id: 'wo-13', answer: 'Gonzalo Higuaín', startClub: 'River Plate', startYear: 2005, transfers: [
+    { date: '2007-01', to: 'Real Madryt', fee: 12 },
+    { date: '2013-07', to: 'Napoli', fee: 39 },
+    { date: '2016-07', to: 'Juventus', fee: 90 },
+    { date: '2018-08', to: 'Milan', loan: true, fee: 18 },
+    { date: '2019-01', to: 'Chelsea', loan: true, fee: 9 },
+    { date: '2019-07', to: 'Juventus', returnFromLoan: true },
+    { date: '2020-09', to: 'Inter Miami', fee: 0 },
+  ] },
+  { id: 'wo-12', answer: 'Sergio Reguilón', startClub: 'Real Madryt (młodzież)', startYear: 2005, transfers: [
+    { date: '2015-07', to: 'Real Madryt C', fee: null },
+    { date: '2016-07', to: 'Real Madryt Castilla', fee: null },
+    { date: '2017-08', to: 'UD Logroñés', loan: true },
+    { date: '2018-07', to: 'Real Madryt', returnFromLoan: true },
+    { date: '2019-09', to: 'Sevilla', loan: true },
+    { date: '2020-09', to: 'Tottenham', fee: 30 },
+    { date: '2022-08', to: 'Atlético Madryt', loan: true },
+    { date: '2023-09', to: 'Manchester United', loan: true },
+    { date: '2024-02', to: 'Brentford', loan: true },
+    { date: '2024-07', to: 'Tottenham', returnFromLoan: true },
+    { date: '2025-02', to: 'Inter Miami', fee: 0 },
+  ] },
+  { id: 'wo-16', answer: 'Juninho Pernambucano', startClub: 'Sport Recife', startYear: 1993, transfers: [
+    { date: '1995-07', to: 'Vasco da Gama', fee: null },
+    { date: '2001-07', to: 'Olympique Lyon', fee: 0 },
+    { date: '2009-07', to: 'Al-Gharafa', fee: 0 },
+    { date: '2011-07', to: 'Vasco da Gama', fee: 0 },
+    { date: '2013-01', to: 'New York Red Bulls', fee: 0 },
+    { date: '2013-07', to: 'Vasco da Gama', fee: 0 },
+  ] },
+  { id: 'wo-15', answer: 'Bobby Moore', startClub: 'West Ham', startYear: 1958, transfers: [
+    { date: '1974-03', to: 'Fulham', fee: null },
+    { date: '1976-05', to: 'San Antonio Thunder', loan: true },
+    { date: '1978-01', to: 'Herning Fremad', fee: null },
+    { date: '1978-05', to: 'Seattle Sounders', fee: null },
+  ] },
+];
+// endregion
+
+// region stan prototypu (z adresu)
+const parameters = new URLSearchParams(location.search);
+const state = {
+  variant: parameters.get('v') || 'kafle',
+  player: Number(parameters.get('p') || 0),
+  answer: parameters.get('odp') === '1',
+  years: parameters.get('lata') !== '0',
+  fees: parameters.get('kwoty') === '1',
+  loans: parameters.get('wyp') !== '0',
+};
+const VARIANTS = { tabela: 'Tabela', os: 'Oś czasu', kafle: 'Kafle' };
+// endregion
+
+// region wyliczenia z danych
+function stintsOf(player) {
+  const stints = [{ club: player.startClub, from: player.startYear, loan: false, fee: null }];
+  player.transfers.forEach((transfer) => {
+    const year = Number(transfer.date.slice(0, 4));
+    stints[stints.length - 1].until = year;
+    stints.push({ club: transfer.to, from: year, loan: !!transfer.loan, fee: transfer.fee, returnFromLoan: !!transfer.returnFromLoan });
+  });
+  return state.loans ? stints : stints.filter((stint) => !stint.loan && !stint.returnFromLoan)
+    .reduce((merged, stint) => (merged.length && merged[merged.length - 1].club === stint.club ? merged : [...merged, stint]), []);
+}
+
+function feeText(transfer) {
+  if (transfer.loan) return transfer.fee ? `wyp. ${transfer.fee} mln €` : 'wypożyczenie';
+  if (transfer.returnFromLoan) return 'powrót z wyp.';
+  if (transfer.fee === 0) return 'za darmo';
+  if (transfer.fee == null) return '?';
+  return `${String(transfer.fee).replace('.', ',')} mln €`;
+}
+
+function seasonOf(date) {
+  const [year, month] = date.split('-').map(Number);
+  const start = month >= 7 ? year : year - 1;
+  return `${String(start).slice(2)}/${String(start + 1).slice(2)}`;
+}
+// endregion
+
+// region widoki wariantów
+function tableHtml(player) {
+  const visible = player.transfers.filter((transfer) => state.loans || (!transfer.loan && !transfer.returnFromLoan));
+  let from = player.startClub;
+  const rows = player.transfers.map((transfer) => {
+    const row = { from, transfer };
+    from = transfer.to;
+    return row;
+  }).filter((row) => visible.includes(row.transfer));
+  const size = rows.length > 7 ? { font: '38px', pad: '9px' } : { font: '46px', pad: '14px' };
+  return `<table class="transfers" style="--row-font:${size.font};--row-pad:${size.pad}">
+    <thead><tr>${state.years ? '<th>Sezon</th>' : ''}<th>Z</th><th></th><th>Do</th>${state.fees ? '<th>Kwota</th>' : ''}</tr></thead>
+    <tbody>${rows.map(({ from: fromClub, transfer }) => `<tr class="${transfer.loan ? 'loan' : ''}">
+      ${state.years ? `<td class="when">${seasonOf(transfer.date)}</td>` : ''}
+      <td>${fromClub}</td><td class="arrow">→</td>
+      <td class="to">${transfer.to}${transfer.loan && !state.fees ? '<span class="loan-tag">wyp.</span>' : ''}</td>
+      ${state.fees ? `<td class="fee">${feeText(transfer)}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+}
+
+function timelineHtml(player) {
+  const stints = stintsOf(player);
+  const dense = stints.length > 7;
+  const style = dense ? '--row-gap:8px;--stint-font:40px;--stint-pad:8px;--stint-years:32px' : '';
+  return `<div class="timeline" style="${style}">${stints.map((stint) => `<div class="stint ${stint.loan ? 'loan' : ''}" style="${state.years ? '' : 'grid-template-columns:1fr'}">
+    ${state.years ? `<div class="years">${stint.from}–${stint.until ?? ''}</div>` : ''}
+    <div class="club">${stint.club}${stint.loan ? '<span class="loan-tag">wyp.</span>' : ''}${state.fees && stint.fee != null && !stint.loan ? `<span class="fee">${feeText(stint)}</span>` : ''}</div></div>`).join('')}</div>`;
+}
+
+function chipsHtml(player) {
+  const stints = stintsOf(player);
+  const font = stints.length > 10 ? '38px' : stints.length > 7 ? '44px' : '56px';
+  return `<div class="career" style="--chip-font:${font}">${stints.map((stint, stintIndex) => `${stintIndex ? '<span class="arrow">→</span>' : ''}<div class="chip ${stint.loan ? 'loan' : ''}">${stint.club}${state.years ? `<small>${stint.from}${stint.until ? '–' + stint.until : '–'}${stint.loan ? ' · wyp.' : ''}</small>` : stint.loan ? '<small>wyp.</small>' : ''}</div>`).join('')}</div>`;
+}
+
+function historyHtml(player) {
+  switch (state.variant) {
+    case 'os': return timelineHtml(player);
+    case 'kafle': return chipsHtml(player);
+    default: return tableHtml(player);
+  }
+}
+// endregion
+
+// region render
+function render() {
+  const player = PLAYERS[state.player];
+  const cells = PLAYERS.map((_, index) => `<div class="cell ${index === state.player ? 'current' : index < state.player ? 'done' : ''}">${index + 1}</div>`).join('');
+  const body = state.answer
+    ? `<div class="answer-split"><div class="answer-main compact">${player.answer}</div><div>${historyHtml(player)}</div></div>`
+    : `<div class="question-text">Czyje to wojaże?</div>${historyHtml(player)}`;
+  document.getElementById('stage').innerHTML = `<div class="slide">
+    <div class="rail ${state.answer ? 'answer' : ''}"><div class="mode">${state.answer ? 'Odp.' : 'Pyt.'}</div>${cells}</div>
+    <div class="main"><div class="lower-third"><span class="kind">${state.answer ? 'Odpowiedź' : 'Wojaże'}</span><span class="score">1 pkt</span></div>
+    <div class="content">${body}</div></div></div>
+    <div class="sample-badge">DANE POGLĄDOWE — daty i kwoty do weryfikacji</div>`;
+  renderSwitcher();
+  const query = new URLSearchParams({ v: state.variant, p: state.player, odp: state.answer ? 1 : 0, lata: state.years ? 1 : 0, kwoty: state.fees ? 1 : 0, wyp: state.loans ? 1 : 0 });
+  history.replaceState(null, '', '?' + query);
+}
+
+function renderSwitcher() {
+  const toggle = (key, label) => `<button class="${state[key] ? 'on' : ''}" data-toggle="${key}">${label}</button>`;
+  document.getElementById('switcher').innerHTML =
+    Object.entries(VARIANTS).map(([key, label]) => `<button class="${state.variant === key ? 'on' : ''}" data-variant="${key}">${label}</button>`).join('') +
+    '<span class="sep"></span>' + toggle('years', 'Lata') + toggle('fees', 'Kwoty') + toggle('loans', 'Wypożyczenia') +
+    '<span class="sep"></span>' + toggle('answer', 'Odpowiedź') +
+    `<span class="sep"></span><button data-step="-1">◀</button><span id="state">${PLAYERS[state.player].id}</span><button data-step="1">▶</button>`;
+}
+
+document.getElementById('switcher').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.variant) state.variant = button.dataset.variant;
+  if (button.dataset.toggle) state[button.dataset.toggle] = !state[button.dataset.toggle];
+  if (button.dataset.step) state.player = (state.player + Number(button.dataset.step) + PLAYERS.length) % PLAYERS.length;
+  render();
+});
+
+document.addEventListener('keydown', (event) => {
+  switch (event.key) {
+    case 'ArrowRight': case ' ':
+      if (state.answer) { state.answer = false; state.player = (state.player + 1) % PLAYERS.length; } else state.answer = true;
+      break;
+    case 'ArrowLeft':
+      if (state.answer) state.answer = false; else { state.answer = true; state.player = (state.player - 1 + PLAYERS.length) % PLAYERS.length; }
+      break;
+    case '1': state.variant = 'tabela'; break;
+    case '2': state.variant = 'os'; break;
+    case '3': state.variant = 'kafle'; break;
+    default: return;
+  }
+  render();
+});
+
+function scaleStage() {
+  const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+  document.getElementById('stage').style.transform = `translate(-50%, -50%) scale(${scale})`;
+}
+window.addEventListener('resize', scaleStage);
+scaleStage();
+render();
+// endregion
+</script>
+</body>
+</html>

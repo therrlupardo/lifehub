@@ -260,3 +260,42 @@ Przypomnienie z tym, co jest w Planie dnia na dziś; nie przychodzi, gdy na dzi�
 
 **Wieczorne planowanie**:
 Wieczorne Przypomnienie i przepływ, w którym użytkownik układa Plan dnia na jutro; nie przychodzi, gdy plan na jutro jest już Ułożony.
+
+## Language — quiz
+
+Quiz piłkarski wyświetlany przez prowadzącego na dużym ekranie (`quiz.therr.dev/<slug>`). Uczestnicy odpowiadają na kartkach; aplikacja tylko pokazuje pytania i odpowiedzi.
+
+**Bank pytań**:
+Wszystkie pytania, niezależnie od quizów. Pytanie żyje w banku, a quiz tylko je wskazuje; poprawkę pytania widać w każdym quizie, który go używa.
+_Avoid_: biblioteka, pula.
+
+**Pytanie**:
+Jedna zagadka z banku: treść (**polecenie**), **typ**, **dane typu** (w tym poprawna odpowiedź), etykieta punktacji, liczba punktów, trudność, data aktualności i notatki dla prowadzącego. Nie ma kategorii ani statusu: w banku jest tylko to, co zatwierdzone.
+
+**Typ pytania**:
+Format pytania (np. Kim jestem, Wojaże, Uzupełnij składy). Wyznacza kształt danych typu oraz to, jak wyglądają slajd pytania i slajd odpowiedzi.
+_Avoid_: kategoria (to co innego i na razie nie istnieje), rodzaj.
+
+**Pytanie otwarte**:
+Typ pytania, w którym odpowiedź trzeba napisać samemu: liczbę, nazwisko, klub albo kilka takich części naraz (np. „kto i ile goli?”). Na slajdzie podpisane po prostu „Pytanie”.
+_Avoid_: liczba (dawna nazwa typu, za wąska).
+
+**Dane typu**:
+Treść pytania właściwa dla jego typu: opcje w ABC, etapy kariery w Wojażach, składy z zakrytymi zawodnikami, tabela w Statystykach. Zawsze zawierają poprawną odpowiedź.
+
+**Etap kariery** (Wojaże):
+Klub, w którym zawodnik grał, z rokiem przejścia, opcjonalną kwotą transferu (tekst do wyświetlenia, np. „wolny transfer”) i znacznikiem wypożyczenia.
+
+**Quiz**:
+Konkretny wieczór z pytaniami: slug w adresie, tytuł, opcjonalna data i nadtytuł. Ułożony z pytań banku w sekcjach.
+_Avoid_: edycja (w rozmowie bywa synonimem, w modelu jest tylko quiz), gra, rozgrywka.
+
+**Sekcja**:
+Nazwana grupa pytań w quizie (np. „Premier League”), grana w całości: najpierw slajdy pytań, potem slajdy odpowiedzi. Nie jest osobnym bytem — to nazwa i numer na powiązaniu quizu z pytaniem. Sekcje gramy po kolei.
+_Avoid_: runda, kategoria.
+
+**Slajd pytania** / **Slajd odpowiedzi**:
+Dwa stany każdego pytania na ekranie. Slajd odpowiedzi to ten sam materiał z **odsłonięciem** — typ sam decyduje, co odsłania (poprawna opcja, zakryci zawodnicy, nazwisko).
+
+**Etykieta punktacji**:
+Tekst pokazywany nad pytaniem (np. „1 pkt za każde 2 nazwiska”). Aplikacja niczego nie liczy — punkty liczy prowadzący z kartek.

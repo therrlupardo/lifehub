@@ -1,0 +1,1011 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYP 132 — przebieg quizu na dużym ekranie</title>
+<!--
+  PROTOTYP (do wyrzucenia) — ticket „Prototyp przebiegu quizu na dużym ekranie” (#132).
+  Wersja 2 po werdykcie: rama „Transmisja” (szyna z numerami 1–10, bez nazwy sekcji), jasny motyw pod rzutnik.
+  Trzy warianty z pierwszej rundy (A — Pasek, B — Czysto, C — Transmisja) są w historii gałęzi prototypu.
+  Przebieg: start → [okładka sekcji → 10 pytań → „teraz odpowiedzi” → 10 odpowiedzi] × 4 → koniec.
+  Pozycja w adresie (#/2/5, #/2/odp/5) — w prawdziwej aplikacji to ścieżka quiz.therr.dev/<slug>/2/5.
+  Wizualizacje typów są robocze — ich wygląd rozstrzygają tickety 133–136.
+-->
+<style>
+  :root {
+    /* jasny motyw — czytelniejszy na rzutniku */
+    --bg: #f7f8f4; --surface: #ffffff; --surface-muted: #eef1eb; --line: #d5dcd3; --rail: #e8ece5;
+    --ink: #13201a; --muted: #5a6a5f;
+    --accent: #f4c84a; --accent-ink: #8a5d00; --on-accent: #2a2000;
+    --good: #1f8a4d; --good-soft: #def3e6; --on-good: #ffffff; --bad: #c0392b;
+    --pitch: #2f8a4f; --pitch2: #2a7e48;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  body.cursor-hidden, body.cursor-hidden * { cursor: none !important; }
+
+  #viewport { position: fixed; inset: 0; }
+  #stage { width: 1920px; height: 1080px; position: absolute; left: 50%; top: 50%; transform-origin: center; background: var(--bg); overflow: hidden; }
+  .slide { position: absolute; inset: 0; display: flex; flex-direction: column; }
+
+  /* region wspólne elementy treści */
+  .content { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 40px; }
+  .question-text { flex: none; font-size: 72px; line-height: 1.22; font-weight: 650; letter-spacing: -0.01em; text-wrap: balance; }
+  .question-text.small { font-size: 42px; color: var(--muted); font-weight: 500; }
+  .fit { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .answer-main { font-size: 110px; font-weight: 800; color: var(--good); line-height: 1.08; text-wrap: balance; }
+  .answer-main.compact { font-size: 80px; }
+  .answer-detail { font-size: 48px; color: var(--muted); margin-top: 16px; text-wrap: balance; }
+
+  .options { display: grid; gap: 28px; }
+  .option { display: flex; align-items: center; gap: 36px; background: var(--surface); border: 3px solid var(--line); border-radius: 24px; padding: 26px 40px; font-size: 60px; font-weight: 650; }
+  .option .letter { width: 92px; height: 92px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--surface-muted); font-size: 52px; font-weight: 800; }
+  .options.compact { gap: 18px; }
+  .options.compact .option { padding: 16px 36px; font-size: 52px; }
+  .options.compact .option .letter { width: 76px; height: 76px; font-size: 44px; }
+  .option.correct { border-color: var(--good); background: var(--good-soft); }
+  .option.correct .letter { background: var(--good); color: var(--on-good); }
+  .option.wrong { opacity: 0.4; }
+
+  .names { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
+  .name-card { background: var(--surface); border: 3px solid var(--line); border-radius: 28px; padding: 60px 30px; text-align: center; font-size: 64px; font-weight: 750; line-height: 1.1; }
+
+  .answer-list { display: flex; flex-direction: column; gap: 10px; font-size: 54px; font-weight: 650; padding: 0; margin: 0; }
+  .answer-list li { list-style: none; display: flex; gap: 24px; align-items: baseline; }
+  .answer-list li span { color: var(--good); font-weight: 800; min-width: 70px; }
+
+  .trophies { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px 40px; }
+  .trophy { display: flex; align-items: center; gap: 26px; background: var(--surface); border: 2px solid var(--line); border-radius: 20px; padding: 22px 32px; font-size: 48px; font-weight: 600; }
+  .trophy i { font-style: normal; font-size: 48px; }
+  .trophies.compact { gap: 12px 30px; }
+  .trophies.compact .trophy { padding: 10px 24px; font-size: 36px; }
+  .trophies.compact .trophy i { font-size: 34px; }
+
+  .career { display: flex; flex-wrap: wrap; align-items: center; gap: 22px 18px; }
+  .club { background: var(--surface); border: 3px solid var(--line); border-radius: 22px; padding: 26px 40px; font-size: 58px; font-weight: 700; }
+  .career .arrow { font-size: 52px; color: var(--muted); }
+  .career.compact { gap: 14px 12px; }
+  .career.compact .club { padding: 16px 28px; font-size: 44px; }
+  .career.compact .arrow { font-size: 40px; }
+
+  table.stats { border-collapse: collapse; font-size: 40px; width: 100%; background: var(--surface); border-radius: 16px; }
+  table.stats th { text-align: left; color: var(--muted); font-weight: 650; font-size: 28px; text-transform: uppercase; letter-spacing: 0.1em; padding: 14px 24px; border-bottom: 3px solid var(--line); }
+  table.stats td { padding: 12px 24px; border-bottom: 2px solid var(--line); }
+  table.stats.compact { font-size: 30px; }
+  table.stats.compact th { font-size: 22px; padding: 8px 20px; }
+  table.stats.compact td { padding: 6px 20px; }
+  .goal { color: var(--good); font-weight: 800; } .miss { color: var(--bad); font-weight: 800; }
+  .sample-badge { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: #fde2dc; color: #8a2414; font-size: 22px; font-weight: 700; padding: 6px 18px; border-radius: 999px; letter-spacing: 0.06em; z-index: 5; }
+
+  .pitch { position: relative; flex: 1; min-height: 0; border-radius: 28px; border: 5px solid rgba(255,255,255,0.7);
+    background: repeating-linear-gradient(90deg, var(--pitch) 0 8.33%, var(--pitch2) 8.33% 16.66%); }
+  .pitch::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 5px solid rgba(255,255,255,0.7); }
+  .pitch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; transform: translate(-50%,-50%); border: 5px solid rgba(255,255,255,0.7); border-radius: 50%; }
+  .box { position: absolute; top: 28%; bottom: 28%; width: 9%; border: 5px solid rgba(255,255,255,0.7); }
+  .box.left { left: -5px; border-left: none; } .box.right { right: -5px; border-right: none; }
+  .player { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 2; width: 220px; }
+  .player .dot { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; font-weight: 900; border: 4px solid #fff; }
+  .player .label { font-size: 32px; font-weight: 750; text-align: center; line-height: 1.05; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.7); }
+  .player.hidden .dot { background: var(--accent) !important; color: var(--on-accent); }
+  .player.hidden .label { color: var(--accent); }
+  .player.revealed .label { color: var(--on-accent); background: var(--accent); text-shadow: none; padding: 2px 12px; border-radius: 10px; }
+  .team-heads { display: flex; justify-content: space-between; font-size: 44px; font-weight: 800; padding: 0 10px; }
+  .missing { font-size: 44px; color: #8a2414; background: #fde2dc; border-radius: 20px; padding: 30px 40px; }
+  /* endregion */
+
+  /* region ekrany ramowe */
+  .frame { align-items: center; justify-content: center; text-align: center; gap: 36px; }
+  .frame h1 { font-size: 140px; margin: 0; font-weight: 850; letter-spacing: -0.02em; line-height: 1; }
+  .frame h2 { font-size: 64px; margin: 0; color: var(--muted); font-weight: 600; }
+  .frame .eyebrow { font-size: 40px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent-ink); font-weight: 800; }
+  .frame .rounds { display: flex; gap: 24px; margin-top: 30px; }
+  .frame .rounds div { background: var(--surface); border: 2px solid var(--line); border-radius: 20px; padding: 22px 34px; font-size: 36px; font-weight: 650; }
+  .frame .rounds div b { color: var(--accent-ink); margin-right: 14px; }
+  .frame .hint { position: absolute; bottom: 50px; font-size: 26px; color: var(--muted); }
+  .frame.answers-turn { background: var(--good-soft); }
+  .frame.answers-turn h1 { color: var(--good); }
+  .frame.answers-turn .eyebrow { color: var(--good); }
+  /* endregion */
+
+  /* region rama slajdu — szyna z numerami */
+  .framed { flex-direction: row; }
+  .rail { width: 200px; flex: none; background: var(--rail); border-right: 3px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+  .rail .cell { width: 100px; height: 66px; border-radius: 14px; display: grid; place-items: center; font-size: 36px; font-weight: 800; background: var(--surface); color: var(--muted); }
+  .rail .cell.done { color: var(--ink); }
+  .rail .cell.current { background: var(--accent); color: var(--on-accent); transform: scale(1.14); }
+  .rail.answer .cell.current { background: var(--good); color: var(--on-good); }
+  .rail .mode { font-size: 24px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-ink); margin-bottom: 6px; }
+  .rail.answer .mode { color: var(--good); }
+  .framed .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 40px 100px 50px; gap: 30px; }
+  .lower-third { align-self: flex-start; display: flex; align-items: stretch; font-size: 34px; font-weight: 750; border-radius: 12px; overflow: hidden; border: 2px solid var(--line); }
+  .lower-third .kind { background: var(--accent); color: var(--on-accent); padding: 12px 28px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .lower-third .score { background: var(--surface); padding: 12px 28px; color: var(--muted); }
+  .rail.answer + .main .lower-third .kind { background: var(--good); color: var(--on-good); }
+  /* endregion */
+
+  /* region przegląd (Esc) */
+  #overview { position: fixed; inset: 0; background: rgba(5,10,7,0.96); z-index: 50; display: none; overflow: auto; padding: 40px; font-size: 15px; color: var(--ink); }
+  #overview.open { display: block; }
+  #overview h3 { margin: 18px 0 8px; color: var(--accent); }
+  #overview .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  #overview button { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; }
+  #overview button.current { background: var(--accent); color: #000; }
+  #overview button.ans { border-color: #2f6a45; }
+  /* endregion */
+
+  /* region pasek stanu (narzędzie prototypu, nie część projektu) */
+  #switcher { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; background: #fff; color: #111; border-radius: 999px; padding: 6px 10px; box-shadow: 0 6px 24px rgba(0,0,0,0.5); font: 13px/1.2 system-ui, sans-serif; transition: opacity 0.3s; }
+  #switcher button { border: none; background: #eee; border-radius: 999px; width: 28px; height: 28px; cursor: pointer; font-size: 14px; }
+  #switcher .label { font-weight: 700; min-width: 170px; text-align: center; }
+  #switcher .state { color: #555; border-left: 1px solid #ddd; padding-left: 10px; font-family: ui-monospace, monospace; }
+  body.cursor-hidden #switcher { opacity: 0; }
+  /* endregion */
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage"></div></div>
+<div id="overview"></div>
+<div id="switcher">
+  <span class="state" id="stateLabel"></span>
+  <button id="fullscreenButton" title="Pełny ekran (F)">⛶</button>
+</div>
+<script>
+// region dane — edycja 2026 z quiz-pilkarski (eksport z YAML-a), plus dane strukturalne dopisane na potrzeby prototypu
+const QUIZ = {
+  "title": "Quiz piłkarski 2026",
+  "rounds": [
+    {
+      "name": "Premier League",
+      "questions": [
+        {
+          "id": "pl-09",
+          "type": "kim-jestem",
+          "difficulty": 2,
+          "question": "Jestem francuskim napastnikiem. W ostatnim sezonie w Arsenalu grałem z numerem 12 na plecach. Zostałem mistrzem świata z reprezentacją Francji i przez jakiś czas byłem jej najlepszym strzelcem w historii. Wygrałem Ligę Mistrzów, ale nie z Arsenalem. Grałem w Serie A, a pod koniec kariery wyjechałem do MLS. We Włoszech zostałem mistrzem kraju. Kim jestem?",
+          "points": 1,
+          "answer": "Olivier Giroud",
+          "notes": "Wszystko poza ostatnim zdaniem pasuje też do Henry'ego: numer 12 w ostatnim sezonie w Arsenalu (Henry nosił go na wypożyczeniu w 2012, wcześniej 14), MŚ 1998 / 2018, rekord strzelecki Francji, LM z Barceloną 2009 / z Chelsea 2021, Serie A w Juventusie 1999 / w Milanie, NY Red Bulls / LAFC. Rozstrzyga ostatnie zdanie: Giroud zdobył scudetto z Milanem (21/22), Henry w Juventusie nie. Alternatywne ostatnie zdanie: „Nigdy nie zostałem mistrzem Anglii”. Czytać zdania po kolei, ostatnie na końcu",
+          "_cat": "Premier League",
+          "_catscoring": null
+        },
+        {
+          "id": "pl-11",
+          "type": "kim-jestem",
+          "difficulty": 1,
+          "question": "Do Anglii trafiłem z francuskiego Caen. Wygrałem Premier League w dwóch kolejnych sezonach, za każdym razem z innym klubem. Zostałem mistrzem świata. Kim jestem?",
+          "points": 1,
+          "answer": "N'Golo Kanté (Leicester 15/16, Chelsea 16/17)",
+          "_cat": "Premier League",
+          "_catscoring": null
+        },
+        {
+          "id": "pl-12",
+          "type": "wymien",
+          "difficulty": 2,
+          "question": "Ile różnych klubów wygrało Premier League od sezonu 92/93? Wymień je",
+          "scoring": "1 punkt za liczbę, 2 punkty za wszystkie kluby",
+          "points": 3,
+          "answer": [
+            "7",
+            "Manchester United",
+            "Blackburn Rovers",
+            "Arsenal",
+            "Chelsea",
+            "Manchester City",
+            "Leicester City",
+            "Liverpool"
+          ],
+          "notes": "Aktualne do końca sezonu 26/27 – sprawdź, czy nie pojawił się nowy mistrz",
+          "_cat": "Premier League",
+          "_catscoring": null
+        },
+        {
+          "id": "pl-15",
+          "type": "trofea",
+          "difficulty": 2,
+          "question": "Czyja to lista trofeów?",
+          "list": [
+            "Puchar Anglii 10/11",
+            "Mistrz Anglii 11/12",
+            "Puchar Ligi 13/14",
+            "Mistrz Anglii 13/14",
+            "Liga Mistrzów 18/19",
+            "Klubowe Mistrzostwo Świata 2019",
+            "Mistrz Anglii 19/20",
+            "Puchar Anglii 21/22"
+          ],
+          "points": 1,
+          "answer": "James Milner",
+          "_cat": "Premier League",
+          "_catscoring": null
+        },
+        {
+          "id": "pl-16",
+          "type": "abc",
+          "difficulty": 1,
+          "question": "Ile punktów zdobył Arsenal w sezonie „Invincibles” 03/04?",
+          "options": [
+            "87",
+            "90",
+            "93"
+          ],
+          "points": 1,
+          "answer": "90 (26 zwycięstw, 12 remisów)",
+          "_cat": "Premier League",
+          "_catscoring": null
+        },
+        {
+          "id": "pl-17",
+          "type": "abc",
+          "difficulty": 2,
+          "question": "Ile punktów zdobył Derby County w sezonie 07/08, najgorszym w historii Premier League?",
+          "options": [
+            "11",
+            "15",
+            "19"
+          ],
+          "points": 1,
+          "answer": "11",
+          "_cat": "Premier League",
+          "_catscoring": null
+        },
+        {
+          "id": "pl-19",
+          "type": "liczba",
+          "difficulty": 2,
+          "question": "Kto jest najlepszym strzelcem w historii Premier League wśród piłkarzy, którzy nie są Anglikami i grali w tej lidze tylko w jednym klubie?",
+          "points": 1,
+          "answer": "Sergio Agüero (184 gole, Manchester City)",
+          "notes": "Pułapki: Henry – 175 goli, też tylko Arsenal, ale mniej; Salah ma więcej goli, ale grał też w Chelsea; Haaland – jeden klub, ale jeszcze daleko. Sprawdź licznik Haalanda i Salaha przed quizem",
+          "_cat": "Premier League",
+          "_catscoring": null
+        },
+        {
+          "id": "pl-20",
+          "type": "statystyki",
+          "difficulty": 3,
+          "question": "Czyja to statystyka rzutów karnych?",
+          "points": 1,
+          "answer": "Raheem Sterling (4 wykorzystane, 6 niewykorzystanych)",
+          "media": "Grafika z listą karnych (transfermarkt, zakładka „Rzuty karne”): data, przeciwnik, wykorzystany / niewykorzystany. Nazwisko i klub zakryte",
+          "notes": "Haczyk – więcej pudeł niż goli u skrzydłowego z topowych klubów. Przeciwnicy i daty same naprowadzają na kluby (City, Chelsea), więc zakrywamy tylko nazwisko. Sprawdź przed quizem, czy liczby się nie zmieniły i czy obejmują wszystkie rozgrywki",
+          "_cat": "Premier League",
+          "_catscoring": null
+        },
+        {
+          "id": "pl-10",
+          "type": "kim-jestem",
+          "difficulty": 2,
+          "question": "Zaczynałem w amatorskim klubie z mojego rodzinnego miasta. Oficjalnie zakończyłem karierę w 2011 roku, ale pięć lat później, w wieku 45 lat, wznowiłem ją tymczasowo, żeby zagrać w tym klubie jeszcze jeden mecz. Dwa sezony spędziłem w Juventusie, a w Premier League grałem w dwóch różnych klubach. Dwa razy wygrałem Ligę Mistrzów, z dwoma różnymi klubami, w odstępie 13 lat. Ustanowiłem rekord Premier League, nie tracąc gola przez 1311 minut. Kim jestem?",
+          "points": 1,
+          "answer": "Edwin van der Sar",
+          "notes": "Wskazówki od najtrudniejszej do najłatwiejszej. Fakty: VV Noordwijk (powrót na jeden mecz w 2016), Juventus 1999–2001, Fulham 2001–2005, LM z Ajaxem 1995 i z Manchesterem United 2008, 1311 minut bez straconego gola (poprzedni rekord: Čech, 1025 minut; serię przerwał Løvenkrands z Newcastle 4.03.2009). Inne możliwe wskazówki: 130 meczów w reprezentacji Holandii, karierę skończył w wieku 40 lat po finale LM 2011, później dyrektor generalny Ajaksu",
+          "_cat": "Premier League",
+          "_catscoring": null
+        },
+        {
+          "id": "pl-21",
+          "type": "kim-jestem",
+          "difficulty": 2,
+          "question": "Jestem klubem. W najwyższej klasie rozgrywkowej w Anglii gram nieprzerwanie od sezonu 1954/55 – dłużej bez spadku gra tylko Arsenal. Od tamtej pory ani nie spadłem, ani nie awansowałem. Ostatnie trofeum zdobyłem w 1995 roku – Puchar Anglii. Od 2025 roku gram na nowym stadionie nad rzeką. Kim jestem?",
+          "points": 1,
+          "answer": "Everton",
+          "notes": "Puchar Anglii 1995 (finał z Man Utd), w sierpniu 1995 jeszcze Tarcza Wspólnoty. Nowy stadion: Hill Dickinson Stadium (Bramley-Moore Dock). Utrzymanie w 25/26 – sprawdź, czy seria trwa i czy nic nie wygrali do dnia quizu",
+          "_cat": "Premier League",
+          "_catscoring": null
+        }
+      ]
+    },
+    {
+      "name": "Reprezentacje",
+      "questions": [
+        {
+          "id": "rr-14",
+          "type": "kim-jestem",
+          "difficulty": 2,
+          "question": "Najczęściej gram jako środkowy pomocnik, ale w karierze występowałem też na prawej pomocy, na prawej obronie, na prawym skrzydle, jako defensywny i ofensywny pomocnik, na lewej pomocy, a w jednym meczu nawet jako środkowy obrońca. Obecnie jestem kapitanem zarówno mojego klubu, jak i reprezentacji. Selekcjonerem mojej kadry jest legenda kraju, która była jednym z królów strzelców Mundialu. Kim jestem?",
+          "points": 1,
+          "answer": "Federico Valverde",
+          "notes": "Mecze na pozycjach (transfermarkt, stan na 2026-11-08): środkowy pomocnik 298, prawy pomocnik 46, prawy obrońca 39, prawy napastnik 35, defensywny pomocnik 17, ofensywny pomocnik 14, lewy pomocnik 7, środkowy obrońca 1. Kapitan Realu Madryt i Urugwaju, selekcjoner Diego Forlán (jeden z czterech najlepszych strzelców MŚ 2010). Opaska i selekcjoner mogą się zmienić",
+          "_cat": "Rozgrywki reprezentacyjne",
+          "_catscoring": null
+        },
+        {
+          "id": "rr-16",
+          "type": "statystyki",
+          "difficulty": 3,
+          "question": "Czyje to ostatnie mecze w reprezentacji?",
+          "points": 1,
+          "answer": "Karol Świderski",
+          "media": "Zrzut z transfermarkt – ostatnie 10–15 meczów w kadrze (gole, kartki, minuty, pozycja), nazwisko zakryte",
+          "notes": "Zrób zrzut tuż przed quizem, bo każde zgrupowanie zmienia listę",
+          "_cat": "Rozgrywki reprezentacyjne",
+          "_catscoring": null
+        },
+        {
+          "id": "rr-17",
+          "type": "liczba",
+          "difficulty": 1,
+          "question": "Kto jest najlepszym strzelcem w historii Mistrzostw Europy? Ile goli strzelił?",
+          "scoring": "1 punkt za piłkarza, 1 punkt za liczbę goli",
+          "points": 2,
+          "answer": "Cristiano Ronaldo, 14 goli",
+          "notes": "Drugi jest Platini (9). Aktualne do Euro 2028",
+          "_cat": "Rozgrywki reprezentacyjne",
+          "_catscoring": null
+        },
+        {
+          "id": "rr-18",
+          "type": "abc",
+          "difficulty": 2,
+          "question": "Który z tych piłkarzy strzelił najwięcej goli dla reprezentacji Hiszpanii?",
+          "options": [
+            "David Silva",
+            "Ferran Torres",
+            "Mikel Oyarzabal"
+          ],
+          "points": 1,
+          "answer": "David Silva (35; Oyarzabal 31, Torres 25)",
+          "notes": "Oyarzabal i Torres nadal grają w kadrze – sprawdź liczby przed quizem, Oyarzabal może dogonić Silvę",
+          "_cat": "Rozgrywki reprezentacyjne",
+          "_catscoring": null
+        },
+        {
+          "id": "rr-19",
+          "type": "liczba",
+          "difficulty": 2,
+          "question": "Ile ważnych trofeów (Mistrzostwa Świata, Copa América, Igrzyska Olimpijskie) zdobył Messi z reprezentacją Argentyny?",
+          "points": 1,
+          "answer": "4 (Igrzyska 2008, Copa América 2021 i 2024, MŚ 2022)",
+          "notes": "Nie liczymy MŚ U20 2005 ani Finalissimy 2022 – warto to powiedzieć przy odpowiedzi",
+          "_cat": "Rozgrywki reprezentacyjne",
+          "_catscoring": null
+        },
+        {
+          "id": "rr-11",
+          "type": "liczba",
+          "difficulty": 2,
+          "question": "Ile goli strzelił Just Fontaine na Mistrzostwach Świata 1958 (rekord jednego turnieju)?",
+          "points": 1,
+          "answer": "13",
+          "_cat": "Rozgrywki reprezentacyjne",
+          "_catscoring": null
+        },
+        {
+          "id": "rr-13",
+          "type": "sklady",
+          "difficulty": 3,
+          "question": "Uzupełnij składy – Polska – Niemcy 2:0, el. Euro 2016, 11.10.2014",
+          "scoring": "1 punkt za każde 2 nazwiska",
+          "points": 3,
+          "answer": null,
+          "media": "Grafika składu, zakryj 6 zawodników (gole Milik i Mila)",
+          "_cat": "Rozgrywki reprezentacyjne",
+          "_catscoring": null
+        },
+        {
+          "id": "rr-20",
+          "type": "abc",
+          "difficulty": 2,
+          "question": "Który z tych bramkarzy ma najwięcej czystych kont na mistrzostwach świata?",
+          "options": [
+            "Gianluigi Buffon",
+            "Manuel Neuer",
+            "Unai Simón",
+            "Fabien Barthez"
+          ],
+          "points": 1,
+          "answer": "Fabien Barthez – 10 (Simón 9, Neuer 7, Buffon 6)",
+          "notes": "Barthez dzieli rekord z Peterem Shiltonem (po 10). Simón: 2 na MŚ 2022 (Kostaryka, Maroko) + 7 na MŚ 2026 (rekord jednego turnieju, Złota Rękawica). Neuer: 3 w 2010 + 4 w 2014. Buffon: 1 w 2002 + 5 w 2006. Liczby Neuera i Buffona policzone z wyników meczów – sprawdź przed quizem",
+          "_cat": "Rozgrywki reprezentacyjne",
+          "_catscoring": null
+        },
+        {
+          "id": "rr-21",
+          "type": "wymien",
+          "difficulty": 3,
+          "question": "Wymień 3 reprezentacje, z którymi Polska rozegrała najwięcej meczów w historii",
+          "scoring": "1 punkt za każdą z czołowej trójki",
+          "points": 3,
+          "answer": [
+            "Rumunia (38)",
+            "Węgry (35)",
+            "Finlandia (33)"
+          ],
+          "notes": "Dalej: Szwecja 30, Irlandia 28, Czechosłowacja 27, Bułgaria 24, Holandia 22 (11v11.com, stan na 11.2026). Niemcy: 18 + RFN 4 + NRD 15 + 2 – liczone osobno. Haczyk – Finlandia na podium. Sprawdź po kolejnych meczach kadry",
+          "_cat": "Rozgrywki reprezentacyjne",
+          "_catscoring": null
+        },
+        {
+          "id": "rr-22",
+          "type": "liczba",
+          "difficulty": 3,
+          "question": "Na którym mundialu Włochy ostatni raz przegrały mecz fazy pucharowej w regulaminowym czasie gry? Z kim?",
+          "scoring": "1 punkt za turniej, 1 punkt za rywala",
+          "points": 2,
+          "answer": "Meksyk 1986, 1/8 finału – Francja 0:2 (Platini, Stopyra)",
+          "notes": "Potem same porażki po dogrywce lub karnych: 1990 Argentyna (k.), 1994 Brazylia (k.), 1998 Francja (k.), 2002 Korea Płd. (złoty gol). 2006 mistrzostwo, 2010 i 2014 odpadli w grupie, 2018, 2022 i 2026 bez awansu (2026 – przegrany baraż z Bośnią po karnych). Ważne do MŚ 2030",
+          "_cat": "Rozgrywki reprezentacyjne",
+          "_catscoring": null
+        }
+      ]
+    },
+    {
+      "name": "Piłka klubowa – Europa i świat",
+      "questions": [
+        {
+          "id": "le-09",
+          "type": "liczba",
+          "difficulty": 2,
+          "question": "Ile razy Sevilla wygrała Puchar UEFA / Ligę Europy?",
+          "points": 1,
+          "answer": "7 (2006, 2007, 2014, 2015, 2016, 2020, 2023)",
+          "_cat": "Ligi europejskie",
+          "_catscoring": null
+        },
+        {
+          "id": "le-10",
+          "type": "liczba",
+          "difficulty": 3,
+          "question": "Który klub jako jedyny zdobył mistrzostwo Niemiec rok po awansie do Bundesligi?",
+          "points": 1,
+          "answer": "1. FC Kaiserslautern (97/98)",
+          "_cat": "Ligi europejskie",
+          "_catscoring": null
+        },
+        {
+          "id": "le-15",
+          "type": "liczba",
+          "difficulty": 2,
+          "question": "Który klub najwięcej razy grał w finale Pucharu Europy / Ligi Mistrzów, nigdy go nie wygrywając? Ile to było finałów?",
+          "scoring": "1 punkt za klub, 1 punkt za liczbę",
+          "points": 2,
+          "answer": "Atlético Madryt, 3 finały (1974, 2014, 2016)",
+          "notes": "Po 2 przegrane finały mają Stade de Reims (1956, 1959) i Valencia (2000, 2001). Sprawdź po finale 2027",
+          "_cat": "Ligi europejskie",
+          "_catscoring": null
+        },
+        {
+          "id": "le-11",
+          "type": "abc",
+          "difficulty": 2,
+          "question": "Ile meczów z rzędu bez porażki we wszystkich rozgrywkach miał Bayer Leverkusen, zanim przegrał finał Ligi Europy 2024 z Atalantą?",
+          "options": [
+            "44",
+            "51",
+            "58"
+          ],
+          "points": 1,
+          "answer": "51",
+          "_cat": "Ligi europejskie",
+          "_catscoring": null
+        },
+        {
+          "id": "le-16",
+          "type": "kim-jestem",
+          "difficulty": 2,
+          "question": "Jako junior przewinąłem się przez akademię Realu Madryt, gdzie dzieliłem szatnię z Nacho. Większość kariery spędziłem we Włoszech. Wygrałem mistrzostwo Francji. Obecnie wróciłem do ligi w moim rodzinnym kraju. Kim jestem?",
+          "points": 1,
+          "answer": "Kamil Glik",
+          "notes": "Real Madrid C 2007/08, Włochy: Palermo, Bari, Torino (kapitan), Benevento; mistrz Francji z Monaco 16/17; obecnie Cracovia. Nie używać razem z wo-10 (Glik w Wojażach). Zapasowa wskazówka: kapitan Torino",
+          "_cat": "Ligi europejskie",
+          "_catscoring": null
+        },
+        {
+          "id": "le-18",
+          "type": "sklady",
+          "difficulty": 2,
+          "question": "Uzupełnij składy – finał LM 2010, Bayern – Inter 0:2 (Madryt)",
+          "scoring": "1 punkt za każde 2 nazwiska",
+          "points": 3,
+          "answer": [
+            "Samuel",
+            "Chivu",
+            "Pandev",
+            "Hans-Jörg Butt",
+            "Badstuber",
+            "Altıntop"
+          ],
+          "media": "Grafika obu składów, po 3 zakrytych z każdej strony",
+          "notes": "Inter: Júlio César; Maicon, Lúcio, Samuel, Chivu; Zanetti, Cambiasso; Eto'o, Sneijder, Pandev; Milito (2 gole). Bayern: Butt; Lahm, Van Buyten, Demichelis, Badstuber; Van Bommel, Schweinsteiger; Robben, Müller, Altıntop; Olić",
+          "_cat": "Ligi europejskie",
+          "_catscoring": null
+        },
+        {
+          "id": "rs-01",
+          "type": "kim-jestem",
+          "difficulty": 2,
+          "question": "Jestem Ekwadorczykiem, rekordzistą strzeleckim swojej reprezentacji. W Anglii grałem w West Hamie i Evertonie, potem był Fenerbahçe. W listopadzie 2026 wszedłem z ławki i golem w 90+6 minucie ostatniej kolejki (1:0 z Defensa y Justicia) dałem Boca Juniors mistrzostwo Argentyny. Kim jestem?",
+          "points": 1,
+          "answer": "Enner Valencia",
+          "notes": "Boca skończyła punkt przed Rosario Central. Kibice Rosario myśleli, że gol nie został uznany, i zaczęli świętować tytuł na boisku. Pierwszy tytuł za prezesury Riquelme",
+          "_cat": "Reszta świata",
+          "_catscoring": null
+        },
+        {
+          "id": "le-17",
+          "type": "sklady",
+          "difficulty": 3,
+          "question": "Uzupełnij składy – Como – Lens 9:1",
+          "scoring": "1 punkt za każde 2 nazwiska",
+          "points": 3,
+          "answer": null,
+          "media": "Grafika składu z 6 zakrytymi zawodnikami",
+          "notes": "Do uzupełnienia – skład i data meczu",
+          "_cat": "Ligi europejskie",
+          "_catscoring": null
+        },
+        {
+          "id": "pp-04",
+          "type": "sklady",
+          "difficulty": 3,
+          "question": "Uzupełnij składy – sparing Lechia Gdańsk – FC Barcelona",
+          "scoring": "1 punkt za każde 2 nazwiska",
+          "points": 3,
+          "answer": null,
+          "media": "Grafika składu z 6 zakrytymi zawodnikami",
+          "notes": "Do uzupełnienia – prawdopodobnie mecz otwarcia PGE Areny w sierpniu 2011, sprawdź wynik i składy",
+          "_cat": "Polska piłka",
+          "_catscoring": null
+        },
+        {
+          "id": "pp-05",
+          "type": "sklady",
+          "difficulty": 2,
+          "question": "Uzupełnij składy – Borussia Dortmund – Legia Warszawa 8:4, Liga Mistrzów, 22.11.2016",
+          "scoring": "1 punkt za każde 2 nazwiska",
+          "points": 3,
+          "answer": [
+            "Rode",
+            "Dembélé",
+            "Reus",
+            "Pazdan",
+            "Odjidja-Ofoe",
+            "Bereszyński"
+          ],
+          "media": "Grafika obu składów (Sofascore/Flashscore), 3 zakrytych w BVB i 3 w Legii",
+          "notes": "Najwięcej goli w historii LM. Gole: Kagawa 2, Şahin, Dembélé, Reus 2, Passlack, sam. Rzeźniczak – Prijović 2, Kucharczyk, Nikolić. Dembélé i Odjidja-Ofoe potwierdzeni w składzie (zmiany w 72. i 75. min); sprawdź na grafice, czy Rode, Pazdan i Bereszyński wyszli w pierwszym składzie",
+          "_cat": "Polska piłka",
+          "_catscoring": null
+        }
+      ]
+    },
+    {
+      "name": "Transfery",
+      "questions": [
+        {
+          "id": "wo-08",
+          "type": "wojaze",
+          "difficulty": 1,
+          "points": 1,
+          "answer": "Carlos Tevez",
+          "media": "transfermarkt",
+          "notes": "Boca, Corinthians, West Ham, Man Utd, City, Juventus, Shanghai",
+          "_cat": "Wojaże",
+          "_catscoring": "1 punkt za każdego piłkarza"
+        },
+        {
+          "id": "wo-09",
+          "type": "wojaze",
+          "difficulty": 2,
+          "points": 1,
+          "answer": "Radamel Falcao",
+          "media": "transfermarkt",
+          "notes": "River, Porto, Atlético, Monaco, Man Utd, Chelsea, Galatasaray, Rayo",
+          "_cat": "Wojaże",
+          "_catscoring": "1 punkt za każdego piłkarza"
+        },
+        {
+          "id": "wo-11",
+          "type": "wojaze",
+          "difficulty": 2,
+          "points": 1,
+          "answer": "Javier Zanetti",
+          "media": "transfermarkt",
+          "notes": "Talleres, Banfield, Inter – krótka lista, trudna mimo wielkiego nazwiska",
+          "_cat": "Wojaże",
+          "_catscoring": "1 punkt za każdego piłkarza"
+        },
+        {
+          "id": "wo-13",
+          "type": "wojaze",
+          "difficulty": 1,
+          "points": 1,
+          "answer": "Gonzalo Higuaín",
+          "media": "transfermarkt",
+          "notes": "River, Real Madryt, Napoli, Juventus, Milan, Chelsea, Inter Miami",
+          "_cat": "Wojaże",
+          "_catscoring": "1 punkt za każdego piłkarza"
+        },
+        {
+          "id": "wo-14",
+          "type": "wojaze",
+          "difficulty": 3,
+          "points": 1,
+          "answer": "Bartłomiej Pawłowski",
+          "media": "transfermarkt",
+          "notes": "Polska liga i Malaga – sprawdź pełną listę klubów na transfermarkt",
+          "_cat": "Wojaże",
+          "_catscoring": "1 punkt za każdego piłkarza"
+        },
+        {
+          "id": "wo-16",
+          "type": "wojaze",
+          "difficulty": 2,
+          "points": 1,
+          "answer": "Juninho Pernambucano",
+          "media": "transfermarkt",
+          "notes": "Sport Recife, Vasco, Lyon, Al-Gharafa, Vasco, New York Red Bulls, Vasco",
+          "_cat": "Wojaże",
+          "_catscoring": "1 punkt za każdego piłkarza"
+        },
+        {
+          "id": "pl-14",
+          "type": "wspolny-klub",
+          "difficulty": 2,
+          "question": "W jakim klubie grali (niekoniecznie w tym samym czasie): Peter Crouch, Gareth Bale i Aaron Ramsdale?",
+          "points": 1,
+          "answer": "Southampton",
+          "notes": "Zmyłka – Crouch + Bale od razu kojarzą się z Tottenhamem, ale Ramsdale nigdy tam nie grał. Ramsdale: Sheffield United, Bournemouth (wypożyczenia do Chesterfield i AFC Wimbledon), Arsenal, Southampton (24/25), Newcastle (wypożyczenie) – sprawdź obecny klub. Wcześniej trzeci był Defoe (→ Tottenham, za łatwe). Zamienniki na trzeciego (Southampton, bez Tottenhamu, Realu i LAFC): Wayne Bridge, Danny Ings, Theo Walcott, Luke Shaw, Rickie Lambert, Nathaniel Clyne, Adam Lallana, Virgil van Dijk, Kevin Phillips. Nie używać: Wanyama, Alderweireld, Højbjerg, Walker-Peters, Redknapp – grali też w Tottenhamie",
+          "_cat": "Premier League",
+          "_catscoring": null
+        },
+        {
+          "id": "wo-12",
+          "type": "wojaze",
+          "difficulty": 2,
+          "points": 1,
+          "answer": "Sergio Reguilón",
+          "media": "transfermarkt",
+          "notes": "Real Madryt, Logroñés, Sevilla, Tottenham, Atlético, Manchester United, Brentford i dalej – sprawdź obecny klub",
+          "_cat": "Wojaże",
+          "_catscoring": "1 punkt za każdego piłkarza"
+        },
+        {
+          "id": "wo-15",
+          "type": "wojaze",
+          "difficulty": 3,
+          "points": 1,
+          "answer": "Bobby Moore",
+          "media": "transfermarkt",
+          "notes": "West Ham, Fulham, potem USA i Dania (Herning). Transfermarkt może mieć niepełne dane dla tak starej kariery",
+          "_cat": "Wojaże",
+          "_catscoring": "1 punkt za każdego piłkarza"
+        },
+        {
+          "id": "le-19",
+          "type": "wspolny-klub",
+          "difficulty": 3,
+          "question": "W jakim klubie grali (niekoniecznie w tym samym czasie): Heung-min Son, Dimitar Berbatow i Landon Donovan?",
+          "points": 1,
+          "answer": "Bayer Leverkusen",
+          "notes": "Zmyłki: Son + Berbatow → Tottenham; Son (LAFC) + Donovan (LA Galaxy) → Los Angeles. Donovan w Leverkusen formalnie 1999–2005, głównie na wypożyczeniu w San Jose; 7 meczów w Bundeslidze w 2005. Son: Hamburg, Leverkusen, Tottenham, LAFC. Berbatow: CSKA Sofia, Leverkusen, Tottenham, Man Utd, Fulham, Monaco, PAOK, Kerala. Donovan: Leverkusen, San Jose (wyp.), LA Galaxy, Bayern (wyp.), Everton (wyp.), Club León. Zamiennik za Donovana (łatwiej, trudność 2): Javier „Chicharito” Hernández – dochodzi zmyłka Man Utd (z Berbatowem)",
+          "_cat": "Ligi europejskie",
+          "_catscoring": null
+        }
+      ]
+    }
+  ]
+};
+
+// Dane strukturalne, których bank jeszcze nie ma (dziś są w notes / media). Kształt rozstrzygają tickety 134–136.
+const STRUCTURED = {
+  'wo-08': { clubs: ['Boca Juniors', 'Corinthians', 'West Ham', 'Manchester United', 'Manchester City', 'Juventus', 'Boca Juniors', 'Shanghai Shenhua', 'Boca Juniors'] },
+  'wo-09': { clubs: ['River Plate', 'FC Porto', 'Atlético Madryt', 'AS Monaco', 'Manchester United', 'Chelsea', 'Galatasaray', 'Rayo Vallecano', 'Millonarios'] },
+  'wo-11': { clubs: ['Talleres', 'Banfield', 'Inter Mediolan'] },
+  'wo-13': { clubs: ['River Plate', 'Real Madryt', 'Napoli', 'Juventus', 'Milan', 'Chelsea', 'Inter Miami'] },
+  'wo-14': { clubs: ['(lista do uzupełnienia — polska liga)', 'Málaga'], incomplete: true },
+  'wo-16': { clubs: ['Sport Recife', 'Vasco da Gama', 'Olympique Lyon', 'Al-Gharafa', 'Vasco da Gama', 'New York Red Bulls', 'Vasco da Gama'] },
+  'wo-12': { clubs: ['Real Madryt', 'UD Logroñés', 'Sevilla', 'Tottenham', 'Atlético Madryt', 'Manchester United', 'Brentford'], incomplete: true },
+  'wo-15': { clubs: ['West Ham', 'Fulham', 'San Antonio Thunder', 'Herning Fremad', 'Seattle Sounders'] },
+  'pl-20': { sample: true, columns: ['Data', 'Rozgrywki', 'Przeciwnik', 'Karny'], rows: [
+    ['14.09.2013', 'Premier League', 'Swansea', 'x'], ['02.11.2014', 'Puchar Ligi', 'Southampton', 'x'], ['21.03.2016', 'Premier League', 'Burnley', 'v'],
+    ['08.01.2018', 'Puchar Anglii', 'Brighton', 'x'], ['17.04.2019', 'Liga Mistrzów', 'Tottenham', 'v'], ['26.09.2020', 'Premier League', 'Leicester', 'x'],
+    ['11.07.2021', 'Euro 2020', 'Dania', 'v'], ['30.11.2022', 'Puchar Ligi', 'Liverpool', 'x'], ['13.08.2023', 'Premier League', 'West Ham', 'v'], ['04.02.2024', 'Premier League', 'Aston Villa', 'x'] ] },
+  'rr-16': { sample: true, columns: ['Data', 'Przeciwnik', 'Wynik', 'Min.', 'Gole', 'Pozycja'], rows: [
+    ['08.06.2025', 'Finlandia', '1:2', "90'", '–', 'NAP'], ['10.06.2025', 'Mołdawia', '2:0', "62'", '1', 'NAP'], ['04.09.2025', 'Holandia', '1:1', "75'", '–', 'NAP'],
+    ['07.09.2025', 'Finlandia', '3:1', "90'", '1', 'NAP'], ['09.10.2025', 'Nowa Zelandia', '1:0', "45'", '–', 'NAP'], ['12.10.2025', 'Litwa', '2:0', "18'", '–', 'NAP'],
+    ['14.11.2025', 'Holandia', '1:1', "70'", '–', 'NAP'], ['17.11.2025', 'Malta', '3:2', "90'", '1', 'NAP'] ] },
+  'le-18': { home: { name: 'Bayern', formation: '4-2-3-1', color: '#c8102e', players: ['Butt', 'Lahm', 'Van Buyten', 'Demichelis', 'Badstuber', 'Van Bommel', 'Schweinsteiger', 'Robben', 'Müller', 'Altıntop', 'Olić'], hidden: ['Butt', 'Badstuber', 'Altıntop'] },
+             away: { name: 'Inter', formation: '4-2-3-1', color: '#0a3fa8', players: ['Júlio César', 'Maicon', 'Lúcio', 'Samuel', 'Chivu', 'Zanetti', 'Cambiasso', "Eto'o", 'Sneijder', 'Pandev', 'Milito'], hidden: ['Samuel', 'Chivu', 'Pandev'] },
+             header: { score: '0:2', competition: 'Finał Ligi Mistrzów', date: '22.05.2010', place: 'Madryt' } },
+};
+// endregion
+
+// region sekwencja slajdów
+const SLIDES = [];
+SLIDES.push({ kind: 'start', hash: '#/start' });
+QUIZ.rounds.forEach((round, roundIndex) => {
+  const r = roundIndex + 1;
+  SLIDES.push({ kind: 'cover', round: roundIndex, hash: `#/${r}` });
+  round.questions.forEach((question, questionIndex) => SLIDES.push({ kind: 'question', round: roundIndex, index: questionIndex, hash: `#/${r}/${questionIndex + 1}` }));
+  SLIDES.push({ kind: 'answers-turn', round: roundIndex, hash: `#/${r}/odp` });
+  round.questions.forEach((question, questionIndex) => SLIDES.push({ kind: 'answer', round: roundIndex, index: questionIndex, hash: `#/${r}/odp/${questionIndex + 1}` }));
+});
+SLIDES.push({ kind: 'end', hash: '#/koniec' });
+// endregion
+
+// region helpery treści
+const TYPE_NAMES = { 'kim-jestem': 'Kim jestem?', 'sklady': 'Uzupełnij składy', 'wojaze': 'Wojaże', 'statystyki': 'Czyje to statystyki?', 'wymien': 'Wymień', 'abc': 'A, B czy C?', 'liczba': 'Pytanie', 'trofea': 'Czyja lista trofeów?', 'wspolny-klub': 'Wspólny klub' };
+const escapeHtml = (text) => String(text).replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[character]);
+const LETTERS = 'ABCD';
+
+function scoringText(question) {
+  if (question.scoring) return question.scoring;
+  if (question._catscoring) return question._catscoring;
+  return `${question.points} ${question.points === 1 ? 'punkt' : 'punkty'}`;
+}
+
+function splitAnswer(answer) {
+  const match = /^(.*?)\s*[(–]\s*(.*?)\)?$/.exec(answer);
+  if (!match || !match[1]) return { main: answer, detail: '' };
+  return { main: match[1].replace(/,$/, ''), detail: match[2] };
+}
+
+function questionPrompt(question) {
+  switch (question.type) {
+    case 'wojaze': return 'Czyje to wojaże?';
+    default: return question.question;
+  }
+}
+
+function questionBody(question) {
+  const data = STRUCTURED[question.id] || {};
+  switch (question.type) {
+    case 'abc':
+      return `<div class="question-text">${escapeHtml(question.question)}</div>${optionsHtml(question, false)}`;
+    case 'wspolny-klub':
+      return `<div class="question-text">W jakim klubie grali wszyscy trzej?</div>${namesHtml(question)}`;
+    case 'trofea':
+      return `<div class="question-text">${escapeHtml(question.question)}</div>${trophiesHtml(question, false)}`;
+    case 'wojaze':
+      return `<div class="question-text">Czyje to wojaże?</div>${careerHtml(data, false)}`;
+    case 'statystyki':
+      return `<div class="question-text">${escapeHtml(question.question)}</div>${statsHtml(data, false)}`;
+    case 'sklady':
+      return pitchHtml(question, data, false);
+    case 'kim-jestem':
+      return `<div class="question-text fit" data-max="64" style="font-weight:550">${escapeHtml(question.question)}</div>`;
+    default:
+      return `<div class="question-text">${escapeHtml(question.question)}</div>`;
+  }
+}
+
+// Slajd odpowiedzi powtarza materiał pytania (lista, tabela, kluby), żeby było widać, skąd się wzięła odpowiedź.
+function answerBody(question) {
+  const data = STRUCTURED[question.id] || {};
+  const prompt = `<div class="question-text small">${escapeHtml(questionPrompt(question))}</div>`;
+  const answerHeadline = (compact) => {
+    const { main, detail } = splitAnswer(question.answer);
+    return `<div><div class="answer-main ${compact ? 'compact' : ''}">${escapeHtml(main)}</div>${detail ? `<div class="answer-detail">${escapeHtml(detail)}</div>` : ''}</div>`;
+  };
+  switch (question.type) {
+    case 'abc':
+      return `${prompt}${optionsHtml(question, true)}`;
+    case 'wymien': {
+      const items = question.answer;
+      const count = /^\d+$/.test(items[0]) ? items[0] : null;
+      const list = count ? items.slice(1) : items;
+      return `${prompt}${count ? `<div class="answer-main compact">${count}</div>` : ''}
+        <ul class="answer-list">${list.map((item, itemIndex) => `<li><span>${itemIndex + 1}.</span>${escapeHtml(item)}</li>`).join('')}</ul>`;
+    }
+    case 'sklady':
+      return pitchHtml(question, data, true);
+    case 'wojaze':
+      return `${answerHeadline(false)}${careerHtml(data, true)}`;
+    case 'trofea':
+      return `${answerHeadline(true)}${trophiesHtml(question, true)}`;
+    case 'statystyki':
+      return `${answerHeadline(true)}${statsHtml(data, true)}`;
+    case 'wspolny-klub':
+      return `${namesHtml(question, true)}${answerHeadline(false)}`;
+    case 'kim-jestem':
+    case 'liczba':
+    default:
+      return `${prompt}${answerHeadline(false)}`;
+  }
+}
+
+function optionsHtml(question, revealed) {
+  const correctIndex = revealed ? question.options.findIndex((option) => question.answer.startsWith(option)) : -1;
+  const rest = revealed ? question.answer.slice(question.options[correctIndex].length).replace(/^\s*[–-]\s*/, '').trim() : '';
+  const detail = /^\(.*\)$/.test(rest) ? rest.slice(1, -1) : rest;
+  const compact = revealed || question.options.length > 3;
+  const options = question.options.map((option, optionIndex) => {
+    const state = !revealed ? '' : optionIndex === correctIndex ? 'correct' : 'wrong';
+    return `<div class="option ${state}"><span class="letter">${LETTERS[optionIndex]}</span>${escapeHtml(option)}</div>`;
+  }).join('');
+  return `<div class="options ${compact ? 'compact' : ''}">${options}</div>${detail ? `<div class="answer-detail">${escapeHtml(detail)}</div>` : ''}`;
+}
+
+function namesHtml(question, compact) {
+  const names = /grali[^:]*:\s*(.*)\?$/.exec(question.question)[1].split(/,\s*|\s+i\s+/);
+  const style = compact ? ' style="padding:30px;font-size:48px"' : '';
+  return `<div class="names">${names.map((name) => `<div class="name-card"${style}>${escapeHtml(name)}</div>`).join('')}</div>`;
+}
+
+function trophiesHtml(question, compact) {
+  return `<div class="trophies ${compact ? 'compact' : ''}">${question.list.map((trophy) => `<div class="trophy"><i>🏆</i>${escapeHtml(trophy)}</div>`).join('')}</div>`;
+}
+
+function careerHtml(data, compact) {
+  if (!data.clubs) return '<div class="missing">Brak listy klubów w banku</div>';
+  return `<div class="career ${compact ? 'compact' : ''}">${data.clubs.map((club, clubIndex) => `${clubIndex ? '<span class="arrow">→</span>' : ''}<span class="club">${escapeHtml(club)}</span>`).join('')}</div>`;
+}
+
+function statsHtml(data, compact) {
+  if (!data.rows) return '<div class="missing">Brak danych statystyk w banku</div>';
+  const cell = (value) => value === 'v' ? '<span class="goal">✔ gol</span>' : value === 'x' ? '<span class="miss">✘ pudło</span>' : escapeHtml(value);
+  return `<table class="stats ${compact ? 'compact' : ''}"><thead><tr>${data.columns.map((column) => `<th>${column}</th>`).join('')}</tr></thead>
+    <tbody>${data.rows.map((row) => `<tr>${row.map((value) => `<td>${cell(value)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+function pitchHtml(question, data, revealed) {
+  const title = question.question.replace(/^Uzupełnij składy\s*[–-]\s*/, '');
+  if (!data.home) {
+    return `<div class="question-text" style="font-size:60px">${escapeHtml(title)}</div>
+      <div class="missing">Składu nie ma jeszcze w banku (${escapeHtml(question.id)}) — slajd pokaże boisko, gdy dane będą uzupełnione.</div>`;
+  }
+  const players = [];
+  [['home', 'left'], ['away', 'right']].forEach(([side, half]) => {
+    const team = data[side];
+    const lines = [1, ...team.formation.split('-').map(Number)];
+    let playerIndex = 0;
+    lines.forEach((size, lineIndex) => {
+      const depth = 6 + lineIndex * (40 / (lines.length - 1));
+      const x = half === 'left' ? depth : 100 - depth;
+      for (let slot = 0; slot < size; slot++) {
+        const y = ((slot + 1) / (size + 1)) * 100;
+        const name = team.players[playerIndex++];
+        const hidden = team.hidden.includes(name);
+        const label = hidden && !revealed ? '?' : name;
+        const state = hidden ? (revealed ? 'revealed' : 'hidden') : '';
+        players.push(`<div class="player ${state}" style="left:${x}%;top:${y}%"><span class="dot" style="background:${team.color}">${hidden && !revealed ? '?' : ''}</span><span class="label">${escapeHtml(label)}</span></div>`);
+      }
+    });
+  });
+  return `<div class="team-heads"><span>${data.home.name}</span><span>${data.header.score}</span><span>${data.away.name}</span></div>
+    <div style="text-align:center;font-size:34px;color:var(--muted);margin-top:-30px">${data.header.competition} · ${data.header.date} · ${data.header.place}</div>
+    <div class="pitch"><div class="box left"></div><div class="box right"></div>${players.join('')}</div>`;
+}
+// endregion
+
+// region rama slajdu — szyna z numerami 1–10, etykieta typu i punktacji nad treścią
+function renderFramedSlide(slide, question, body) {
+  const round = QUIZ.rounds[slide.round];
+  const answer = slide.kind === 'answer';
+  const cells = round.questions.map((_, cellIndex) => `<div class="cell ${cellIndex === slide.index ? 'current' : cellIndex < slide.index ? 'done' : ''}">${cellIndex + 1}</div>`).join('');
+  return `<div class="slide framed">
+    <div class="rail ${answer ? 'answer' : ''}"><div class="mode">${answer ? 'Odp.' : 'Pyt.'}</div>${cells}</div>
+    <div class="main">
+      <div class="lower-third"><span class="kind">${answer ? 'Odpowiedź' : TYPE_NAMES[question.type]}</span><span class="score">${escapeHtml(scoringText(question))}</span></div>
+      <div class="content">${body}</div>
+    </div>
+  </div>`;
+}
+
+function renderFrame(slide) {
+  switch (slide.kind) {
+    case 'start':
+      return `<div class="slide frame"><div class="eyebrow">Domek Paladyński</div><h1>${escapeHtml(QUIZ.title)}</h1>
+        <div class="rounds">${QUIZ.rounds.map((round, roundIndex) => `<div><b>${roundIndex + 1}</b>${escapeHtml(round.name)}</div>`).join('')}</div>
+        <div class="hint">→ / spacja / pilot: dalej · ← wstecz · Home: początek sekcji · Esc: przegląd · F: pełny ekran</div></div>`;
+    case 'cover': {
+      const round = QUIZ.rounds[slide.round];
+      return `<div class="slide frame"><div class="eyebrow">Sekcja ${slide.round + 1} z ${QUIZ.rounds.length}</div><h1>${escapeHtml(round.name)}</h1>
+        <h2>${round.questions.length} pytań · odpowiedzi na kartkach</h2></div>`;
+    }
+    case 'answers-turn': {
+      const round = QUIZ.rounds[slide.round];
+      return `<div class="slide frame answers-turn"><div class="eyebrow">${escapeHtml(round.name)}</div><h1>Odkładamy długopisy</h1>
+        <h2>Teraz odpowiedzi — wymieńcie się kartkami</h2></div>`;
+    }
+    case 'end':
+      return `<div class="slide frame"><div class="eyebrow">Koniec</div><h1>Liczymy punkty!</h1><h2>${QUIZ.rounds.length} sekcje · ${QUIZ.rounds.reduce((sum, round) => sum + round.questions.length, 0)} pytań</h2></div>`;
+  }
+}
+// endregion
+
+// region stan i nawigacja
+let position = Math.max(0, SLIDES.findIndex((slide) => slide.hash === location.hash));
+
+function render() {
+  const slide = SLIDES[position];
+  let html;
+  if (slide.kind === 'question' || slide.kind === 'answer') {
+    const question = QUIZ.rounds[slide.round].questions[slide.index];
+    const body = slide.kind === 'question' ? questionBody(question) : answerBody(question);
+    const sample = STRUCTURED[question.id]?.sample ? '<div class="sample-badge">DANE POGLĄDOWE — prawdziwe dane w ticketach typów</div>' : '';
+    html = renderFramedSlide(slide, question, body) + sample;
+  } else {
+    html = renderFrame(slide);
+  }
+  stage.innerHTML = html;
+  stage.querySelectorAll('.fit').forEach(fitText);
+  if (location.hash !== slide.hash) history.replaceState(null, '', location.pathname + location.search + slide.hash);
+  const question = slide.round !== undefined && slide.index !== undefined ? QUIZ.rounds[slide.round].questions[slide.index] : null;
+  stateLabel.textContent = `${slide.hash}  [${slide.kind}${question ? ' · ' + question.id + ' · ' + question.type : ''}]  ${position + 1}/${SLIDES.length}`;
+  renderOverview();
+}
+
+function fitText(element) {
+  let size = Number(element.dataset.max || 72);
+  element.style.fontSize = size + 'px';
+  while (element.scrollHeight > element.clientHeight + 2 && size > 30) {
+    size -= 2;
+    element.style.fontSize = size + 'px';
+  }
+}
+
+function go(newPosition) {
+  position = Math.min(SLIDES.length - 1, Math.max(0, newPosition));
+  history.pushState(null, '', location.pathname + location.search + SLIDES[position].hash);
+  render();
+}
+
+function roundStart() {
+  const slide = SLIDES[position];
+  if (slide.round === undefined) return go(0);
+  const target = slide.kind === 'answer' ? SLIDES.findIndex((candidate) => candidate.kind === 'answers-turn' && candidate.round === slide.round)
+                                         : SLIDES.findIndex((candidate) => candidate.kind === 'cover' && candidate.round === slide.round);
+  go(target);
+}
+
+function renderOverview() {
+  overview.innerHTML = `<div style="display:flex;justify-content:space-between"><b>Przegląd — kliknij, żeby skoczyć (Esc zamyka). Tylko dla prowadzącego.</b></div>` +
+    QUIZ.rounds.map((round, roundIndex) => {
+      const button = (slideIndex, label, extraClass = '') => `<button class="${slideIndex === position ? 'current' : ''} ${extraClass}" data-go="${slideIndex}">${label}</button>`;
+      const indexOf = (predicate) => SLIDES.findIndex(predicate);
+      const questions = round.questions.map((question, questionIndex) => button(indexOf((slide) => slide.kind === 'question' && slide.round === roundIndex && slide.index === questionIndex), `${questionIndex + 1}. ${question.id}`)).join('');
+      const answers = round.questions.map((question, questionIndex) => button(indexOf((slide) => slide.kind === 'answer' && slide.round === roundIndex && slide.index === questionIndex), `odp ${questionIndex + 1}`, 'ans')).join('');
+      return `<h3>${roundIndex + 1}. ${escapeHtml(round.name)}</h3><div class="row">${button(indexOf((slide) => slide.kind === 'cover' && slide.round === roundIndex), 'okładka')}${questions}</div>
+        <div class="row" style="margin-top:6px">${button(indexOf((slide) => slide.kind === 'answers-turn' && slide.round === roundIndex), 'teraz odpowiedzi', 'ans')}${answers}</div>`;
+    }).join('');
+}
+
+overview.addEventListener('click', (event) => {
+  const target = event.target.closest('[data-go]');
+  if (!target) return;
+  overview.classList.remove('open');
+  go(Number(target.dataset.go));
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' || event.key === 'g') { overview.classList.toggle('open'); return; }
+  if (event.key === 'f') { toggleFullscreen(); return; }
+  switch (event.key) {
+    case 'ArrowRight': case 'PageDown': case ' ': case 'Enter': event.preventDefault(); go(position + 1); break;
+    case 'ArrowLeft': case 'PageUp': case 'Backspace': event.preventDefault(); go(position - 1); break;
+    case 'Home': event.preventDefault(); roundStart(); break;
+  }
+});
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch((error) => console.warn('Pełny ekran niedostępny', error));
+}
+
+window.addEventListener('hashchange', () => { position = Math.max(0, SLIDES.findIndex((slide) => slide.hash === location.hash)); render(); });
+window.addEventListener('popstate', () => { position = Math.max(0, SLIDES.findIndex((slide) => slide.hash === location.hash)); render(); });
+fullscreenButton.onclick = toggleFullscreen;
+
+let cursorTimer;
+document.addEventListener('mousemove', () => {
+  document.body.classList.remove('cursor-hidden');
+  clearTimeout(cursorTimer);
+  cursorTimer = setTimeout(() => document.body.classList.add('cursor-hidden'), 2000);
+});
+
+function scaleStage() {
+  const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+}
+window.addEventListener('resize', scaleStage);
+scaleStage();
+render();
+// endregion
+</script>
+</body>
+</html>
