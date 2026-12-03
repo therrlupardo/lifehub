@@ -1,5 +1,9 @@
 # Mapa: quizy piłkarskie — plan analityczny modułu
 
+> **Pierwszy etap:** [Mapa: Quiz na ekranie — pytania z bazy na quiz.therr.dev](https://github.com/therrlupardo/lifehub/issues/141)
+> (2026-12-03) — tylko ekran prowadzącego na TV, pytania w bazie, bez trybu live. Ta mapa zostaje
+> dalszą wizją.
+
 ## Cel (Destination)
 
 Kompletny **plan analityczny modułu quizów piłkarskich**: model domeny (biblioteka pytań, quiz,
