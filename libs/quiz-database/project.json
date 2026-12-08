@@ -1,0 +1,31 @@
+{
+  "name": "quiz-database",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/quiz-database/src",
+  "projectType": "library",
+  "tags": [],
+  "targets": {
+    "prisma-generate": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["{projectRoot}/prisma/schema.prisma"],
+      "outputs": ["{projectRoot}/src/generated/prisma"],
+      "options": {
+        "command": "prisma generate",
+        "cwd": "libs/quiz-database"
+      }
+    },
+    "build": {
+      "executor": "@nx/js:tsc",
+      "outputs": ["{options.outputPath}"],
+      "dependsOn": ["prisma-generate"],
+      "options": {
+        "outputPath": "dist/libs/quiz-database",
+        "tsConfig": "libs/quiz-database/tsconfig.lib.json",
+        "packageJson": "libs/quiz-database/package.json",
+        "main": "libs/quiz-database/src/index.ts",
+        "assets": ["libs/quiz-database/prisma/schema.prisma"]
+      }
+    }
+  }
+}

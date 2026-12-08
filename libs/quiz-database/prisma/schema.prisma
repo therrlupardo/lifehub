@@ -1,0 +1,82 @@
+// Prisma schema for the @lifehub/quiz-database library — the football quiz
+// (#138, ADR 0002). Lives in its own Postgres schema `quiz`, owned by the role
+// `quiz`, with its own migrations; it never touches lifehub's `public` schema.
+// Docs: https://www.prisma.io/docs
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Pytanie z banku pytań — niezależne od quizów; quiz tylko je wskazuje, więc
+/// poprawka pytania jest widoczna w każdym quizie, który go używa.
+model Question {
+  id         String         @id @default(uuid()) @db.Uuid
+  /// Typ pytania (np. `kim-jestem`, `wojaze`) — wyznacza kształt `content`
+  /// (kontrakt w `@lifehub/quiz-contract`).
+  type       String
+  /// Polecenie pytania.
+  prompt     String
+  /// Etykieta punktacji, np. „1 pkt za każde 2 nazwiska”.
+  scoring    String
+  points     Int
+  /// Trudność — tylko dla autora, ekran jej nie pokazuje.
+  difficulty Int?
+  /// Data aktualności danych (np. stan statystyk na dzień).
+  asOf       DateTime?      @db.Date
+  /// Notatki dla prowadzącego.
+  notes      String?
+  /// Dane typu, w tym poprawna odpowiedź; walidowane przy odczycie przez API.
+  content    Json
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  quizzes    QuizQuestion[]
+  images     QuestionImage[]
+}
+
+/// Zdjęcie pytania — w bazie, nie w repo (repo lifehub jest publiczne, zdjęcia to treść quizu).
+model QuestionImage {
+  questionId String   @db.Uuid
+  /// `question` — na slajdzie pytania; `answer` — na slajdzie odpowiedzi (bez niego zostaje zdjęcie pytania).
+  role       String
+  /// Typ MIME, np. `image/webp`.
+  mimeType   String
+  data       Bytes
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, role])
+}
+
+/// Konkretny wieczór z pytaniami, ułożony z pytań banku w sekcjach.
+model Quiz {
+  id        String         @id @default(uuid()) @db.Uuid
+  /// Czytelny fragment adresu, np. `domek-2026` (quiz.therr.dev/<slug>).
+  slug      String         @unique
+  title     String
+  date      DateTime?      @db.Date
+  /// Nadtytuł nad tytułem na ekranie startowym.
+  eyebrow   String?
+  createdAt DateTime       @default(now())
+  questions QuizQuestion[]
+}
+
+/// Pytanie w quizie: sekcja to nazwa i numer na powiązaniu, nie osobny byt.
+model QuizQuestion {
+  quizId        String   @db.Uuid
+  questionId    String   @db.Uuid
+  /// Numer sekcji od 1, w kolejności grania.
+  sectionNumber Int
+  sectionName   String
+  /// Kolejność pytania w sekcji.
+  position      Int
+  quiz          Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  /// Pytania używanego w quizie nie da się usunąć z banku.
+  question      Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([quizId, questionId])
+  @@unique([quizId, sectionNumber, position])
+}
