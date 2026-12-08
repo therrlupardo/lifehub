@@ -204,6 +204,47 @@ off-site (pożar/kradzież zabiera dziś oryginał i kopię naraz) — bez zobow
 - **Odrzucone — wyłącznie chmura (rclone/B2/Drive):** dysk USB i tak powstanie na inne potrzeby;
   chmura zostaje jako opcjonalne wzmocnienie, nie fundament.
 
+### Quiz piłkarski: osobny schemat, rola i trzy kontenery
+
+Quiz na ekranie (#138, [ADR 0002](adr/0002-granica-produktu-lifehub.md)) to osobny produkt w tej
+samej instancji Postgresa: schemat `quiz`, rola `quiz` (właściciel schematu, bez uprawnień do
+`public`), własne migracje (`libs/quiz-database`). W compose: `quiz-migrate` (one-shot) →
+`quiz-api` (NestJS, tylko odczyt `GET /api/quizzes/:slug`) → `quiz-host` (nginx: SPA + `/api/` →
+`quiz-api:3000`, na hoście port `QUIZ_WEB_PORT`, domyślnie 8081).
+
+**Tunel** (Zero Trust → Networks → Tunnels → istniejący tunel → published application routes):
+
+| Host             | Usługa                |
+| ---------------- | --------------------- |
+| domena lifehuba  | `http://web:80`       |
+| `quiz.therr.dev` | `http://quiz-host:80` |
+
+**Rola i schemat na Pi — jednorazowo, przed pierwszym `up` z quizem.** Init-skrypt
+(`docker/postgres-init/`) działa tylko na pustym wolumenie, więc na istniejącym `pgdata` trzeba
+to zrobić ręcznie jako superuser:
+
+```sh
+docker compose exec postgres psql -U lifehub -d lifehub
+```
+
+```sql
+CREATE ROLE quiz LOGIN PASSWORD '<QUIZ_POSTGRES_PASSWORD z .env>';
+CREATE SCHEMA quiz AUTHORIZATION quiz;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+```
+
+Hasło to samo, co `QUIZ_POSTGRES_PASSWORD` w `.env` na Pi (compose składa z niego
+`QUIZ_DATABASE_URL`). Lokalnie init-skrypt z `docker-compose.dev.yml` robi to samo z hasłem
+`quiz` — na istniejącym lokalnym wolumenie też trzeba to wykonać ręcznie.
+
+**Import treści.** Pytania nie trafiają do repo (jest publiczne): `tools/quiz-import` generuje
+lokalny plik SQL poza repo (#139), który na Pi wykonuje się jako rola `quiz`, bez wystawiania
+portu Postgresa:
+
+```sh
+ssh pi 'cd lifehub && docker compose exec -T postgres psql -U quiz -d lifehub -v ON_ERROR_STOP=1' < import.sql
+```
+
 ## Obraz całości
 
 Docker Compose na RPi: `api` (NestJS + scheduler), `web` (Angular serwowany statycznie),
