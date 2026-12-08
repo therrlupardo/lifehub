@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../../dist/out-tsc",
+    "target": "es2022",
+    "lib": ["es2022"],
+    "types": ["vitest/globals", "vitest/importMeta", "node", "vitest"]
+  },
+  "include": ["vitest.config.mts", "src/**/*.spec.ts", "src/**/*.d.ts"]
+}
