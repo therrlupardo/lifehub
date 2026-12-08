@@ -1,0 +1,8 @@
+:host {
+  display: block;
+}
+
+:host(.quiz-screen--cursor-hidden),
+:host(.quiz-screen--cursor-hidden) * {
+  cursor: none !important;
+}

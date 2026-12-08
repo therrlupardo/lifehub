@@ -1,0 +1,32 @@
+<quiz-stage>
+  @switch (state()) { @case ('loading') {
+  <quiz-title-frame title="Wczytuję quiz…" />
+  } @case ('not-found') {
+  <quiz-title-frame
+    title="Nie ma takiego quizu"
+    subtitle="Sprawdź adres — wielkość liter i myślniki mają znaczenie"
+  />
+  } @case ('error') {
+  <quiz-title-frame
+    title="Nie udało się wczytać quizu"
+    subtitle="Sprawdź połączenie i odśwież stronę"
+  />
+  } @case ('slide') { @if (questionSlide(); as questionSlide) {
+  <quiz-question-frame [slide]="questionSlide" />
+  } @else if (titleFrame(); as frame) {
+  <quiz-title-frame
+    [eyebrow]="frame.eyebrow"
+    [title]="frame.title"
+    [subtitle]="frame.subtitle"
+    [tone]="frame.tone"
+  />
+  } } }
+</quiz-stage>
+@if (overviewOpen() && quiz.hasValue()) {
+<quiz-overview
+  [quiz]="quiz.value()"
+  [slides]="slides()"
+  [position]="position()"
+  (jump)="goTo($event)"
+/>
+}

@@ -1,0 +1,40 @@
+<div class="overview">
+  <p class="overview__hint">
+    Przegląd — kliknij, żeby skoczyć. Esc zamyka. Widzi go tylko prowadzący.
+  </p>
+  <ng-template #buttonTemplate let-button>
+    <button
+      type="button"
+      class="overview__button"
+      [class.overview__button--current]="button.current"
+      (click)="jump.emit(button.position)"
+    >
+      {{ button.label }}
+    </button>
+  </ng-template>
+  <div class="overview__row">
+    <ng-container
+      *ngTemplateOutlet="buttonTemplate; context: { $implicit: start() }"
+    />
+    <ng-container
+      *ngTemplateOutlet="buttonTemplate; context: { $implicit: end() }"
+    />
+  </div>
+  @for (section of sections(); track section.title) {
+  <h3 class="overview__section">{{ section.title }}</h3>
+  <div class="overview__row">
+    @for (button of section.questions; track button.position) {
+    <ng-container
+      *ngTemplateOutlet="buttonTemplate; context: { $implicit: button }"
+    />
+    }
+  </div>
+  <div class="overview__row overview__row--answers">
+    @for (button of section.answers; track button.position) {
+    <ng-container
+      *ngTemplateOutlet="buttonTemplate; context: { $implicit: button }"
+    />
+    }
+  </div>
+  }
+</div>

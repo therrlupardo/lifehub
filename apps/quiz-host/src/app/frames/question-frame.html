@@ -1,0 +1,44 @@
+<aside class="rail" [class.rail--answer]="answer()">
+  <div class="rail__mode">{{ answer() ? 'Odp.' : 'Pyt.' }}</div>
+  @for (cell of cells(); track cell.number) {
+  <div
+    class="rail__cell"
+    [class.rail__cell--current]="cell.current"
+    [class.rail__cell--done]="cell.done"
+  >
+    {{ cell.number }}
+  </div>
+  }
+</aside>
+<main class="main" [class.main--wide]="view().wide">
+  <div class="lower-third" [class.lower-third--answer]="answer()">
+    <span class="lower-third__kind">
+      {{ answer() ? 'Odpowiedź' : view().label }}
+    </span>
+    <span class="lower-third__score">{{ slide().question.scoring }}</span>
+  </div>
+  <div class="content" [class.content--with-image]="image()">
+    <div class="content__body">
+      @if (view(); as view) { @if (view.kind === 'valid') {
+      <ng-container *ngComponentOutlet="view.component; inputs: view.inputs" />
+      } @else {
+      <div class="invalid">
+        <p class="invalid__title">
+          <i class="pi pi-exclamation-triangle"></i> Błędne dane pytania
+        </p>
+        <p class="question-text question-text--small">
+          {{ slide().question.prompt }}
+        </p>
+        <ul class="invalid__errors">
+          @for (error of view.errors; track $index) {
+          <li>{{ error }}</li>
+          }
+        </ul>
+      </div>
+      } }
+    </div>
+    @if (image(); as image) {
+    <img class="content__image" [src]="image" alt="" />
+    }
+  </div>
+</main>
