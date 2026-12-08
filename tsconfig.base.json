@@ -15,7 +15,9 @@
     "skipDefaultLibCheck": true,
     "paths": {
       "@lifehub/domain": ["./libs/domain/src/index.ts"],
-      "@lifehub/database": ["./libs/database/src/index.ts"]
+      "@lifehub/database": ["./libs/database/src/index.ts"],
+      "@lifehub/quiz-contract": ["./libs/quiz-contract/src/index.ts"],
+      "@lifehub/quiz-database": ["./libs/quiz-database/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]
