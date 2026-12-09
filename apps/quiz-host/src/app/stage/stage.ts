@@ -20,6 +20,11 @@ const STAGE_HEIGHT = 1080;
       position: fixed;
       inset: 0;
       background: var(--quiz-letterbox);
+      /* Przewinięcia i stuknięcia obsługuje ekran quizu — bez przewijania, zoomu i zaznaczania. */
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
 
     .stage {

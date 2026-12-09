@@ -18,6 +18,7 @@ import { QuestionFrame } from '../frames/question-frame';
 import { TitleFrame } from '../frames/title-frame';
 import { Stage } from '../stage/stage';
 import { polishPlural } from './polish-text';
+import { classifySlideGesture } from './slide-gesture';
 import { buildSlides, findSlideIndex, sectionStartIndex } from './slides';
 
 const CURSOR_HIDE_DELAY_MS = 2000;
@@ -137,6 +138,7 @@ export class QuizScreen {
   protected readonly overviewOpen = signal(false);
   protected readonly cursorHidden = signal(false);
   private cursorTimer: ReturnType<typeof setTimeout> | undefined;
+  private pointerStart: { x: number; y: number; time: number } | null = null;
   // endregion
 
   constructor() {
@@ -198,6 +200,50 @@ export class QuizScreen {
         break;
     }
   }
+
+  // region dotyk i klik
+  protected onPointerDown(event: PointerEvent): void {
+    if (!event.isPrimary || event.button !== 0) {
+      return;
+    }
+    this.pointerStart = {
+      x: event.clientX,
+      y: event.clientY,
+      time: event.timeStamp,
+    };
+  }
+
+  protected onPointerUp(event: PointerEvent): void {
+    const start = this.pointerStart;
+    this.pointerStart = null;
+    if (!start || !event.isPrimary) {
+      return;
+    }
+    const gesture = classifySlideGesture({
+      startX: start.x,
+      startY: start.y,
+      endX: event.clientX,
+      endY: event.clientY,
+      durationMs: event.timeStamp - start.time,
+      viewportWidth: window.innerWidth,
+    });
+    switch (gesture) {
+      case 'overview':
+        this.overviewOpen.set(true);
+        break;
+      case 'next':
+      case 'previous':
+        if (this.state() === 'slide') {
+          this.goTo(this.position() + (gesture === 'next' ? 1 : -1));
+        }
+        break;
+    }
+  }
+
+  protected onPointerCancel(): void {
+    this.pointerStart = null;
+  }
+  // endregion
 
   protected showCursor(): void {
     this.cursorHidden.set(false);
