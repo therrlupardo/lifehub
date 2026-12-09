@@ -10,9 +10,10 @@
 # Lockfile is machine-managed by pnpm; not meant to be prettier-formatted
 /pnpm-lock.yaml
 
-# Prisma Client is emitted by `nx prisma-generate database`, in Prisma's own
-# formatting. Surfaced when main moved from `format:check --base` to `--all`.
+# Prisma Client is emitted by `nx prisma-generate <database|quiz-database>`, in
+# Prisma's own formatting. Surfaced when main moved from `format:check --base` to `--all`.
 /libs/database/src/generated
+/libs/quiz-database/src/generated
 
 # Hand-authored prose (planning docs, wayfinder tracker, throwaway prototypes):
 # kept in its original wrapping — the format gate polices code, not prose.
