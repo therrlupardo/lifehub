@@ -1,0 +1,109 @@
+// Ekran prowadzącego quizu: scena 1920×1080 skalowana do okna, tylko jasny motyw (czytelniejszy
+// na rzutniku, #132). Własne tokeny — bez PrimeNG i bez motywu lifehuba (#138).
+@import 'primeicons/primeicons.css';
+
+// region tokeny motywu
+:root {
+  --quiz-bg: #f7f8f4;
+  --quiz-surface: #ffffff;
+  --quiz-surface-muted: #eef1eb;
+  --quiz-line: #d5dcd3;
+  --quiz-rail: #e8ece5;
+  --quiz-ink: #13201a;
+  --quiz-muted: #5a6a5f;
+  --quiz-accent: #f4c84a;
+  --quiz-accent-ink: #8a5d00;
+  --quiz-on-accent: #2a2000;
+  --quiz-marker-alternate: #7b3fe4;
+  --quiz-on-marker-alternate: #ffffff;
+  --quiz-good: #1f8a4d;
+  --quiz-good-soft: #def3e6;
+  --quiz-on-good: #ffffff;
+  --quiz-bad: #b3261e;
+  --quiz-bad-soft: #fde2dc;
+  --quiz-bad-ink: #8a2414;
+  --quiz-loan: #2f6fb5;
+  --quiz-card-yellow: #f2c230;
+  --quiz-card-red: #d3302a;
+  --quiz-pitch: #2f8a4f;
+  --quiz-pitch-stripe: #2a7e48;
+  --quiz-pitch-line: rgb(255 255 255 / 70%);
+  --quiz-backdrop: rgb(5 10 7 / 96%);
+  --quiz-letterbox: #000000;
+}
+// endregion
+
+// region dokument
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--quiz-letterbox);
+}
+
+body {
+  font-family:
+    'Inter',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  color: var(--quiz-ink);
+}
+// endregion
+
+// region wspólne elementy treści slajdu (używają ich komponenty wszystkich typów)
+.question-text {
+  flex: none;
+  margin: 0;
+  font-size: 72px;
+  line-height: 1.22;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+
+  &--small {
+    font-size: 42px;
+    color: var(--quiz-muted);
+    font-weight: 500;
+  }
+
+  &--fit {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    font-weight: 550;
+    text-wrap: pretty;
+  }
+}
+
+.answer-main {
+  font-size: 110px;
+  font-weight: 800;
+  color: var(--quiz-good);
+  line-height: 1.08;
+  text-wrap: balance;
+
+  &--compact {
+    font-size: 84px;
+  }
+}
+
+.answer-detail {
+  font-size: 48px;
+  color: var(--quiz-muted);
+  margin-top: 16px;
+  text-wrap: balance;
+}
+
+.quiz-hint {
+  font-size: 36px;
+  color: var(--quiz-muted);
+  font-weight: 600;
+}
+// endregion

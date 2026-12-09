@@ -50,7 +50,7 @@ jobs:
         env:
           PRIMENG_LICENSE: ${{ secrets.PRIMENG_LICENSE }}
 
-      # main runs everything, not affected: the images job publishes all four
+      # main runs everything, not affected: the images job publishes all seven
       # images unconditionally, so dist/ must be complete regardless of what the
       # merge touched. Full run is a few minutes — see docs/stack.md.
       - name: Lint, test, build, typecheck (main — all)
@@ -85,9 +85,10 @@ jobs:
   # is just `pull && up` (see #7).
   #
   # This job installs nothing and compiles nothing on the runner itself. The small
-  # prod-deps installs inside the api/scheduler/migrate images run in a
-  # `--platform=$BUILDPLATFORM` stage (native amd64) and the arm64 stages are
-  # COPY-only, so nothing executes under emulation and QEMU is not set up at all.
+  # prod-deps installs inside the api/scheduler/migrate and quiz-api/quiz-migrate
+  # images run in a `--platform=$BUILDPLATFORM` stage (native amd64) and the arm64
+  # stages are COPY-only, so nothing executes under emulation and QEMU is not set
+  # up at all.
   # (Under QEMU, Node intermittently died with SIGILL mid-install.) Keep the arm64
   # stages RUN-free; see docs/stack.md § "Cross-build obrazów arm64".
   images:
@@ -110,6 +111,13 @@ jobs:
           # One-shot migration runner; owns nothing but the Prisma schema.
           - name: migrate
             dockerfile: libs/database/Dockerfile
+          # Football quiz (#138) — a separate product with its own schema.
+          - name: quiz-host
+            dockerfile: apps/quiz-host/Dockerfile
+          - name: quiz-api
+            dockerfile: apps/quiz-api/Dockerfile
+          - name: quiz-migrate
+            dockerfile: libs/quiz-database/Dockerfile
     steps:
       - name: Checkout
         uses: actions/checkout@v5

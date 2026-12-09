@@ -9,7 +9,13 @@
 #
 # On the Pi you just run `docker compose up -d` (base only) — Postgres stays
 # internal to the compose network, not exposed on the LAN.
+#
+# The init scripts in docker/postgres-init/ (role + schema `quiz`, #138) run only
+# when Postgres initialises a FRESH volume. On an existing volume apply them by
+# hand — docs/stack.md § "Quiz piłkarski".
 services:
   postgres:
     ports:
       - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro

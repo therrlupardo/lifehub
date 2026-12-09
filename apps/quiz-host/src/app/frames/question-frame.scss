@@ -1,0 +1,163 @@
+:host {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+// region szyna z numerami
+.rail {
+  width: 200px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: var(--quiz-rail);
+  border-right: 3px solid var(--quiz-line);
+}
+
+.rail__mode {
+  margin-bottom: 6px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--quiz-accent-ink);
+}
+
+.rail__cell {
+  width: 100px;
+  height: 66px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 36px;
+  font-weight: 800;
+  background: var(--quiz-surface);
+  color: var(--quiz-muted);
+
+  &--done {
+    color: var(--quiz-ink);
+  }
+
+  &--current {
+    background: var(--quiz-accent);
+    color: var(--quiz-on-accent);
+    transform: scale(1.14);
+  }
+}
+
+.rail--answer {
+  .rail__mode {
+    color: var(--quiz-good);
+  }
+
+  .rail__cell--current {
+    background: var(--quiz-good);
+    color: var(--quiz-on-good);
+  }
+}
+// endregion
+
+// region treść
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 40px 100px 50px;
+  gap: 30px;
+
+  &--wide {
+    padding: 32px 70px 40px;
+    gap: 20px;
+  }
+}
+
+.lower-third {
+  align-self: flex-start;
+  display: flex;
+  align-items: stretch;
+  font-size: 34px;
+  font-weight: 750;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid var(--quiz-line);
+}
+
+.lower-third__kind {
+  padding: 12px 28px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: var(--quiz-accent);
+  color: var(--quiz-on-accent);
+}
+
+.lower-third__score {
+  padding: 12px 28px;
+  background: var(--quiz-surface);
+  color: var(--quiz-muted);
+}
+
+.lower-third--answer .lower-third__kind {
+  background: var(--quiz-good);
+  color: var(--quiz-on-good);
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 60px;
+
+  // Pytanie ze zdjęciem: treść typu po lewej, zdjęcie zajmuje większość sceny po prawej.
+  &--with-image {
+    .content__body {
+      flex: 0 0 32%;
+    }
+  }
+}
+
+.content__body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 40px;
+}
+
+.content__image {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  border-radius: 24px;
+}
+// endregion
+
+// region błędne dane
+.invalid {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 40px;
+  border-radius: 20px;
+  background: var(--quiz-bad-soft);
+  color: var(--quiz-bad-ink);
+}
+
+.invalid__title {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 800;
+}
+
+.invalid__errors {
+  margin: 0;
+  font-size: 28px;
+  font-family: ui-monospace, monospace;
+}
+// endregion

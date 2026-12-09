@@ -1,0 +1,100 @@
+{
+  "name": "quiz-host",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "prefix": "quiz",
+  "sourceRoot": "apps/quiz-host/src",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "@angular/build:application",
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "outputPath": "dist/apps/quiz-host",
+        "browser": "apps/quiz-host/src/main.ts",
+        "tsConfig": "apps/quiz-host/tsconfig.app.json",
+        "inlineStyleLanguage": "scss",
+        "assets": [
+          {
+            "glob": "**/*",
+            "input": "apps/quiz-host/public"
+          }
+        ],
+        "styles": ["apps/quiz-host/src/styles.scss"]
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            {
+              "type": "initial",
+              "maximumWarning": "500kb",
+              "maximumError": "1mb"
+            },
+            {
+              "type": "anyComponentStyle",
+              "maximumWarning": "4kb",
+              "maximumError": "8kb"
+            }
+          ],
+          "outputHashing": "all"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      }
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "configurations": {
+        "production": {
+          "buildTarget": "quiz-host:build:production"
+        },
+        "development": {
+          "buildTarget": "quiz-host:build:development"
+        }
+      },
+      "options": {
+        "port": 4300,
+        "proxyConfig": "apps/quiz-host/proxy.conf.json"
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint"
+    },
+    "test": {
+      "executor": "@angular/build:unit-test",
+      "options": {
+        "watch": false
+      }
+    },
+    "serve-static": {
+      "continuous": true,
+      "executor": "@nx/web:file-server",
+      "options": {
+        "buildTarget": "quiz-host:build",
+        "staticFilePath": "dist/apps/quiz-host/browser",
+        "spa": true
+      }
+    },
+    "typecheck": {
+      "cache": true,
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "externalDependencies": ["typescript"]
+        }
+      ],
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/quiz-host",
+        "command": "tsc --noEmit -p tsconfig.app.json"
+      }
+    }
+  }
+}

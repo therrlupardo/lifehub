@@ -64,3 +64,6 @@ Thumbs.db
 
 # generated web env (PrimeNG licence injected from .env)
 apps/web/src/environments/environment.ts
+
+vitest.config.*.timestamp*
+__screenshots__/
