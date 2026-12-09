@@ -1,4 +1,9 @@
-<quiz-stage>
+<quiz-stage
+  (pointerdown)="onPointerDown($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerCancel()"
+  (contextmenu)="$event.preventDefault()"
+>
   @switch (state()) { @case ('loading') {
   <quiz-title-frame title="Wczytuję quiz…" />
   } @case ('not-found') {
